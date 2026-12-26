@@ -45,7 +45,10 @@ export const portraitVertex = /* glsl */ `
         up += 0.002 * front / 0.031;
         float radius2 = up * up + front * front;
         float extent = smoothstep(0.073, 0.083, abs(local.x)) * (1.0 - smoothstep(0.95, 1.20, radius2));
-        faceZones.z = extent * smoothstep(0.18, 0.48, radius2);
+        // Pack the mutually exclusive masks into a single varying.
+        // Negative values represent the recessed bowl.
+        float hollow = 1.0 - smoothstep(0.04, 0.25, radius2);
+        faceZones.z = extent * (smoothstep(0.18, 0.48, radius2) - hollow);
       }
       vec2 lips = (local.xy - vec2(0.0, -0.0063)) / vec2(0.023, 0.0066);
       faceZones.w = (1.0 - smoothstep(0.55, 1.0, dot(lips, lips))) * smoothstep(0.067, 0.078, local.z);

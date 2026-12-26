@@ -330,3 +330,7 @@ The regular crown pattern continued across the lighter painted stubble. Fade the
 ## Combed portraits 4 · sculpted ear
 
 The old oval transmitted light through the solid center of the new ear. Follow the tilted pinna and lobe, reserving transmission for the projecting rim. On the native winner and alternate profile the inner red means moved by +2.84 and +2.11. No pixels changed outside the ear neighborhoods. Samples used ellipses of radii 31 and 62 pixels centered at (615,330) and (420,276), inner normalized squared radius below 0.16 and remote above 3.3. Entry ticks 112 to 256, both inspected profiles and 56 tests passed. The center now looks too flat under gallery fill. Next model the reduced ambient exposure inside the ear bowl.
+
+## Combed portraits 5 · gallery fill
+
+Reduce the indirect diffuse contribution inside the recessed ear bowl. Pack the cavity and rim into opposite signs of the same varying. Direct glints stay on the original lighting path. Against pass 4 the inner red means dropped 12.80 levels on the winner and 7.09 on the alternate profile. Across normalized squared radii 0.48–0.95 the rim means changed by 0.00 and −0.14. No remote pixels changed. Also verified both comb uniforms on both athletes across mesh swaps. Checked 56 tests, TypeScript, the game at ticks 112 to 256, the native reaction, dry and saturated details, and the alternate profile with no browser errors. Next verify the complete release at the synchronized branch head after director validation of #71.

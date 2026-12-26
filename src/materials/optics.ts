@@ -20,7 +20,7 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
       // Thin cartilage redirects part of the incident lobe through the
       // far side. Redistribute the lobe per channel without adding energy.
       vec3 transmitted = directLight.color * max(-cosNL, 0.0);
-      scatteredLight = mix(scatteredLight, transmitted, faceZones.z * vec3(0.18, 0.043, 0.018));
+      scatteredLight = mix(scatteredLight, transmitted, max(0.0, faceZones.z) * vec3(0.18, 0.043, 0.018));
     #endif
     reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
   `);
@@ -111,7 +111,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinPlaneWeight;
     varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v12';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v13';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -155,6 +155,12 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         float poreHeight = relief.r - 0.5;
         diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
                             vec3(0.15, 0.56, 0.72) * variation;
+      `)
+      .replace('#include <aomap_fragment>', /* glsl */ `
+        #include <aomap_fragment>
+        // Gallery light has a smaller solid angle in the recessed
+        // concha. Preserve the lit ridge and all direct highlights.
+        reflectedLight.indirectDiffuse *= 1.0 - 0.38 * max(0.0, -faceZones.z);
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         vec3 screenX = dFdx(skinBindPosition);

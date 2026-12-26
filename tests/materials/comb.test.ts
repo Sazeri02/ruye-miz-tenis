@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Group, PerspectiveCamera, Scene, ShaderLib, Vector3, type WebGLRenderer } from 'three';
 import { it, expect } from 'vitest';
 import { combTwist } from '../../src/materials/groom';
 
@@ -25,9 +25,17 @@ it('reads opposing comb directions on both meshes of the integrated rig', async 
   const finishes = createMaterialLibrary({ quality: 'high' });
   for (const side of [0, 1] as const) {
     const actor = createAthlete(side, 'match', finishes);
+    const mesh = actor.meshes.hair;
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, { value: number }> };
+    const renderer = {} as WebGLRenderer;
+    mesh.material.onBeforeCompile(shader as Parameters<typeof mesh.material.onBeforeCompile>[0], renderer);
+    finishes.setMoisture(0.75);
+    expect(shader.uniforms.studioMoisture.value).toBe(0.75);
     for (const detail of ['match', 'compact', 'match'] as const) {
       actor.setDetail(detail);
       const rate = combTwist(actor.meshes.hair.geometry);
+      mesh.material.onBeforeRender(renderer, new Scene(), new PerspectiveCamera(), mesh.geometry, mesh, new Group());
+      expect(shader.uniforms.combTwist.value).toBeCloseTo(rate, 5);
       expect(rate * (side ? 1 : -1)).toBeGreaterThan(0);
     }
     actor.dispose();
