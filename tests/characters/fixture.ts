@@ -44,6 +44,7 @@ const module = createModule(context)
 canvas.dataset.material = module.athletes[0].meshes.jersey.material.type
 module.resize?.(query.has('compact') ? 390 : 1100, innerHeight, 1)
 const palm = query.has('palm')
+const free = query.has('free')
 const side = query.get('side') === '0' ? 0 : 1
 const players = [0, 1].map((i) => ({
   position: { x: 0, y: 0, z: i === 0 ? 1.95 : -1.95 },
@@ -126,13 +127,16 @@ if (grip) {
 const match = query.has('match')
 const angle =
   (Number(query.get('angle') ?? 0) * Math.PI) / 180 + (side === 0 ? Math.PI : 0)
-const radius = palm ? 0.64 : foot ? 1.15 : grip ? 0.72 : face ? 0.84 : 4.1
+const radius =
+  palm || free ? 0.64 : foot ? 1.15 : grip ? 0.72 : face ? 0.84 : 4.1
 if (match) {
   camera.position.set(0.55, 3.1, 6.8)
   controls.target.set(0, 1, 0)
 } else {
   module.athletes[1 - side].root.visible = false
   if (palm) controls.target.copy(state.ball.position)
+  else if (free)
+    athlete.bones.leftHand.localToWorld(controls.target.set(0, -0.07, 0))
   else if (foot) athlete.bones.leftFoot.getWorldPosition(controls.target)
   else if (grip)
     athlete.bones.rightHand.getWorldPosition(controls.target).y += 0.05

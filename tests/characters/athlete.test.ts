@@ -1,3 +1,4 @@
+import { fingers, fingerMotion } from '../../src/characters/rig'
 import { describe, it, expect } from 'vitest'
 import { Triangle, Bone, Group, Box3, Quaternion, Scene, Vector3 } from 'three'
 import type { Snapshot, StudioContext } from '../../src/contracts'
@@ -265,4 +266,29 @@ it('keeps each indexed triangle nondegenerate at either resolution', () => {
     expect.soft(degenerate, level).toBe(0)
     athlete.dispose()
   }
+})
+
+it('opens all four free fingers smoothly as the palm turns up for service', () => {
+  const athlete = createAthlete(0)
+  const hand = athlete.bones.leftHand
+  const pose = fingerMotion(hand)
+  let last = Infinity
+  for (let step = 0; step <= 20; step++) {
+    hand.rotation.z = (-Math.PI * step) / 40
+    athlete.root.updateMatrixWorld(true)
+    pose()
+    athlete.root.updateMatrixWorld(true)
+    let lift = 0
+    for (const { middle, length } of fingers) {
+      const finger = hand.getObjectByName(middle)!
+      const tip = finger.localToWorld(new Vector3(-0.002, -0.58 * length, 0))
+      const elevation = 0.006 - hand.worldToLocal(tip).x
+      if (step === 0) expect(elevation).toBeGreaterThan(0.02)
+      if (step === 20) expect(elevation).toBeLessThan(0.003)
+      lift += elevation
+    }
+    expect(lift).toBeLessThanOrEqual(last + 1e-9)
+    last = lift
+  }
+  athlete.dispose()
 })

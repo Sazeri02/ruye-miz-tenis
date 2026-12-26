@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { sides, type Joint, type SkinJoint } from './rig'
+import { fingers, sides, type Joint, type SkinJoint } from './rig'
 import {
   mix,
   type Point,
@@ -362,24 +362,23 @@ function freeHand(surface: Surface, k: Kit) {
     k.tone,
     16,
   )
-  for (let i = 0; i < 4; i++) {
-    const z = 0.034 - i * 0.021,
-      len = [0.075, 0.085, 0.079, 0.064][i]
-    const bend = 0.015 + i * 0.006
-    const y = -0.077 - (i === 3 ? -0.008 : 0)
+  for (const { z, length: len, y, knuckle, middle } of fingers) {
     const path = [
       point(0.006, y + 0.017, z),
       point(0.006, y, z),
-      point(0.002, y - len * 0.42, z),
-      point(-bend * 0.52, y - len * 0.74, z),
-      point(-bend, y - len * 0.93, z),
-      point(-bend - 0.002, y - len * 0.98, z),
-      point(-bend - 0.003, y - len, z),
+      point(0.006, y - len * 0.31, z),
+      point(0.006, y - len * 0.42, z),
+      point(0.006, y - len * 0.54, z),
+      point(0.005, y - len * 0.74, z),
+      point(0.004, y - len * 0.93, z),
+      point(0.004, y - len * 0.98, z),
+      point(0.004, y - len, z),
     ]
     surface.cord(
       path,
-      [0.009, 0.011, 0.0098, 0.009, 0.007, 0.0045, 0.001],
-      joint,
+      [0.009, 0.011, 0.0098, 0.01, 0.0093, 0.009, 0.007, 0.0045, 0.001],
+      (i) =>
+        i < 2 ? mix(joint, knuckle, i, 0, 2) : mix(knuckle, middle, i, 2, 4),
       k.tone,
       8,
     )

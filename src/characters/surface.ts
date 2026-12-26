@@ -172,7 +172,13 @@ export class Surface {
   }
 
   /** Variable-radius sweep. Transport a tangent frame along the curve. */
-  cord(path: Point[], radii: number[], bone: Weight, tint: Pigment, n = 6) {
+  cord(
+    path: Point[],
+    radii: number[],
+    bone: Weight | ((ring: number) => Weight),
+    tint: Pigment,
+    n = 6,
+  ) {
     const points = path.map((p) => new Vector3(...p))
     let axis = new Vector3(0, 0, 1)
     const frames = points.map((_, i) => {
@@ -194,7 +200,7 @@ export class Surface {
           .addScaledVector(x, r * Math.sin(a))
           .addScaledVector(z, r * Math.cos(a))
           .toArray() as Point,
-        bone,
+        typeof bone === 'function' ? bone(i) : bone,
         tint,
       ]
     })

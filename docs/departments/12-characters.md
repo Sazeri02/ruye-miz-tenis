@@ -132,3 +132,10 @@ The two kit designs are original. Source frame measurements are unavailable.
     The eight character tests pass. Chromium at palm 12° and grip 140°
     shows closed tips but conspicuously curled service fingers. Next,
     articulate the free fingers to present an open hand.
+14. The free hand curled over the service ball on b2f6355. Two skin-only
+    flexion joints per finger now open with the palm normal, leaving the
+    17 control joints unchanged. Nine character tests pass. A 21-angle
+    sweep lowers the fingertips monotonically from >20 mm curl to <3 mm.
+    Chromium palm 12° and compact 74° show a clear ball and extended
+    fingers. Free-hand views at 22° and −70° show relaxed curl in rally.
+    Next, measure grip alignment in the release replay at tick 568.

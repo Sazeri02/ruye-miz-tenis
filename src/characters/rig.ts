@@ -1,11 +1,39 @@
-import { Bone, Group, Skeleton } from 'three'
+import { Bone, Group, MathUtils, Skeleton } from 'three'
 
 export const sides = ['left', 'right'] as const
 type Side = (typeof sides)[number]
 type Limb = 'UpperArm' | 'LowerArm' | 'Hand' | 'UpperLeg' | 'LowerLeg' | 'Foot'
 export type Joint =
   'hips' | 'spine' | 'chest' | 'neck' | 'head' | `${Side}${Limb}`
-export type SkinJoint = Joint | `${Side}Wrist`
+export type SkinJoint =
+  Joint | `${Side}Wrist` | `knuckle${number}` | `middle${number}`
+
+// Distances in free hand coordinates. Separating the two flexion axes gives
+// the fingers a low profile under the ball and a loose curl in recovery.
+export const fingers = [0.075, 0.085, 0.079, 0.064].map((length, i) => ({
+  length,
+  z: 0.034 - i * 0.021,
+  y: i === 3 ? -0.069 : -0.077,
+  knuckle: `knuckle${i}` as const,
+  middle: `middle${i}` as const,
+}))
+
+export function fingerMotion(hand: Bone) {
+  const axes = fingers.map(({ knuckle, middle }) => ({
+    base: hand.getObjectByName(knuckle)!,
+    mid: hand.getObjectByName(middle)!,
+  }))
+  return () => {
+    // The transformed negative X axis is the palm normal.
+    const curl =
+      1 - MathUtils.smoothstep(-hand.matrixWorld.elements[1], 0.35, 0.97)
+    for (let i = 0; i < axes.length; i++) {
+      const { base, mid } = axes[i]
+      base.rotation.z = -(0.09 + 0.05 * i) * curl
+      mid.rotation.z = -(0.38 + 0.12 * i) * curl
+    }
+  }
+}
 export type AthleteBones = Record<Joint, Bone>
 
 /** Bind in metres, +Z forward. All local bind rotations are identity. */
@@ -47,7 +75,18 @@ export function bindRig(root: Group) {
     bones[`${side}LowerArm`].add(helper)
     return helper
   })
+  const digits = fingers.flatMap(({ y, z, length, knuckle, middle }) => {
+    const base = new Bone(),
+      mid = new Bone()
+    base.name = knuckle
+    mid.name = middle
+    base.position.set(0.006, y, z)
+    mid.position.set(0, -length * 0.42, 0)
+    bones.leftHand.add(base)
+    base.add(mid)
+    return [base, mid]
+  })
   root.updateMatrixWorld(true)
-  const skeleton = new Skeleton([...Object.values(bones), ...wrists])
+  const skeleton = new Skeleton([...Object.values(bones), ...wrists, ...digits])
   return { bones, skeleton }
 }
