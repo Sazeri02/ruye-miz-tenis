@@ -547,3 +547,26 @@ practice mode and supply targets before players can access it through UI.
    match points and recorded 100 saves and one conversion. Both suites
    passed 2,183,587 checks. Next, reject stale same-tick intervention
    data and verify the restored transition at an actual match point.
+
+6. An interruption packet could contain a stale contact or a previous
+   point award. Validate raw entries before starting the transaction.
+   All 35 live match-point opportunities were branched at release, given
+   a let, restored from an engine checkpoint and paused for three seconds
+   of synthetic wall time. Every retry retained service, ends and stakes.
+   None spent an opportunity or changed the original match. Native and
+   Wasm both passed 2,183,590 standalone checks. Next, test replay
+   integrity on seek boundaries after a non-input officiating call.
+
+   Reproduce with the live engine, opponent, ball, paddle, biomechanics,
+   and match modules. Native fixture interventions are explicit. The v1
+   input stream does not contain an umpire-interrupt button. Persist
+   external interventions with the world checkpoint or input journal
+   before replaying across an affected tick.
+
+   ```sh
+   mkdir -p build/match
+   g++ -O2 -std=c++17 -ffp-contract=off -Inative native/match/tests/officiating.cpp native/*/src/*.cpp -o build/match/official
+   build/match/official
+   em++ -O2 -std=c++17 -ffp-contract=off -Inative native/match/tests/officiating.cpp native/*/src/*.cpp -o build/match/official.js
+   node build/match/official.js
+   ```

@@ -54,6 +54,16 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
     return true;
 }
 
+namespace {
+bool rawContact(const StudioEvent& raw, std::uint32_t tick) noexcept {
+    return raw.kind >= Kind::paddle && raw.kind <= Kind::serve &&
+           raw.tick == tick && raw.side >= 0 && raw.side <= 1 &&
+           std::isfinite(raw.speed) && raw.speed >= 0 &&
+           std::isfinite(raw.position.x) && std::isfinite(raw.position.y) &&
+           std::isfinite(raw.position.z);
+}
+} // namespace
+
 TickResult interruptPlay(Match& rules, Snapshot& state, Events& events, Player unready) noexcept {
     const auto& score = rules.score();
     if (!rules.live() || state.phase != tt::Phase::rally ||
@@ -65,6 +75,9 @@ TickResult interruptPlay(Match& rules, Snapshot& state, Events& events, Player u
     if (events.count < 0 || events.count > static_cast<int>(std::size(events.items)) ||
         !std::isfinite(state.ball.position.x) || !std::isfinite(state.ball.position.y) ||
         !std::isfinite(state.ball.position.z)) return {Status::BadContact};
+    if (events.count == static_cast<int>(std::size(events.items))) return {Status::Overflow};
+    for (int i = 0; i < events.count; ++i)
+        if (!rawContact(events.items[i], state.tick)) return {Status::BadContact};
     auto candidate = rules;
     const auto action = unready == Player::None ? Action::Interrupt : Action::ReceiverUnready;
     const auto call = candidate.apply({state.tick, action, unready});
@@ -87,11 +100,7 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
     Decision last{};
     for (int i = 0; i < events.count; ++i) {
         const auto& raw = events.items[i];
-        if (raw.kind < Kind::paddle || raw.kind > Kind::serve ||
-            raw.tick != snapshot.tick || raw.side < 0 || raw.side > 1 ||
-            !std::isfinite(raw.speed) || raw.speed < 0 ||
-            !std::isfinite(raw.position.x) || !std::isfinite(raw.position.y) ||
-            !std::isfinite(raw.position.z)) return {Status::BadContact};
+        if (!rawContact(raw, snapshot.tick)) return {Status::BadContact};
         // The first decisive contact wins. Further same-tick physics events
         // belong to the dead ball and may never advance the next point.
         if (last.rallyEnded()) continue;

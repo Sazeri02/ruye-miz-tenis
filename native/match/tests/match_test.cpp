@@ -1251,6 +1251,13 @@ void interruptedService() {
     auto result = interruptPlay(f.rules, state, batch);
     CHECK(result.status == Status::Overflow && f.rules.live());
     CHECK(state.phase == tt::Phase::rally && !f.rules.lastRally().id);
+    batch.count = 1;
+    batch.items[0] = {state.tick, tt::Kind::point, 0, {}, 0};
+    CHECK(interruptPlay(f.rules, state, batch).status == Status::BadContact);
+    batch.items[0].kind = tt::Kind::paddle;
+    --batch.items[0].tick;
+    CHECK(interruptPlay(f.rules, state, batch).status == Status::BadContact);
+    CHECK(batch.count == 1 && f.rules.live() && !f.rules.lastRally().id);
     batch.count = 0;
     state.server = 1;
     CHECK(interruptPlay(f.rules, state, batch).status == Status::InvalidSequence);

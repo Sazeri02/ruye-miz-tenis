@@ -151,10 +151,59 @@ void netServices() {
     std::printf("service_net=%u lets=%u faults=%u retried=%u\n", touched, lets, faults, retries);
 }
 
+// Branch each live match-point toss at its release, preserving the
+// uninterrupted world and the caller's report. A replay or officiating
+// observer must never overwrite the original terminal outcome.
+void forkMatchPoint(unsigned seed, Snapshot state, const Snapshot& previous,
+                    engine::Components world, match::Report<> report, Events events) {
+    const auto prior = world.rules.score();
+    const auto server = prior.server;
+    const auto opportunities = report.totals().matchPoints.chances.total();
+    const auto attempt = world.rules.currentRally().id;
+    const auto hold = match::interruptPlay(world.rules, state, events);
+    REQUIRE(hold.ok() && hold.last.call == match::Call::Let);
+    REQUIRE(report.record(world.rules));
+    REQUIRE(report.totals().matchPoints.chances.total() == opportunities);
+    REQUIRE(report.winner() == match::Player::None);
+    world.toss.reset();
+    for (auto& stroke : world.stroke) stroke = {};
+    world.pauseTicks = Hz;
+    engine::Checkpoint checkpoint{};
+    checkpoint.components = world;
+    checkpoint.clock.tick = state.tick;
+    checkpoint.previous = previous;
+    checkpoint.current = state;
+    engine::Simulation simulation(seed);
+    REQUIRE(simulation.restore(checkpoint));
+    REQUIRE(simulation.save().components.rules.lastRally().reason == match::Reason::Interruption);
+    simulation.pause(true);
+    const auto input = [&](std::uint32_t) {
+        InputCommand c{};
+        c.serve = simulation.current().phase == Phase::ready && simulation.current().server == 0;
+        return c;
+    };
+    const auto observe = [&](const Snapshot& frame, const Events& batch) {
+        REQUIRE(frame.score[0] == state.score[0] && frame.score[1] == state.score[1]);
+        REQUIRE(frame.games[0] == state.games[0] && frame.games[1] == state.games[1]);
+        REQUIRE(frame.server == static_cast<int>(server));
+        for (int i = 0; i < batch.count; ++i)
+            REQUIRE(batch.items[i].kind == Kind::serve);
+    };
+    REQUIRE(simulation.frame(3000000000ULL, input, observe).steps == 0);
+    simulation.pause(false);
+    for (int i = 0; i < 3*Hz && simulation.current().phase != Phase::rally; ++i)
+        REQUIRE(simulation.frame(4166667, input, observe).steps == 1);
+    const auto retry = simulation.save();
+    REQUIRE(retry.components.rules.currentRally().id == attempt + 1);
+    REQUIRE(retry.components.rules.score().nearEnd == prior.nearEnd);
+    REQUIRE(match::pressure(retry.components.rules.score(), 5).matchPoint ==
+            match::pressure(prior, 5).matchPoint);
+}
+
 int main() {
     netServices();
     interrupted();
-    unsigned reviews = 0, frames = 0;
+    unsigned reviews = 0, frames = 0, branches = 0;
     unsigned deuceTies = 0, extended = 0, finished = 0, rotations = 0;
     unsigned reportedTies = 0, reportedPoints = 0, reportedGames = 0;
     unsigned serves = 0, landings = 0, total = 0;
@@ -176,6 +225,11 @@ int main() {
             Events events{};
             REQUIRE(engine::tick(state, world, input, events));
             REQUIRE(history.record(input, state, world));
+            if (world.rules.currentRally().begin == state.tick &&
+                match::valid(match::pressure(world.rules.score(), 5).matchPoint)) {
+                forkMatchPoint(seed, state, before, world, report, events);
+                ++branches;
+            }
             if (world.rules.phase() == match::Phase::Tossing) {
                 if (world.rules.currentRally().begin == state.tick)
                     release = peak = state.ball.position.y;
@@ -250,6 +304,8 @@ int main() {
         !finished || extended != rotations + finished) std::abort();
     std::printf("deuce_ties=%u extended_points=%u rotations=%u extended_games=%u\n",
                 deuceTies, extended, rotations, finished);
+    if (!branches) std::abort();
+    std::printf("match_point_forks=%u\n", branches);
     std::printf("reviews=%u frames=%u\n", reviews, frames);
     std::printf("points=%u serves=%u landed=%u rise=%d..%d mm\n",
                 total, serves, landings, minRise, maxRise);
