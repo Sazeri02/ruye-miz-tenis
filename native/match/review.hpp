@@ -2,6 +2,8 @@
 
 #include "match/match.hpp"
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <optional>
 
 namespace tt::match {
@@ -50,5 +52,52 @@ inline std::optional<Clip> isolatedClip(const Replay& rally, Tick oldest, Tick n
     }
     return clip(rally, oldest, newest, lead, tail);
 }
+
+// Optional broadcast-side index. The authoritative simulation need not copy
+// it every tick. Record completed attempts only, including lets and warnings.
+template<std::size_t Capacity>
+class RecentRallies {
+    static_assert(Capacity > 0, "reserve space for at least one rally");
+    std::array<Replay, Capacity> records_{};
+    std::size_t size_ = 0, next_ = 0;
+public:
+    std::size_t size() const { return size_; }
+    void clear() { size_ = next_ = 0; }
+
+    // Age zero is newest. Returned pointers expire on the next mutation.
+    const Replay* at(std::size_t age) const {
+        if (age >= size_) return nullptr;
+        return &records_[(next_ + Capacity - 1 - age) % Capacity];
+    }
+
+    bool record(const Replay& r) {
+        if (!clip(r, r.begin, r.end)) return false;
+        if (const auto* last = at(0)) {
+            if (last->seed != r.seed || r.id != last->id + 1 || r.begin <= last->end)
+                return false;
+        }
+        records_[next_] = r;
+        next_ = (next_ + 1) % Capacity;
+        if (size_ < Capacity) ++size_;
+        return true;
+    }
+
+    // Remove decisions made after a restored engine checkpoint. A subsequent
+    // alternative outcome may legitimately reuse the abandoned attempt ID.
+    void rewind(Tick restored) {
+        while (size_ && at(0)->end > restored) {
+            next_ = (next_ + Capacity - 1) % Capacity;
+            --size_;
+        }
+    }
+
+    std::optional<Clip> select(std::size_t age, Tick oldest, Tick newest,
+                               Tick lead = 0, Tick tail = 0) const {
+        const auto* entry = at(age);
+        if (!entry) return std::nullopt;
+        return isolatedClip(*entry, oldest, newest, lead, tail, at(age + 1),
+                            age ? at(age - 1) : nullptr);
+    }
+};
 
 } // namespace tt::match

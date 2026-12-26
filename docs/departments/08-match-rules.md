@@ -236,3 +236,13 @@ node build/match/test.cjs
    any requested scoring frame. Both standalone suites passed 1,300,611
    checks. Next, provide a bounded index for recent rally neighbours that
    cannot retain abandoned outcomes after a replay rollback.
+
+3. A plain list of rally summaries can retain abandoned scores when the
+   engine restores an earlier checkpoint. Added RecentRallies<N>, an
+   optional fixed-size index separate from engine state. Record each
+   terminal Replay, rewind to the restored tick before corrections and
+   clear on a new match. Age zero is newest. Both suites passed 1,322,289
+   checks including 1,000 insertions with a four-entry buffer, restoration,
+   an alternative winner for the abandoned ID and invalid seeds and gaps.
+   Integrated replay retained the same 680 points and zero call overlaps.
+   Next, bound pre-roll when the previous record has already been evicted.

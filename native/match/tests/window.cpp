@@ -1,7 +1,6 @@
 // Compile with the integrated engine, ball, paddle and AI source files.
 #include "engine/replay.hpp"
 #include "match/review.hpp"
-#include <array>
 #include <cstdio>
 #include <cstdlib>
 
@@ -19,8 +18,7 @@ int main() {
         engine::initialize(state, components, seed);
         engine::Replay<> history;
         history.reset(state, components);
-        std::array<match::Replay, 3> recent{};
-        match::Replay previous{};
+        match::RecentRallies<3> recent;
         while (state.phase != Phase::match && state.tick < 120000) {
             InputCommand input{};
             input.serve = state.phase == Phase::ready && state.server == 0;
@@ -30,22 +28,23 @@ int main() {
             REQUIRE(engine::tick(state, components, input, events));
             REQUIRE(history.record(input, state, components));
             const auto& rally = components.rules.lastRally();
-            if (rally.call != match::Call::Point || rally.end != state.tick) continue;
-            if (previous.id) {
+            if (rally.end != state.tick) continue;
+            REQUIRE(recent.record(rally));
+            if (rally.call != match::Call::Point) continue;
+            ++points;
+            if (const auto* previous = recent.at(1)) {
                 const auto bare = match::clip(rally, history.oldest(), state.tick, 720);
-                const auto cut = match::isolatedClip(rally, history.oldest(), state.tick,
-                                                     720, 0, &previous, nullptr);
+                const auto cut = recent.select(0, history.oldest(), state.tick, 720);
                 REQUIRE(bare && cut && cut->contains(rally.end));
-                overlap += bare->contains(previous.end);
-                retainedCalls += cut->contains(previous.end);
+                overlap += bare->contains(previous->end);
+                retainedCalls += cut->contains(previous->end);
             }
-            previous = rally;
-            recent[points++ % recent.size()] = rally;
-            for (const auto& recorded : recent) {
-                if (!recorded.id) continue;
+            for (std::size_t age = 0; age < recent.size(); ++age) {
+                const auto& recorded = *recent.at(age);
+                if (recorded.call != match::Call::Point) continue;
                 Snapshot frame{};
                 Events calls{};
-                const auto segment = match::clip(recorded, history.oldest(), state.tick);
+                const auto segment = recent.select(age, history.oldest(), state.tick);
                 if (!segment) {
                     REQUIRE(!history.read(recorded.end, 1, frame, calls));
                     ++expired;

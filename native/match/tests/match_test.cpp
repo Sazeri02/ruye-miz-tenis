@@ -725,7 +725,56 @@ void reviewWindow() {
     }
 }
 
+void recentRallies() {
+    Fixture f;
+    RecentRallies<4> history;
+    CHECK(!history.at(0) && !history.select(0, 0, 0));
+    CHECK(!history.record(f.rules.currentRally()));
+    for (unsigned i = 0; i < 1000; ++i) {
+        if (i % 3 == 0) CHECK(f.land(true).call == Call::Let);
+        else f.point(i % 2 ? left : right);
+        const auto& rally = f.rules.lastRally();
+        CHECK(history.record(rally) && !history.record(rally));
+        CHECK(history.size() == std::min(4u, i + 1));
+        for (std::size_t age = 0; age < history.size(); ++age) {
+            const auto* record = history.at(age);
+            CHECK(record && record->id == i + 1 - age);
+            const auto segment = history.select(age, 0, f.tick, 720, 720);
+            CHECK(segment && segment->contains(record->end));
+            if (age) CHECK(!segment->contains(history.at(age - 1)->begin));
+            if (age + 1 < history.size()) CHECK(!segment->contains(history.at(age + 1)->end));
+        }
+    }
+    CHECK(!history.at(4) && !history.at(SIZE_MAX));
+    CHECK(!history.select(SIZE_MAX, 0, f.tick));
+    auto saved = f;
+    f.point(right);
+    CHECK(history.record(f.rules.lastRally()));
+    f.point(left);
+    CHECK(history.record(f.rules.lastRally()));
+    history.rewind(saved.tick);
+    CHECK(history.size() == 2 && history.at(0)->id == 1000);
+    saved.point(left);
+    auto replacement = saved.rules.lastRally();
+    auto malformed = replacement;
+    malformed.seed++;
+    CHECK(!history.record(malformed));
+    malformed = replacement;
+    malformed.id += 2;
+    CHECK(!history.record(malformed));
+    CHECK(history.record(replacement) && history.at(0)->winner == left);
+    history.rewind(0);
+    CHECK(history.size() == 0 && !history.at(0));
+    RecentRallies<1> single;
+    CHECK(single.record(replacement));
+    saved.point(right);
+    CHECK(single.record(saved.rules.lastRally()) && single.at(0)->winner == right);
+    single.clear();
+    CHECK(!single.at(0));
+}
+
 int main() {
+    recentRallies();
     reviewWindow();
     timeouts();
     singleAward();
