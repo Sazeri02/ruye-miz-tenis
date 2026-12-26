@@ -16,7 +16,7 @@ left/right UpperArm, LowerArm, Hand, UpperLeg, LowerLeg and Foot names in
 lower camel case. Bind joint transforms are in src/characters/rig.ts.
 Each player has one shared skeleton and individual skinned mesh surfaces named
 skin, jersey, shorts, shoes, eyes and hair. The app owns the camera and draw loop.
-The two kit designs are original. Source frame measurements are unavailable.
+The two kit designs are original. The director measured athlete height at about 25–30% of a wide match frame. The 25 fps sample showed asymmetric bent knees, trunk rotation, short recovery steps and a return to upright after the point. These are secondhand observations. No footage is included.
 
 ## Iterations
 
@@ -139,3 +139,24 @@ The two kit designs are original. Source frame measurements are unavailable.
     Chromium palm 12° and compact 74° show a clear ball and extended
     fingers. Free-hand views at 22° and −70° show relaxed curl in rally.
     Next, measure grip alignment in the release replay at tick 568.
+15. A correct joint could conceal a displaced skin bind. Added a WebAssembly
+    replay to the fixture using the production paddle and a separate bind
+    landmark. A test detects an injected 25 mm bind error. With all source
+    departments present, build WASM and visit
+    `/tests/characters/?trace=568&side=0&grip&angle=55`. Use a multiple of
+    four through 720. The canvas data-trace includes the maximum discrepancy
+    for fully hand-weighted vertices relative to the handle. The portrait
+    view without grip now hides the other paddle and frames the bent torso.
+
+    Reproduction used cf14115 plus engine 9d2f01a, AI 84634f1, broadcast
+    2d26989 and animation f27b800. Unmodified QA_RELEASE view failed at
+    78.0503 mm at tick 568 with b2f6355. The skinned hand tracked the
+    animation RightHand within 3.8e-16 m. Animation bd9e90e restored grip
+    without changing our −130 mm target or the 20 mm limit. On 1dc9a72
+    with animation 38e59c8, the original check now passes with 142 rally
+    frames per width, zero misses, maximum joint residual 1.67e-15 m.
+    Chromium at 1280 × 720, 844 × 390 and 390 × 844 checked 936 vertices
+    per hand on 284 hand samples per viewport, residual below 2.1e-15 m.
+    This measures alignment with the intended bind, not grip pressure.
+    Ten unit tests passed. The deep lean shows a pinched waist and a sharp
+    wrist fold. Next, improve the wrist-to-palm transition under flexion.

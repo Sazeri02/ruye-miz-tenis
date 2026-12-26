@@ -16,6 +16,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createModule } from '../../src/characters'
 import type { Snapshot, StudioModule, CreateModule } from '../../src/contracts'
 
+import { replay } from './replay'
 const query = new URLSearchParams(location.search)
 const canvas = document.querySelector('canvas')!
 const scene = new Scene()
@@ -43,6 +44,7 @@ if (query.has('materials')) {
 const module = createModule(context)
 canvas.dataset.material = module.athletes[0].meshes.jersey.material.type
 module.resize?.(query.has('compact') ? 390 : 1100, innerHeight, 1)
+const trace = query.get('trace')
 const palm = query.has('palm')
 const free = query.has('free')
 const side = query.get('side') === '0' ? 0 : 1
@@ -82,11 +84,13 @@ const plugins = import.meta.glob<{ createModule: CreateModule }>(
   { eager: true },
 )
 const modules: StudioModule[] = [module]
-if (query.has('rig')) {
+if (trace === null && query.has('rig')) {
   for (const plugin of Object.values(plugins))
     modules.push(plugin.createModule(context))
 }
-for (const mod of modules) mod.frame?.(state, 1 / 60, 0)
+if (trace !== null)
+  Object.assign(state, await replay(context, module, Number(trace)))
+else for (const mod of modules) mod.frame?.(state, 1 / 60, 0)
 scene.updateMatrixWorld(true)
 canvas.dataset.rig = String(!!module.athletes[0].root.follow)
 const key = new DirectionalLight(0xfff4ea, 2.35)
@@ -108,7 +112,7 @@ const controls = new OrbitControls(camera, canvas)
 const foot = query.has('foot')
 const face = query.has('face')
 const grip = query.has('grip')
-if (grip) {
+if (grip && trace === null) {
   const blade = new Mesh(
     new CylinderGeometry(0.076, 0.076, 0.013, 48),
     new MeshStandardMaterial({ color: 0x952634 }),
@@ -134,6 +138,8 @@ if (match) {
   controls.target.set(0, 1, 0)
 } else {
   module.athletes[1 - side].root.visible = false
+  const otherPaddle = scene.getObjectByName('Match paddle ' + (1 - side))
+  if (otherPaddle) otherPaddle.visible = false
   if (palm) controls.target.copy(state.ball.position)
   else if (free)
     athlete.bones.leftHand.localToWorld(controls.target.set(0, -0.07, 0))
@@ -142,9 +148,16 @@ if (match) {
     athlete.bones.rightHand.getWorldPosition(controls.target).y += 0.05
   else if (face) athlete.bones.head.getWorldPosition(controls.target).y += 0.065
   else controls.target.copy(athlete.root.position).y = 0.87
+  if (trace !== null && !grip && !free && !palm && !foot && !face) {
+    athlete.bones.hips.getWorldPosition(controls.target)
+    const head = athlete.bones.head.getWorldPosition(controls.target.clone())
+    controls.target.lerp(head, 0.35)
+  }
   camera.position.copy(controls.target)
-  camera.position.x += radius * Math.sin(angle)
-  camera.position.z += radius * Math.cos(angle)
+  const framing =
+    trace !== null && !grip && innerWidth < innerHeight ? radius * 1.7 : radius
+  camera.position.x += framing * Math.sin(angle)
+  camera.position.z += framing * Math.cos(angle)
   camera.position.y += palm ? 0.04 : foot ? 0.32 : face || grip ? 0 : 0.14
 }
 function render() {

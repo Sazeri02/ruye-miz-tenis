@@ -1,3 +1,4 @@
+import { measureGrip } from './replay'
 import { fingers, fingerMotion } from '../../src/characters/rig'
 import { describe, it, expect } from 'vitest'
 import { Triangle, Bone, Group, Box3, Quaternion, Scene, Vector3 } from 'three'
@@ -290,5 +291,22 @@ it('opens all four free fingers smoothly as the palm turns up for service', () =
     expect(lift).toBeLessThanOrEqual(last + 1e-9)
     last = lift
   }
+  athlete.dispose()
+})
+
+it('detects a displaced skinned grip even when the control joint is correct', () => {
+  const athlete = createAthlete(0)
+  readyPose(athlete)
+  athlete.root.updateMatrixWorld(true)
+  const handle = new Group()
+  handle.position.set(0, 0.13, 0)
+  athlete.bones.rightHand.add(handle)
+  handle.updateMatrixWorld(true)
+  const { max, count } = measureGrip(athlete, handle)
+  expect(count).toBeGreaterThan(500)
+  expect(max).toBeLessThan(1e-6)
+  const index = athlete.skeleton.bones.indexOf(athlete.bones.rightHand)
+  athlete.skeleton.boneInverses[index].elements[12] += 0.025
+  expect(measureGrip(athlete, handle).max).toBeCloseTo(0.025, 5)
   athlete.dispose()
 })
