@@ -28,19 +28,21 @@ try {
   await server.listen()
   const fixture = new URL('tests/arena/', server.resolvedUrls.local[0])
   for (const venue of ['blue', 'graphite']) {
-    for (const shot of ['stripe', 'apron', 'cuts']) {
+    for (const shot of ['stripe', 'apron', 'shadow', 'cuts']) {
       const page = await open(fixture.href + '?venue=' + venue + '#' + shot)
       const data = await page.locator('canvas[data-stats]').evaluate((c) => ({ ...c.dataset }))
       const result = JSON.parse(data[shot])
       console.log(venue, shot, result)
-      if (shot === 'stripe') {
+      if (shot === 'shadow') {
+        assert.deepEqual(result.sort(), ['apron-block-shadow', 'table-frame'])
+      } else if (shot === 'stripe') {
         assert.ok(result.sampled >= 50)
         assert.equal(result.visible, result.sampled)
       } else if (shot === 'apron') {
         assert.equal(result.sampled, 1040)
         assert.equal(result.leaked, 0)
       } else {
-        assert.equal(result.length, 5)
+        assert.equal(result.length, 6)
         for (const frame of result) {
           assert.equal(frame.changed, 0)
           assert.ok(frame.triangles > 0 && frame.triangles < frame.total)

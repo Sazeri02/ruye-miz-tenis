@@ -24,9 +24,12 @@ struct Equipment {
     // Positive mass (kg) allows recoil of a uniform elliptic cylinder.
     // Zero prescribes a motion unaffected by the contact impulse.
     double effectiveMass{};
+    // Shaft follows the head along local -Y and shares the rim response.
+    // Its mass is not included in the optional head inertia.
+    bool includeHandle = true;
 };
 
-enum class Surface { Front, Back, Edge };
+enum class Surface { Front, Back, Edge, Handle };
 struct Contact {
     bool hit{};
     double time{}; // seconds from beginning of interval

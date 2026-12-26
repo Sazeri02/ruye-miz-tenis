@@ -1,9 +1,10 @@
 import {
-  HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
+  DepthTexture, HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
-import { targetBytes } from './settings';
+import { contactPass, liveSector, stillSectors } from './contacts';
+import { targetBytes, type settings } from './settings';
 import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
@@ -72,17 +73,18 @@ const radiance = /* glsl */ `
     return vec4(total / max(count, 1.), c.a);
   }`;
 
-const average = radiance + /* glsl */ `
+const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D history;
   uniform float weight;
   varying vec2 vUv;
   void main() {
     vec4 current = radianceAt(source, vUv);
+    current.rgb *= visibility();
     gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
   }`;
 
-const finish = radiance + /* glsl */ `
+const finish = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
   uniform float amount;
@@ -118,6 +120,7 @@ const finish = radiance + /* glsl */ `
       }
       gl_FragColor.rgb = filtered;
     }
+    gl_FragColor.rgb *= visibility();
     gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -127,6 +130,7 @@ const finish = radiance + /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
+      sector: { value: liveSector }, occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
       resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
@@ -138,7 +142,11 @@ function pass(fragmentShader: string, final = false) {
 }
 
 /** Catch only an explicit completeness failure. Shader and scene errors must surface. */
-export class IncompleteTarget extends Error {}
+export class IncompleteTarget extends Error {
+  constructor(readonly contactDepth: boolean) {
+    super('Incomplete offscreen framebuffer');
+  }
+}
 
 // All intermediate textures are scene-linear. Only the display pass applies the transfer function.
 export class Optics {
@@ -167,8 +175,16 @@ export class Optics {
 
   get accumulated() { return this.history ? this.sequence.count : 0; }
 
-  constructor(readonly samples: number) {
-    this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
+  constructor(readonly samples: number, readonly depth: boolean) {
+    // Do not link a depth sampler or the contact loop on the default path.
+    if (depth) {
+      this.display.defines.USE_CONTACT_DEPTH = 1;
+      this.blend.defines.USE_CONTACT_DEPTH = 1;
+    }
+    this.image = new WebGLRenderTarget(1, 1, {
+      type: HalfFloatType, samples, resolveDepthBuffer: depth,
+      depthTexture: depth ? new DepthTexture(1, 1) : null,
+    });
     this.quad.frustumCulled = false;
   }
 
@@ -198,11 +214,34 @@ export class Optics {
     // This synchronous check runs only on allocation and reallocation.
     const gl = renderer.getContext();
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-      throw new IncompleteTarget('Incomplete offscreen framebuffer');
+      throw new IncompleteTarget(Boolean(target.depthTexture));
+    if (target.depthTexture && target.samples > 0) {
+      // Three binds the multisample draw attachment by default. Also check
+      // the already allocated single-sample resolve destination before the
+      // first blit. No raw GL binds or private renderer state are needed.
+      const samples = target.samples;
+      try {
+        target.samples = 0;
+        renderer.setRenderTarget(target);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw new IncompleteTarget(true);
+      } finally {
+        target.samples = samples;
+        renderer.setRenderTarget(target);
+      }
+    }
     this.validated.set(target, { width: target.width, height: target.height });
   }
 
-  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean) {
+  private contacts(pass: ShaderMaterial, camera: PerspectiveCamera, strength: number) {
+    if (!this.depth) return;
+    pass.uniforms.occlusion!.value = strength;
+    pass.uniforms.surfaceDepth!.value = this.image.depthTexture;
+    pass.uniforms.inverseLens!.value = camera.projectionMatrixInverse;
+    pass.uniforms.focalLengthPx!.value = camera.projectionMatrix.elements[5] * this.image.height * .5;
+  }
+
+  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean, occlusion: number) {
     const { width, height } = this.image;
     if (stillId === undefined) {
       if (this.history || this.sequence.count) this.releaseHistory();
@@ -242,7 +281,11 @@ export class Optics {
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
+      // The resolved depth and inverse projection belong to this subpixel
+      // sample. The final display has neither the same lens nor matching depth.
+      this.contacts(this.blend, camera, occlusion);
       const count = this.sequence.count;
+      this.blend.uniforms.sector!.value = stillSectors[count];
       // On a cut sample the new image twice, never stale or uninitialized history.
       this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
       this.blend.uniforms.weight!.value = 1 / (count + 1);
@@ -252,12 +295,13 @@ export class Optics {
     return this.history;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId: StillId | undefined, budget: number) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, profile: ReturnType<typeof settings>, stillId?: StillId) {
+    const { glare, smoothing, targetBytes: budget, occlusion } = profile;
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
       const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0, true) <= budget;
-      const source = this.capture(renderer, scene, camera, stillId, fits);
+      const source = this.capture(renderer, scene, camera, stillId, fits, occlusion);
       if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
         const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
         this.a.setSize(w, h);
@@ -273,6 +317,7 @@ export class Optics {
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
+      this.contacts(this.display, camera, this.accumulated ? 0 : occlusion);
       this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
       this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;

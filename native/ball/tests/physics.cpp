@@ -283,6 +283,172 @@ void splitPressure() {
     assert(worst<1e-5);
 }
 
+void rimRelease() {
+    // With no drag or friction, the ball remains level until its centre
+    // crosses the edge. At 10 m/s the rim curves away faster than gravity.
+    Model vacuum{};
+    vacuum.air.density = 0;
+    vacuum.table.friction = vacuum.table.slipSlope = 0;
+    double worst = 0, split = 0;
+    for (bool lateral : {false,true}) for (double sign : {-1.,1.}) {
+        for (int i=1; i<=64; ++i) {
+            const double flat = fixedStep*i/65, falling = fixedStep-flat;
+            State b = lateral
+                ? State{{sign*(halfWidth-10*flat),tableY+radius,.5},{sign*10,0,0},{}}
+                : State{{0,tableY+radius,sign*(halfLength-10*flat)},{0,0,sign*10},{}};
+            auto fine = b;
+            const auto r = advance(b,vacuum);
+            assert(!r.exhausted && !r.count);
+            for (int j=0; j<16; ++j) {
+                const auto sub = advance(fine,vacuum,fixedStep/16);
+                assert(!sub.exhausted && !sub.count);
+            }
+            worst = std::max(worst,std::abs(b.velocity.y+gravity*falling));
+            split = std::max(split,norm(b.velocity-fine.velocity));
+            assert(std::abs(b.position.y-(tableY+radius-gravity*falling*falling/2))<1e-10);
+        }
+    }
+    std::printf("Rim release 256 cases, peak analytic %.4g split %.4g m/s\n",worst,split);
+    assert(worst<1e-9 && split<1e-9);
+}
+
+void changingSlip() {
+    // Near rolling, the travel component of slip reverses within one tick.
+    const State start{{0,.78,.45},{5.485264843,0,13.81534050},
+                      {684.710895,301.338572,-276.766970}};
+    auto run = [&](int divisions) {
+        State b = start;
+        for (int i=0; i<divisions; ++i) {
+            const auto before = mechanicalEnergy(b);
+            const auto r = advance(b,{},fixedStep/divisions);
+            assert(!r.exhausted && !r.count);
+            assert(mechanicalEnergy(b)<=before+1e-12);
+        }
+        return b;
+    };
+    const auto regular = run(1), reference = run(1024);
+    const double speed = norm(regular.velocity-reference.velocity);
+    const double spin = norm(regular.spin-reference.spin);
+    std::printf("Rolling transition speed %.4g m/s spin %.4g rad/s\n",speed,spin);
+    assert(speed<3e-4 && spin<.025);
+}
+
+void recapture() {
+    // The first shot lifts under backspin, then returns to the table
+    // before leaving its width. The second briefly separates from the net.
+    const State tableLift{{.74441460908438684,.78,.45},{22.103281629,0,-14.044203959},
+                          {-944.746073962,539.350263088,757.273165069}};
+    const State netLift{{0,.86,radius},{16,0,.006},{0,600,0}};
+    for (auto seed : {tableLift,netLift}) {
+        auto time = [&](int n) {
+            auto b = seed;
+            double first = -1;
+            for (int j=0; j<n; ++j) {
+                auto r = advance(b,{},fixedStep/n);
+                assert(!r.exhausted);
+                if (r.count) {
+                    assert(r.count==1 && first<0);
+                    assert(r.contacts[0].kind==(seed.position.z==radius ? Impact::Net : Impact::Table));
+                    first = j*(fixedStep/n)+r.contacts[0].seconds;
+                }
+            }
+            assert(first>0 && first<fixedStep/4);
+            return first;
+        };
+        const auto fine = time(256);
+        double worst = 0;
+        for (int n=1; n<=128; n*=2)
+            worst = std::max(worst,std::abs(time(n)-fine));
+        std::printf("Recapture %.8g s peak split error %.4g s\n",fine,worst);
+        assert(worst<2e-8);
+    }
+}
+
+void curvedSupport() {
+    Model m{};
+    m.air.density = 0;
+    m.table.friction = m.table.slipSlope = m.tape.friction = 0;
+    double worst = 0;
+    double peakSpeedError = 0;
+    for (double u : {.01,.05,.1,.2,.3,.4,.44,.45}) for (double sign : {-1.,1.}) {
+        for (State b : {
+            State{{sign*halfWidth,tableY+radius,.45},{sign*u,0,.35},{}},
+            State{{0,tableY+radius,sign*halfLength},{.35,0,sign*u},{}},
+            State{{0,netY+radius,0},{.35,0,sign*u},{}}
+        }) {
+            const bool lateral = b.position.x!=0;
+            const double energy = mechanicalEnergy(b);
+            for (int tick=0; tick<60; ++tick) {
+                const auto r = advance(b,m);
+                assert(!r.exhausted && !r.count);
+                worst = std::max(worst,std::abs(mechanicalEnergy(b)-energy)/mass);
+                if (b.velocity.y<-.6) break;
+            }
+            assert(b.velocity.y<-.6);
+            // At release v^2/R = g cos(theta). Energy conservation gives
+            // v^2 = u^2 + 2gR(1-cos(theta)) in the cross-section.
+            const double gR = gravity*radius;
+            const double cosine = (2+u*u/gR)/3;
+            const double horizontal = cosine>=1 ? u : cosine*std::sqrt(gR*cosine);
+            const double actual = sign*(lateral ? b.velocity.x : b.velocity.z);
+            peakSpeedError = std::max(peakSpeedError,std::abs(actual-horizontal));
+        }
+    }
+    std::printf("Curved support peak specific energy drift %.4g J/kg\n",worst);
+    assert(worst<1e-10);
+    std::printf("Rim release peak horizontal error %.4g m/s\n",peakSpeedError);
+    assert(peakSpeedError<5e-7);
+}
+
+void seamPressure() {
+    // Sample joint support and arrivals at either face, including both
+    // signs of mesh pressure. Use identical integer inputs on Wasm.
+    std::uint32_t sequence = 817;
+    auto sample = [&](double limit) {
+        sequence = sequence*1664525u + 1013904223u;
+        return limit*(sequence/2147483648.-1);
+    };
+    unsigned aborted = 0, changed = 0;
+    double peak = 0;
+    for (int i=0; i<4096; ++i) {
+        const double side = i%2 ? 1. : -1.;
+        const State start{{sample(.4),tableY+radius,side*radius},
+                          {sample(18),i%3==1 ? sample(.03) : 0,i%3==2 ? sample(.03) : 0},
+                          {sample(1100),sample(900),sample(900)}};
+        auto run = [&](int n, State& b) {
+            unsigned count = 0;
+            for (int j=0; j<n; ++j) {
+                const auto r = advance(b,{},fixedStep/n);
+                if (r.exhausted) { ++aborted; break; }
+                count += r.count;
+                assert(b.position.y>=tableY+radius-1e-8 && side*b.position.z>=radius-1e-8);
+                assert(mechanicalEnergy(b)<=mechanicalEnergy(start)+1e-10);
+            }
+            return count;
+        };
+        auto a = start, b = start;
+        const auto one = run(1,a), many = run(31,b);
+        changed += one!=many;
+        peak = std::max(peak,norm(a.velocity-b.velocity));
+    }
+    std::printf("Seam 4096 seeds, aborted %u event differences %u peak %.5g m/s\n",
+                aborted,changed,peak);
+    assert(!aborted && !changed && peak<.002);
+
+    // An outward turn of the net acceleration formerly converted a
+    // residual closing speed of 1.3e-23 m/s into a fresh net event.
+    const State lift{{-.1234297313072466,.78,.02},{17.511596234411364,0,0},
+                     {386.2033821320847,.9755337339416883,717.67102306457832}};
+    for (int n : {1,7,16,31,61,128}) {
+        auto b = lift;
+        for (int k=0; k<n; ++k) {
+            const auto r = advance(b,{},fixedStep/n);
+            assert(!r.count && !r.exhausted);
+        }
+        assert(b.position.y>tableY+radius && b.position.z>radius);
+    }
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -333,6 +499,11 @@ int main() {
     splitAtImpact();
     sustainedPressure();
     splitPressure();
+    rimRelease();
+    changingSlip();
+    recapture();
+    curvedSupport();
+    seamPressure();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);

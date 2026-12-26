@@ -97,8 +97,8 @@ function makeNet(p: Parts) {
 // The transoms lap the long apron rails. Feet land on the same contact
 // shadows for either frame, on four independently adjustable stems.
 function makeSupport(p: Parts, venue: Venue, s: number) {
-  p.box('lacquer', black, [0, 0.082, s * 0.745], [1.19, 0.088, 0.134], undefined, '', true)
-  p.box('alloy', silver, [0, 0.635, s * 0.85], [1.39, 0.074, 0.092], undefined, 'transoms', true)
+  p.box('lacquer', black, [0, 0.082, s * 0.745], [1.19, 0.088, 0.134], undefined, 'table-frame', true)
+  p.box('lacquer', silver, [0, 0.635, s * 0.85], [1.39, 0.074, 0.092], undefined, 'table-frame', true)
   for (const r of [-1, 1]) {
     p.solid('round', 'alloy', silver, [r * 0.522, 0.033, s * 0.745], [0.039, 0.04, 0.039])
     p.solid('round', 'vinyl', black, [r * 0.522, 0.011, s * 0.745], [0.092, 0.022, 0.092])
@@ -120,7 +120,7 @@ function makeSupport(p: Parts, venue: Venue, s: number) {
         0.112,
         'block',
         true,
-        'scissor-legs',
+        'table-frame',
       )
       const outer = x + s * 0.052
       p.span(
@@ -131,7 +131,15 @@ function makeSupport(p: Parts, venue: Venue, s: number) {
         0.004,
         0.014,
       )
-      p.box('lacquer', black, [x, 0.616, -r * 0.792], [0.112, 0.103, 0.161], undefined, '', true)
+      p.box(
+        'lacquer',
+        black,
+        [x, 0.616, -r * 0.792],
+        [0.112, 0.103, 0.161],
+        undefined,
+        'table-frame',
+        true,
+      )
     }
     return
   }
@@ -146,6 +154,7 @@ function makeSupport(p: Parts, venue: Venue, s: number) {
       0.116,
       'block',
       true,
+      'table-frame',
     )
     p.span('lacquer', jade, [r * 0.19, 0.122, s * 0.806], [r * 0.486, 0.596, s * 0.899], 0.018, 0.006)
     p.solid(
@@ -162,7 +171,9 @@ function makeSupport(p: Parts, venue: Venue, s: number) {
 export function makeTable(p: Parts, venue: Venue) {
   const { line: white, accent: jade, table: paint } = venue
   const { border, centre, length, width } = TABLE
-  p.box('lacquer', venue.edge, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-slab', true)
+  // Keep the deck first. All powder-coated members share a single instance
+  // buffer for colour and depth. The apron alone needs polygon offset.
+  p.box('lacquer', venue.edge, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-frame', true)
   // Adjacent inlays finish at exactly the physics height. No coplanar decals.
   p.registerPaint(inlaidPaint(paint, white, centre, length - 2 * border))
   const field = W - border - centre / 2
@@ -223,7 +234,7 @@ export function makeTable(p: Parts, venue: Venue) {
     'table-lines',
   )
   if (venue.name === 'blue')
-    p.box('lacquer', black, [0, 0.198, 0], [0.47, 0.16, 1.48], undefined, '', true)
+    p.box('lacquer', black, [0, 0.198, 0], [0.47, 0.16, 1.48], undefined, 'table-frame', true)
   for (const side of [-1, 1]) {
     p.at(side * (W - 0.046), 0, (side * Math.PI) / 2)
     for (const end of [-1, 1]) nameplate(p, 'RUYE MIZ', end * 0.818, H - 0.055, 0, 0.032, true)

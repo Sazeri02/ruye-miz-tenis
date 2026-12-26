@@ -108,6 +108,209 @@ void aroundTable() {
   }
 }
 
+void depthPush() {
+  int starts = 0;
+  double lowest = 1;
+  for (double axis : {-1., 1.}) {
+    for (int t = 12; t <= 155; ++t) {
+      for (int pause : {0, 4, 8, 12, 18, 24}) {
+        Motion m{};
+        auto p = athlete(3);
+        p.position.x = 1.5;
+        for (int i = 1; i <= t + pause + 90; ++i) {
+          const double z = i <= t ? axis : i > t + pause ? -axis : 0;
+          const auto before = m.support;
+          step(m, p, 0, {0, z});
+          if (i <= t + pause || before != Support::both || m.support == Support::both ||
+              axis * m.velocity.z >= 0) continue;
+          const double load = m.support == Support::left ? 1 - m.rightLoad : m.rightLoad;
+          lowest = std::min(lowest, load);
+          ++starts;
+          break;
+        }
+      }
+    }
+  }
+  assert(starts == 1728 && lowest >= .45);
+  std::printf("depth turn pushes %d, minimum initial share %.4f\n", starts, lowest);
+}
+
+void depthRelease() {
+  double terminal = 0, over = 0;
+  int ticks = 0;
+  for (double axis : {-.9, .9}) {
+    for (int run = 8; run <= 122; run += 2) {
+      Motion m{};
+      auto p = athlete(3);
+      p.position.x = 1.35;
+      for (int i = 0; i < run; ++i) step(m, p, 0, {0, axis});
+      const double start = p.position.z;
+      const double speed = std::abs(m.velocity.z);
+      for (int t = 1; t <= 55; ++t) {
+        const double old = m.velocity.z;
+        step(m, p, 0, {});
+        assert(std::abs(m.velocity.z) < std::abs(old) && m.velocity.z * old >= 0);
+        if (m.velocity.z == 0) {
+          terminal = std::max(terminal, std::abs(m.acceleration.z));
+          over = std::max(over, std::abs(p.position.z - start) - speed * speed / 28.);
+          ticks = std::max(ticks, t);
+          break;
+        }
+      }
+      assert(m.velocity.z == 0);
+    }
+  }
+  assert(terminal < 4 && over < .008 && ticks <= 52);
+  std::printf("depth turn release %.3f m/s^2 maximum, %.3f mm extra, %d ticks\n",
+              terminal, over * 1000, ticks);
+}
+
+// The key timing in court.mjs, sampled here at every simulation tick.
+void depthTurn() {
+  Motion m{};
+  auto p = athlete(1.92);
+  double minCrouch = 1, maxChange = 0;
+  for (int i = 1; i <= 724; ++i) {
+    InputCommand input{};
+    if (i <= 105) input.moveX = 1;
+    if ((i >= 193 && i <= 278) || (i >= 399 && i <= 499)) input.moveZ = -1;
+    if ((i >= 279 && i <= 398) || (i >= 500 && i <= 590)) input.moveZ = 1;
+    const double prior = m.acceleration.z;
+    step(m, p, 0, input);
+    maxChange = std::max(maxChange, std::abs(m.acceleration.z - prior));
+    if (i == 648) {
+      assert(m.velocity.z == 0 && m.depthPlant > .3 && m.compression > .01);
+      assert(m.stanceWidth > .61);
+      std::printf("depth turn hold %.3f mm, stance %.3f m\n", m.compression * 1000, m.stanceWidth);
+    }
+    if (i >= 250 && i <= 310) minCrouch = std::min(minCrouch, m.compression);
+    assert(valid(m) && !m.airborne);
+  }
+  assert(m.depthPlant == 0 && std::abs(m.compression) < .001 && m.stanceWidth < .58);
+  assert(maxChange < 14 && p.position.z >= 1.45 && p.position.z < 1.50);
+  std::printf("depth turn peak acceleration change %.3f m/s^2, final z %.4f m\n",
+              maxChange, p.position.z);
+  assert(minCrouch > .025 && minCrouch < .04 && m.balance > .98);
+  std::printf("depth turn minimum compression %.3f mm\n", minCrouch * 1000);
+}
+
+void reversalBudget() {
+  for (const bool stroke : {false, true}) {
+    int crossed = 0;
+    double peak = 0;
+    for (int first = 30; first <= 160; ++first) {
+      Motion m{};
+      auto p = athlete();
+      p.position.x = -1;
+      for (int i = 1; i < first + 100; ++i) {
+        const auto previous = m;
+        InputCommand input{i <= first ? 1. : -1.};
+        input.swing = stroke && !m.strokeTicks && i > first && m.velocity.x < .22;
+        step(m, p, 0, input);
+        if (previous.velocity.x <= 0 || m.velocity.x >= 0) continue;
+        assert(!stroke || m.strokeTicks > 21);
+        const double drive = 10.8 * (.72 + .28 * previous.balance) * (stroke ? .7 : 1.);
+        const double time = previous.velocity.x / 14. - m.velocity.x / drive;
+        peak = std::max(peak, time / Dt);
+        ++crossed;
+        break;
+      }
+    }
+    assert(crossed == 131 && peak < 1.000001);
+    std::printf("reversal stroke %d, peak tick fraction %.6f\n", int(stroke), peak);
+  }
+}
+
+void supportAtStop() {
+  int count = 0, shortest = Hz;
+  for (const double next : {0., -1.}) {
+    for (int first = 30; first <= 160; ++first) {
+      Motion m{};
+      auto p = athlete();
+      p.position.x = -1;
+      int since = 0;
+      for (int i = 1; i < first + 100; ++i) {
+        const auto previous = m.support;
+        step(m, p, 0, {i <= first ? 1. : next});
+        if (m.support == previous) continue;
+        if (previous != Support::both) {
+          ++count;
+          shortest = std::min(shortest, i - since);
+        }
+        since = i;
+      }
+    }
+  }
+  assert(shortest > 6 && count >= 800);
+  std::printf("tracking support intervals %d, shortest %d ticks\n", count, shortest);
+}
+
+void reversal() {
+  int changes = 0;
+  for (int first = 30; first <= 160; ++first) {
+    Motion m{};
+    auto p = athlete();
+    p.position.x = -1;
+    int lastChange = 0;
+    for (int i = 1; i < first + 100; ++i) {
+      const auto previous = m.gait;
+      step(m, p, 0, {i <= first ? 1. : -1.});
+      if (i <= first) continue;
+      assert(m.gait != Gait::ready);
+      if (m.gait != previous) {
+        ++changes;
+        assert(i - lastChange >= 4);
+        lastChange = i;
+      }
+    }
+    assert(m.velocity.x < 0);
+    for (int i = 0; i < Hz; ++i) step(m, p, 0, {});
+    assert(m.gait == Gait::ready);
+  }
+  std::printf("rapid reversals 131, gait changes %d\n", changes);
+}
+
+void pursuit() {
+  Motion m{};
+  auto p = athlete(.65);
+  p.position.x = 1.2025;
+  int changes = 0, spikes = 0;
+  double peak = 0;
+  for (int i = 1; i <= Hz * 10; ++i) {
+    const Vec3 goal{1.1025 + .1 * std::cos(8. * i / Hz), 0, .65};
+    const auto old = m;
+    step(m, p, 0, track(m, p, 0, goal));
+    assert(p.position.x >= 1.0025 && valid(m));
+    if (i <= Hz) continue;
+    peak = std::max(peak, std::abs(p.position.x - goal.x));
+    changes += m.gait != old.gait;
+    spikes += std::abs(m.acceleration.x - old.acceleration.x) > 5.;
+  }
+  assert(changes < 24 && spikes == 0 && peak < .025);
+  std::printf("pursuit changes %d, acceleration spikes %d, peak error %.3f mm\n",
+              changes, spikes, peak * 1000);
+}
+
+void laneEntry() {
+  for (const double sign : {-1., 1.}) {
+    Motion m{};
+    auto p = athlete(1.92);
+    const Vec3 goal{sign * 1.0025, 0, .65};
+    int entry = 0, settle = 0;
+    double over = 0;
+    for (int i = 1; i <= 340; ++i) {
+      step(m, p, 0, track(m, p, 0, goal));
+      assert(p.position.z >= 1.61 || sign * p.position.x >= 1.0025);
+      if (p.position.z < 1.61 && !entry) entry = i;
+      over = std::max(over, sign * (p.position.x - goal.x));
+      if (std::hypot(p.position.x - goal.x, p.position.z - goal.z) > .005 ||
+          std::hypot(m.velocity.x, m.velocity.z) > .05) settle = i;
+    }
+    assert(entry > 0 && entry <= 145 && settle <= 280 && over < .05);
+    std::printf("lane entry %d, settle %d, lateral excursion %.3f mm\n", entry, settle, over * 1000);
+  }
+}
+
 void cornerPrecision() {
   for (double sign : {-1., 1.}) {
     for (double z : {.58, .95, 1.54}) {
@@ -485,7 +688,7 @@ void missingData() {
   assert(p.position.x == -1.75 && p.position.z == 3.8);
   for (auto field : {&Motion::balance, &Motion::forefootLoad, &Motion::rightLoad,
                      &Motion::forwardShift, &Motion::shiftVelocity, &Motion::compression,
-                     &Motion::compressionVelocity, &Motion::stanceWidth, &Motion::lift,
+                     &Motion::compressionVelocity, &Motion::stanceWidth, &Motion::depthPlant, &Motion::lift,
                      &Motion::stepPhase, &Motion::stepIn, &Motion::strokeLoad, &Motion::strokeDrive}) {
     m.*field = bad;
     assert(!valid(m));
@@ -644,6 +847,14 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  depthPush();
+  depthRelease();
+  depthTurn();
+  reversalBudget();
+  supportAtStop();
+  reversal();
+  pursuit();
+  laneEntry();
   cornerPrecision();
   boundarySteering();
   analogStability();

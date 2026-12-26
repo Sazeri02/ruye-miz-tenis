@@ -1,3 +1,6 @@
+import { spectatorCloth } from './wardrobe'
+import { bucketSeat } from './seat'
+import { portrait } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
 import { roundedLimb, galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
@@ -20,6 +23,8 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
+  | 'wardrobe'
+  | 'seating'
   | 'yarn'
   | 'paint'
   | 'floor'
@@ -34,6 +39,8 @@ export type Finish =
   | 'fabric'
 
 type Shape =
+  | 'seat'
+  | 'portrait'
   | 'gallery'
   | 'jacket'
   | 'lap'
@@ -49,6 +56,10 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'seat':
+      return bucketSeat()
+    case 'portrait':
+      return portrait()
     case 'gallery':
       return galleryHead()
     case 'oval': {
@@ -91,6 +102,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'wardrobe') return spectatorCloth()
   if (finish === 'yarn') return netYarn()
   if (finish === 'paint') throw new Error('Register inlaid paint before building panels')
   if (finish === 'floor') return sportsFloor()
@@ -110,6 +122,7 @@ function makeSurface(finish: Finish) {
       polygonOffsetFactor: 0.5,
       polygonOffsetUnits: 1,
     },
+    seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },
     glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },

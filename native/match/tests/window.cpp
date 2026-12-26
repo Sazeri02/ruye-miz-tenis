@@ -52,7 +52,11 @@ int main() {
                 if (recorded.call != match::Call::Point) continue;
                 Snapshot frame{};
                 Events calls{};
-                const auto segment = recent.select(age, history.oldest(), state.tick);
+                auto readDecision = [&](unsigned tick, Snapshot& decision, Events& events) {
+                    return history.read(tick, 1, decision, events);
+                };
+                const auto segment = recent.selectVerified(age, history.oldest(), state.tick, readDecision);
+                REQUIRE(bool(segment) == bool(recent.select(age, history.oldest(), state.tick)));
                 if (!segment) {
                     REQUIRE(!history.read(recorded.end, 1, frame, calls));
                     ++expired;

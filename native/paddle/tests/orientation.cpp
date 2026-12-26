@@ -33,6 +33,9 @@ int main() {
     double timeError = 0, normalError = 0;
     constexpr int count = 8192;
     paddle::Equipment equipment;
+    // This analytic oracle describes an isolated ellipse, including its
+    // lower arc where an attached grip would intercept the ball first.
+    equipment.includeHandle = false;
     for (int i=0; i<count; ++i) {
         const double t = (1+i%128)*Dt/128;
         const double phi = i*.63, tilt = (i%91)*.017453292519943295;
@@ -54,7 +57,7 @@ int main() {
         end.rotation = multiply(turn(axis,omega*(Dt-t)),q);
         const Vec3 v = drive-normal*speed;
         const BallState ball{center+point+normal*.02-v*t,v};
-        const auto hit = paddle::sweep(ball,start,end);
+        const auto hit = paddle::sweep(ball,start,end,Dt,equipment);
         if (!hit.hit) { std::printf("miss i %d t %.12g tilt %.9f\n",i,t,tilt); ++misses; continue; }
         timeError = std::max(timeError,std::abs(hit.time-t));
         normalError = std::max(normalError,length(hit.normal-normal));

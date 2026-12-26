@@ -372,3 +372,179 @@ on cf14115. Native and WASM movement tests passed. Chromium D/W/A/S, 7,200
 live and replay samples and 2,400 parity frames (24 events, 3 points, zero
 peak difference) passed. Next, measure approaches to a moving intercept
 when the player must reverse through a side lane.
+
+## Third series · Intercept tracking and reversals
+
+### 1 · Enter a side lane without stopping short of the corner
+
+At 267f7b8 a target 1.0025 m from centre and 0.65 m from the net
+took 186 ticks to enter its lane and 300 to settle from ready. Approach
+the inside corner along the end line with up to 10 mm outward clearance.
+Both directions entered at tick 141 and settled at 278, trading 44.718 mm
+of peak lateral excursion for a quicker approach. In an exploratory
+8,000-run sweep with varied starting velocities and goals, mean settling
+fell from 284.21 to 272.88 ticks and the number of cases taking at least
+540 ticks fell from 12 to 2. Peak acceleration remained 14 m/s².
+
+The release test now drives two successive assisted sideline approaches
+through real input packets in both directions. The disposable build on
+cf14115 with engine 017e181e and AI d25878e passed Chromium D/W/A/S,
+7,200 live and replay samples with 4,058 side ticks, 640 checkpoint restores
+and 2,400 native/WASM parity frames with zero difference. The packet test
+uses commands from the native tracker. The AI selects its own commands.
+Next, remove acceleration spikes in pursuit of a slowly moving target.
+
+### 2 · Continuous input filtering
+
+Tracking a target oscillating laterally by ±0.1 m at 8 rad/s for ten
+seconds produced 613 changes in acceleration over 5 m/s² per tick
+after the one-second warm-up. The binary filter repeatedly released and
+re-engaged. Fade its effect with both speed and requested change while
+retaining immediate release and strong direction changes. The same probe
+now counted 11 spikes. Gait changes fell from 325 to 68 and peak error
+from 23.6 to 23.162 mm. Existing analog jitter and immediate release tests
+passed. The combined build again matched 7,200 release samples and seeks,
+640 restores and 2,400 parity frames. Browser movement passed. Next, check
+for false ready stances when controls reverse through zero velocity.
+
+### 3 · Keep the gait active through direction changes
+
+Over 131 reversals after 30 through 160 outward ticks the controller
+reported ready for 132 ticks despite sustained inward input. There were
+231 gait intervals shorter than four ticks after reversal. Apply hysteresis
+to braking and require both resolved speed and feasible command to settle
+before declaring ready. The probe saw zero false ready ticks or short
+intervals, with all releases settling correctly. Moving-target gait
+changes fell from 68 to 22. Native, WASM, browser, 640 restores, 7,200
+release samples and seeks and 2,400 parity frames passed again. Next,
+inspect short primary-foot intervals during release and reversal.
+
+### 4 · Finish support cleanly at a stop
+
+Across 131 releases and 131 reversals, twelve primary-foot intervals
+were six ticks or shorter, with a two-tick minimum. Predict speed
+30 ms ahead from the along-motion acceleration as each interval ends.
+Settle into double support when a new interval would end immediately.
+The same probe retained 875 intervals with a minimum of eight ticks and
+zero intervals of six ticks or less. The pursuit test still had 22 gait
+changes and 11 acceleration spikes. Browser movement, 640 restores, 7,200
+live samples and seeks and 2,400 parity frames passed. Next, measure how
+much braking and push-off time is spent on the tick that reverses direction.
+
+### 5 · Share one tick between braking and the next push
+
+For 71 of 131 reversal timings, the last braking impulse also accelerated
+the athlete in the new direction at the higher braking rate. The worst
+tick required 1.410 times its available duration, or 2.021 times during
+an active swing. Project incoming velocity along the change in drive.
+Spend only its cancellation time at braking strength, then use the
+remaining duration at the balance-limited drive rate. Both sets of 131
+reversals now fit in one tick. Pursuit spikes increased from 11 to 19,
+still below the limit of 24. Peak tracking error held at 23.162 mm.
+Native and WASM tests, browser D/W/A/S, 7,200 release and replay samples,
+640 restores and 2,400 parity frames passed. Next, reduce small-target
+acceleration transients while preserving tracking accuracy.
+
+### 6 · Damp the last millimetres of the approach
+
+With the new push-off limit, the pursuit probe still had 19 acceleration
+changes above 5 m/s² in a tick. Extend the braking horizon by at most one
+tick within the last 5 mm, and confirm low speed over adjacent samples
+before switching to ready. The ten-second probe now measured zero spikes,
+16 gait changes, and 23.164 mm peak error (0.002 mm more than cycle 5).
+Static precision and immediate keyboard-release checks passed.
+
+Re-tested on 0b0176b with engine a7753ba4 and AI 32eb5798 staged together.
+The actual browser accepted D/W/A/S and entered and exited the side lane.
+Native and WASM movement fixtures, 640 restores, 7,200 release samples,
+7,200 replay seeks and parity over 2,400 frames, 24 events and three points
+passed. Next, observe planted feet and grip alignment on the skinned
+athletes during high-speed depth reversals in the live WASM court.
+
+## Fourth series · Depth changes and recovery
+
+### 1 · Keep the knees flexed through a fast approach
+
+A W/S direction change at full speed produced as little as 0.9 mm of
+native pelvis compression in ticks 250–310 because acceleration fell
+to zero at cruise. Blend a 32 mm forward-speed term with the existing
+braking compression using their maximum. The minimum rose to 30.155 mm.
+This changes the native reach origin. The v1 packet does not expose
+compression to the presentation.
+
+Run `node native/biomech/tests/court.mjs` from a complete game after
+`npm run wasm`. The observer taps the Vite entry after the paddle module,
+drives real D/W/S keyboard events and samples actual skinned foot and hand
+bones. For local visual inspection set CAPTURE to a scratch path prefix
+outside the repository. The script never modifies the pose.
+The initial comparison used 0b0176b with core a7753ba4 and AI 32eb5798.
+Across 152 samples through tick 724, hand-to-grip error and movement over
+95 unchanged, grounded anchor pairs were each below 0.01 mm. The player
+remained bent at the turn. Both ankles rose over 10 mm above their resting
+height in 26 samples before and after the change. Both were over 40 mm
+high at ticks 580 and 648 on the baseline despite no native flight.
+The ready player's free hand extended behind the torso near the net.
+These are separate presentation and service-placement review items.
+Next, measure the acceleration change when depth drive reverses.
+
+### 2 · Reduce the acceleration jump at a reversal
+
+The D/W/S sequence changed depth acceleration by up to 23.953 m/s² in
+one fixed tick. Limit the onset of depth braking using the previous
+acceleration, fading by depth contribution while leaving mandatory court
+braking and lateral controls unchanged. The peak fell to 12.371 m/s².
+The final root moved from Z 1.4886 to 1.4745 m. Native and WASM fixtures,
+640 restores, 7,200 live samples and seeks and 2,400 parity frames passed.
+The same five inspected court views showed the player turning low and
+recovering upright. Grip and planted movement remained below 0.01 mm over
+152 samples and 95 grounded pairs. Both ankles still cleared 10 mm in 26
+samples. Next, inspect the final speed change on release.
+
+### 3 · Taper the end of a stop
+
+Across 116 stops from 90% forward and backward commands the final
+nonzero braking magnitude reached 13.580 m/s². Scale the terminal
+braking limit by the square root of remaining depth-speed change, with
+a 2 m/s² floor. Peak terminal acceleration fell to 3.743 m/s². The
+longest stop took two more ticks (52 versus 50). Excess over the
+constant-rate stopping distance stayed within 7.189 mm. The original
+W/S probe now peaked at a 10.959 m/s² change per tick.
+Native and WASM suites, the 640 restores, 7,200 live and replay samples
+and parity over 2,400 frames passed. Five court views and 152 samples
+showed a similar low turn and upright recovery, with 95 grounded pairs
+under 0.01 mm slip and unchanged overlap. Next, align the native
+settling interval with the observed post-stop step.
+
+### 4 · Hold the settling stance after a hard stop
+
+At tick 648 the presentation was still taking a settling step, while
+native compression had fallen to 0.8 mm. Retain the depth braking load,
+unloading over as much as 160 ms when stopped or 55 ms during a new push.
+A split transfers support immediately. At tick 648 the motion retained
+12.446 mm compression and 0.625 m stance width, returning to neutral
+by tick 724. Added this load to validation and rollback comparisons.
+All 640 restores, 7,200 release ticks and seeks, 2,400 parity frames and
+both movement builds passed. All five inspected views showed comparable
+turn and release poses. The unchanged court sample recorded 95 grounded
+pairs below 0.01 mm slip and 26 raised-ankle samples. Next, check whether
+a fresh depth push starts from the foot already carrying the load.
+
+### 5 · Preserve the loaded foot across depth reversals
+
+Of 1,728 reversals at different run lengths and release intervals,
+624 started the next push on a foot carrying under 45% load. Prefer the
+loaded foot on a depth restart if the previous load differs from neutral
+by more than five percentage points. The minimum first-tick share rose
+from 40.16% to 45.45%, with no starts below 45%. Lateral push selection
+remained unchanged. An exploratory five-million-tick mixed-input run
+found no acceleration beyond 14 m/s², court incursion or airborne
+steering in 161,387 airborne ticks.
+
+The combined game passed native and WASM tests, 640 restores, 7,200 live
+samples and replay seeks and 2,400 parity frames with zero difference.
+Five inspected browser views showed the low approach and recovery.
+The skinned player maintained grip and planted-anchor drift under 0.01 mm
+across 152 samples and 95 unchanged anchor pairs. Simultaneous raised
+ankles persisted for 26 samples. This needs a presentation-side check.
+Next, exercise recovery immediately after a rally stroke and compare grip
+and foot anchors across the point transition.
