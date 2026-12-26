@@ -791,6 +791,28 @@ void edgeContinuity() {
   std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
 }
 
+void crossBodyRecovery() {
+  auto p = athlete();
+  p.paddle = {-.38, .97, 2.05};
+  Motion m{};
+  m.strokeTicks = 23;
+  const Vec3 target{.31, 1, 1.65};
+  double error = 0;
+  for (int i = 0; i < 72; ++i) {
+    const auto next = reach(m, p, 0, target).closest;
+    auto& a = p.paddle;
+    const double dx = next.x - a.x, dy = next.y - a.y, dz = next.z - a.z;
+    const double speed = std::hypot(dx, dy, dz);
+    const double k = speed > 0 ? std::min(1., 3 * Dt / speed) : 1.;
+    a = {a.x + dx * k, a.y + dy * k, a.z + dz * k};
+    const double required = .228 - 1.65 * std::max(0., std::abs(a.x) - .19);
+    error = std::max(error, required - (p.position.z - a.z));
+    step(m, p, 0, {});
+  }
+  assert(error < .05 && std::abs(p.paddle.x - target.x) < .001);
+  std::printf("body clearance path deficit %.3f mm\n", error * 1000);
+}
+
 void bodyClearance() {
   const auto p = athlete();
   const auto r = reach({}, p, 0, {-.154, .952, 2.046});
@@ -885,6 +907,7 @@ int main() {
   midStepReplay();
   forecastTiming();
   edgeContinuity();
+  crossBodyRecovery();
   bodyClearance();
   reachGrid();
   cuesAndReach();

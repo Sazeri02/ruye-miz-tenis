@@ -570,3 +570,17 @@ was 22.5 mm in front and 264.6 mm out to the side. A million generated
 endpoint projections were stable on reprojection. The event changes need
 review together with approach timing. Next, inspect the segment between
 the prior position and a constrained target.
+
+### 2 · Route the approach around the trunk
+
+The blade follows a speed-limited path. Its segment could cross the torso
+even when both endpoints cleared it. In 49,972 simulated return and
+recovery samples, 834 were inside the tuned clearance by over 1 µm, with
+258 over 50 mm and a 184.55 mm maximum. During an active return, steer
+toward the first boundary if the line passes behind it. The same sweep
+now showed 321 inside, none over 50 mm, with a 48.10 mm maximum.
+The 760 cases produced 235 near-player non-service events. The browser
+still showed the blade in front of the shirt. No jersey vertices entered
+the blade across 37 frames. A slow 3 m/s test still fell short of the
+clearance by 28.458 mm after weight recovery. Next, decouple grip recovery
+from weight transfer.

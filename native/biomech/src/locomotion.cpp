@@ -467,8 +467,30 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   const double lateralGap = std::max(0., std::abs(result.x - p.x) - .19);
   const double verticalGap = std::max(0., std::abs(result.y - 1.09) - .25);
   const double clearance = .228 + .6 * m.forwardShift - 1.65 * lateralGap - 1.5 * verticalGap;
-  const bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
+  bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
   if (bodyLimited) result.z = p.z - s * clearance;
+  // The engine moves a finite distance toward the target. When the
+  // straight segment would cut through the torso, steer toward the
+  // first clearance boundary instead of crossing it on the follow-through.
+  const auto from = player.paddle;
+  const double x0 = from.x - p.x;
+  const double x1 = result.x - p.x;
+  const double z0 = s * (p.z - from.z);
+  const double z1 = s * (p.z - result.z);
+  if (m.strokeTicks && !m.service && std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 &&
+      from.y > .2 && from.y < 2. && std::abs(x1 - x0) > .001) {
+    const double edge = x0 < -.19 ? -.19 : x0 > .19 ? .19 : std::copysign(.19, x1);
+    const double t = (edge - x0) / (x1 - x0);
+    if (t > 0 && t < 1) {
+      const double y = from.y + (result.y - from.y) * t;
+      const double need = .228 + .6 * m.forwardShift
+                        - 1.5 * std::max(0., std::abs(y - 1.09) - .25);
+      if (z0 + (z1 - z0) * t < need && y >= .76) {
+        result = {p.x + edge, y, p.z - s * (need + .005)};
+        bodyLimited = true;
+      }
+    }
+  }
   return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
           obstructed, bodyLimited};
 }
