@@ -45,6 +45,7 @@ try {
     else {
       assert.equal(info.clears, noGlare.clears, 'Glare should overwrite every pixel without clearing');
       assert.equal(info.calls, noGlare.calls + 3);
+      assert.equal(info.triangles, noGlare.triangles + 3);
     }
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + glare + '.png' });
     assert.equal(info.error, 0);

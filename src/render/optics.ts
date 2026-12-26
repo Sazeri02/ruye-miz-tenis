@@ -1,6 +1,6 @@
 import {
-  ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, HalfFloatType, Mesh, NoBlending,
-  OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry,
+  BufferGeometry, ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, Float32BufferAttribute, HalfFloatType, Mesh, NoBlending,
+  OneMinusConstantAlphaFactor, OrthographicCamera,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
@@ -9,10 +9,15 @@ import { targetBytes, type settings } from './settings';
 import { scatterKernel } from './scatter';
 import { StillSequence, type StillId } from './temporal';
 
+// One triangle covers the viewport. Clip the extra extent in hardware and
+// avoid running fragment quads twice across a shared diagonal.
+function screenTriangle() {
+  return new BufferGeometry()
+    .setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+}
+
 const vertexShader = /* glsl */ `
-  varying vec2 vUv;
   void main() {
-    vUv = uv;
     gl_Position = vec4(position.xy, 0., 1.);
   }`;
 
@@ -48,8 +53,8 @@ const diffuse = /* glsl */ `
   uniform vec2 stepUV;
   uniform vec2 taps[4];
   uniform float centre;
-  varying vec2 vUv;
   void main() {
+    vec2 vUv = gl_FragCoord.xy / vec2(textureSize(source, 0));
     vec3 c = centre * texture2D(source, vUv).rgb;
     for (int i = 0; i < 4; ++i) {
       vec2 tap = taps[i];
@@ -95,7 +100,6 @@ const radiance = /* glsl */ `
 
 const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
-  varying vec2 vUv;
   void main() {
     vec4 current = radianceAt(source);
     current.rgb *= visibility();
@@ -109,8 +113,8 @@ const finish = radiance + contactPass + /* glsl */ `
   uniform float smoothing;
   uniform float resample;
   uniform vec2 stepUV;
-  varying vec2 vUv;
   void main() {
+    vec2 vUv = gl_FragCoord.xy / vec2(textureSize(source, 0));
     gl_FragColor = radianceAt(source);
     // Four half-texel bilinear taps form a separable tent around a single
     // current-frame sample. Protect steep transitions (paint, ball and LED edges).
@@ -184,7 +188,7 @@ export class Optics {
   private readonly down = pass(gather);
   private readonly blur = pass(diffuse);
   private readonly display = pass(finish, true);
-  private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.down);
+  private readonly screen = new Mesh(screenTriangle(), this.down);
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   // A cached halo depends on radiance and exposure. Its presentation strength
@@ -217,7 +221,7 @@ export class Optics {
       type: HalfFloatType, samples, resolveDepthBuffer: depth,
       depthTexture: depth ? new DepthTexture(1, 1) : null,
     });
-    this.quad.frustumCulled = false;
+    this.screen.frustumCulled = false;
   }
 
   releaseGlare() {
@@ -407,7 +411,7 @@ export class Optics {
   }
 
   private draw(renderer: WebGLRenderer, shader: ShaderMaterial, source: WebGLRenderTarget, target: WebGLRenderTarget | null) {
-    this.quad.material = shader;
+    this.screen.material = shader;
     shader.uniforms.source!.value = source.texture;
     this.bind(renderer, target);
     // Every optical pass covers its attachment with depth tests disabled.
@@ -415,7 +419,7 @@ export class Optics {
     const automatic = renderer.autoClear;
     renderer.autoClear = false;
     try {
-      renderer.render(this.quad, this.lens);
+      renderer.render(this.screen, this.lens);
     } finally {
       renderer.autoClear = automatic;
     }
@@ -423,7 +427,7 @@ export class Optics {
 
   dispose() {
     this.releaseHistory();
-    for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.quad.geometry])
+    for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.screen.geometry])
       resource.dispose();
   }
 }
