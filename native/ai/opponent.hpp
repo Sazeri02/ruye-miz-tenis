@@ -34,6 +34,7 @@ public:
 private:
     void clearPoint();
     float noise();
+    void serve(float rivalX, bool pressure);
     void plan(const detail::Intercept&, float gap, float rivalX, bool pressure);
     void move(float dx, float dz);
     std::array<detail::Sighting, 64> delay{};
@@ -41,7 +42,7 @@ private:
     InputCommand output{};
     Profile ability{};
     std::uint32_t rng{}, lastTick{};
-    int side{}, readyTicks{}, samples{}, recovery{};
+    int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
     float learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
     Stroke shot{};
     Phase phase = Phase::match;

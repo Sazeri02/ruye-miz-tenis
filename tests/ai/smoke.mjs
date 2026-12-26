@@ -17,7 +17,8 @@ for (; state.tick < 240; state.tick++) {
   const command = cpu.command(state)
   if (command.serve) commands.push(state.tick)
 }
-assert.deepEqual(commands, [179])
+assert.equal(commands.length, 1)
+assert.ok(commands[0] >= 163 && commands[0] <= 211)
 state.phase = 'rally'
 let swings = 0
 for (let i = 0; i < 170; i++, state.tick++) {

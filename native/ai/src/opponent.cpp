@@ -18,6 +18,7 @@ void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
     rng = seed ? seed : 0x91e10da5u;
     active = false;
     learnedX = 0;
+    lastZone = 0;
     phase = Phase::match;
     clearPoint();
 }
@@ -51,6 +52,25 @@ void Opponent::move(float dx, float dz) {
         output.moveX /= length;
         output.moveZ /= length;
     }
+}
+
+void Opponent::serve(float rivalX, bool pressure) {
+    // Mix placement into space with occasional balls towards the body.
+    // The service clock and target depend on the seed, never wall time.
+    float draw = noise();
+    bool open = std::abs(rivalX) > .14f && draw < ability.attack * .82f;
+    float lane = open ? -std::copysign(.72f, rivalX) :
+                 std::abs(rivalX) > .14f ? rivalX : std::copysign(.55f, draw);
+    bool shortServe = noise() < (pressure ? .51f : .23f);
+    int zone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
+    if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
+    lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
+    output.aimX = axis(lane + noise() * ability.aimError);
+    output.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .31f : .82f) + noise() * .07f);
+    output.power = (shortServe ? .38f : .58f) + noise() * .04f;
+    output.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
+    served = output.serve = true;
+    shot = Stroke::serve;
 }
 
 void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool pressure) {
@@ -97,14 +117,15 @@ InputCommand Opponent::step(const Snapshot& state) {
     const float x = static_cast<float>(root.x), z = static_cast<float>(root.z);
     float desiredX = .42f * learnedX;
     float desiredZ = sign * 1.96f;
+    const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
+                          std::abs(state.score[0] - state.score[1]) <= 2;
     if (phase == Phase::ready) {
-        if (state.server == side && !served && ++readyTicks >= Hz * 3 / 4) {
-            served = output.serve = true;
-            shot = Stroke::serve;
-            output.aimX = .69f * noise();
-            output.aimZ = -sign * (noise() < .3f ? .31f : .82f);
-            output.power = std::abs(output.aimZ) < .5 ? .38 : .58;
-            output.spin = noise() < .25f ? -.71 : .52;
+        if (state.server == side && !served) {
+            if (!readyTicks) serveAt = 188 + int(24 * noise()) + (pressure ? 12 : 0);
+            const int size = ability.latencyTicks + 1;
+            const int slot = readyTicks % size;
+            delay[slot].rivalX = float(state.players[1-side].position.x);
+            if (++readyTicks >= serveAt) serve(delay[(slot + 1) % size].rivalX, pressure);
         }
         move(desiredX - x, desiredZ - z);
         return output;
@@ -142,8 +163,6 @@ InputCommand Opponent::step(const Snapshot& state) {
             // Nearest fixed tick instead of always rounding the stroke late.
             if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
-                const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
-                                      std::abs(state.score[0] - state.score[1]) <= 2;
                 plan(hit, gap, seen.rivalX, pressure);
                 output.swing = committed = true;
                 recovery = 31;

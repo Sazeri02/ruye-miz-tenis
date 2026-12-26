@@ -64,3 +64,14 @@ settle, measured lateral overshoot rounds to 0 mm and mean final error is
 `native/biomech/src/locomotion.cpp` alongside the AI sources after integration.
 Next exercise repeated point tactics, especially predictable serves and
 return locations.
+
+### Cycle 4 · Service mix
+
+Across 1,200 ready phases against two offset receivers, every serve began at
+tick 179. Half went towards the open half of the court and 276 repeated the
+same depth and lane. Added delayed receiver observation, seeded preparation
+timing, pressure-sensitive depth, related spin variation and zone memory.
+The same test now covers 52 start times, 900 serves into space, 664 short
+choices and 116 consecutive repetitions. Exactly one trigger per phase.
+Run `tests/ai/service.cpp` like the rallies fixture. Release and real WASM
+adapter smoke passed. Next evaluate repeatable games with delayed strokes.
