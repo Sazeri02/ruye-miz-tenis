@@ -29,6 +29,7 @@ interface Session {
   start(name: string): Promise<Appearance | null>
   resume(): Promise<Appearance | null>
   nextEvent(): Promise<Appearance | null>
+  retrySave(): void
   leave(): void
   dispose(): void
 }
@@ -62,11 +63,14 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       const preview = tour ?? (invitation ??= api.invitation('You', Date.now()))
       const { current, playerId } = preview
       return {
-        issue, fresh: !tour, step: api.playerStep(current, playerId), complete: preview.complete,
+        issue, retry: !!tour && saveError === 'unavailable', fresh: !tour, step: api.playerStep(current, playerId), complete: preview.complete,
         event: current.event.name, number: preview.events.length, results: current.results.length,
         player: current.seeds.find(p => p.id === playerId)!,
         size: current.seeds.length,
       }
+    },
+    retry() {
+      session.retrySave()
     },
     async advance() {
       const { tour } = session

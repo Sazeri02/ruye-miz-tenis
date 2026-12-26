@@ -1,3 +1,4 @@
+import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
 import { preferences } from './preferences'
@@ -149,10 +150,14 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     if (!season) return
     page = 'circuit'
     const view = season.read()
-    label(kicker, 'Circuit  /  Stop ' + view.number + ' of 3')
-    const content = element('div', 'tt-guide')
+    label(kicker, view.issue ? 'Tournament  /  Save paused' : 'Circuit  /  Stop ' + view.number + ' of 3')
+    const { content, label: start } = fixturePreview(view)
     const buttons: HTMLButtonElement[] = []
-    const action = (text: string) => buttons.push(button(text, async () => {
+    if (view.retry) buttons.push(button('Retry save', () => {
+      try { season.retry() } catch { tournament('Still unable to save. Make room and try again.'); return }
+      tournament()
+    }, 'tt-primary'))
+    if (start) buttons.push(button(start, async () => {
       const ticket = ++request
       screen('Preparing tables', element('p', '', 'Recording completed matches on this device.'), [
         button('Cancel', back),
@@ -165,35 +170,12 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
           close()
         } else tournament()
       } catch {
-        if (request === ticket) tournament('The next fixture could not be prepared. Try again.')
+        if (request === ticket) tournament(season.read().issue ? '' : 'The next fixture could not be prepared. Try again.')
       }
     }, 'tt-primary'))
-
-    if (view.issue) content.append(element('p', '', view.issue))
-    else if (view.step.kind === 'play') {
-      const { match, opponent } = view.step.appearance
-      const card = element('div', 'tt-fixture')
-      card.append(element('strong', '', match.round + ' · Table ' + match.table))
-      for (const player of [view.player, opponent]) {
-        const line = element('div')
-        line.append(element('bdi', '', player.name), element('span', '', 'Seed ' + player.seed))
-        card.append(line)
-      }
-      content.append(card, element('p', '', view.fresh
-        ? 'Best of five. Starting replaces this match. Completed fixtures save on this device.'
-        : 'Resume from the first serve of this fixture. The current match will be replaced.'))
-      action(view.fresh ? 'Start circuit' : 'Resume circuit')
-    } else if (view.step.kind === 'otherTables') {
-      content.append(element('p', '', view.results + ' of ' + (view.size - 1) + ' matches complete. Resolve other tables and play your next fixture if you advance.'))
-      action('Continue draw')
-    } else {
-      content.append(element('strong', '', view.step.champion.name + ' wins the event'),
-        element('p', '', view.complete ? 'Circuit complete.' : 'Play the opening match of your next event.'))
-      if (!view.complete) action('Next event')
-    }
-    if (failure && !view.issue) content.append(element('p', '', failure))
+    if (failure) content.append(element('p', '', failure))
     buttons.push(button('Back', back))
-    screen(view.event ?? 'Singles circuit', content, buttons)
+    screen(view.issue ? 'Circuit unavailable' : view.event, content, buttons)
   }
 
   function home(focus = 0) {
