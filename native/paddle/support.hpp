@@ -32,8 +32,14 @@ class Support {
         const auto p = hit.outgoing.position;
         // While rolling across a finite tabletop the supported point
         // follows the centre. Outside it, keep the original witness test.
-        if (halfWidth_>0 && std::abs(p.x)<=halfWidth_ && std::abs(p.z)<=halfLength_)
-            return std::abs(p.y-centre_.y+r)<=r+limit;
+        if (halfWidth_>0 && std::abs(p.x)<=halfWidth_ && std::abs(p.z)<=halfLength_) {
+            // A blade starting in overlap can itself displace a supported
+            // centre below the top. Bound any additional correction by
+            // the downward component of that specific displacement.
+            const double depth=centre_.y-p.y;
+            const double displaced=hit.time==0 ? -hit.separation*hit.normal.y : 0;
+            return depth>=-limit && depth<=limit+displaced && depth<r;
+        }
         const Vec3 d{p.x-centre_.x+r*normal_.x,
                      p.y-centre_.y+r*normal_.y,
                      p.z-centre_.z+r*normal_.z};
