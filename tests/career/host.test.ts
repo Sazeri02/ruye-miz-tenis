@@ -95,3 +95,25 @@ it('does not unpause a cancelled reset', () => {
   expect(unpaused).toBe(false)
   expect(career.active).toBeNull()
 })
+
+it('scopes presentation to one root and disposes the previous HUD on launch', async () => {
+  const { installCareerMenu, careerHost } = await import('../../src/career')
+  const { ctx, root, career } = setup()
+  const actions = { restart() {}, setPaused() {} }
+  const names: (readonly string[])[] = []
+  let disposed = 0
+  const install = installCareerMenu(ctx, actions, (_ctx, options) => {
+    if (options.names) names.push(options.names)
+    return { dispose() { disposed++ } }
+  })
+  expect(() => installCareerMenu(ctx, actions, () => ({}))).toThrow('already attached')
+  expect(disposed).toBe(0)
+  const match = launchCareerMatch(root, actions)
+  expect(names).toEqual([match.names])
+  expect(disposed).toBe(1)
+  expect(careerHost(root)).toBeDefined()
+  career.leaveMatch()
+  install.dispose!()
+  expect(disposed).toBe(2)
+  expect(careerHost(root)).toBeUndefined()
+})

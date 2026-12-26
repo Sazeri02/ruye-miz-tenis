@@ -1,3 +1,5 @@
+import { careerHost } from './host'
+import type { CareerMatch } from './fixture'
 import type { CareerModule } from './index'
 import { calendar, createCareer, matchAttributes, nextMatch, prepare, rankingPoints, trainingCost } from './progression'
 import type { Attributes, Award, Career, Hand, Practice, Style } from './progression'
@@ -61,7 +63,7 @@ function record(state: Career) {
   return record
 }
 
-export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
+export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: () => CareerMatch) {
   // Keep the shared result dialog in control. This summary is in the document
   // layer and becomes interactive when the player returns to the court.
   const summary = node('aside', '', 'tt-career-summary')
@@ -95,7 +97,18 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     // points from a post-match exhibition are included in the next fixture.
     if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
       summary.append(button('Continue career', () => {
-        if (career.retryStorage() === 'saved') location.reload()
+        const host = careerHost(root)
+        if (!host) {
+          if (career.retryStorage() === 'saved') location.reload()
+          return
+        }
+        host.setPaused(true)
+        pending = undefined
+        summary.hidden = true
+        page = 'Play'
+        render()
+        desk.showModal()
+        navActive()
       }))
     } else {
       summary.append(node('span', 'Unsaved progress. Download before leaving.'),
@@ -265,9 +278,14 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
         node('p', 'Energy ' + state.energy + ' / 100'), energy,
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
       const launch = button('Play match', () => {
-        const fixture = career.beginMatch()
-        pending = { id: fixture.id, rank: state.rank, points: rankingPoints(state) }
-        desk.close()
+        try {
+          const fixture = play()
+          pending = { id: fixture.id, rank: state.rank, points: rankingPoints(state) }
+          desk.close()
+        } catch {
+          alert.textContent = 'Match unavailable. Try again when the court is ready.'
+          section.append(alert)
+        }
       }, 'primary')
       section.append(launch)
       return

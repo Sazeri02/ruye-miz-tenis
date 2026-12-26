@@ -1,3 +1,4 @@
+import { careerHost } from './host'
 import { describeFixture } from './fixture'
 import type { CareerMatch, MatchActions } from './fixture'
 import type { PreparedAppearance } from './appearance'
@@ -18,6 +19,7 @@ export * from './draw'
 export * from './planner'
 
 export * from './fixture'
+export * from './host'
 export * from './appearance'
 export type StorageStatus = LoadResult['status'] | ReturnType<typeof saveCareer>
 export interface CareerModule extends StudioModule {
@@ -54,6 +56,8 @@ export function launchCareerMatch(root: HTMLElement, actions: MatchActions, prep
   const match = career.active
   if (!match) throw new Error('Career launch interrupted')
   try {
+    const host = careerHost(root)
+    host?.present(match)
     actions.restart(match.engineSeed, match.skill)
     if (career.active !== match) throw new Error('Career launch interrupted')
     actions.setPaused(false)
@@ -255,7 +259,12 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   if (ctx.root) {
     instances.get(ctx.root)?.dispose?.()
     instances.set(ctx.root, module)
-    if (ctx.canvas && typeof location !== 'undefined' && new URLSearchParams(location.search).has('career')) desk = mountCareerDesk(ctx.root, module)
+    if (ctx.canvas && typeof location !== 'undefined' && new URLSearchParams(location.search).has('career')) {
+      desk = mountCareerDesk(ctx.root, module, () => {
+        const host = careerHost(ctx.root)
+        return host ? launchCareerMatch(ctx.root, host) : module.beginMatch()
+      })
+    }
   }
   return module
 }
