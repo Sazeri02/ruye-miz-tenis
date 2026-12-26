@@ -115,7 +115,36 @@ struct CounterGoal {
     double signedTop{};
     // Optional symmetric perturbation in radians to test around a solution.
     double tolerance{};
+    bool screen=false; // optional approximate rejection of unpromising angles
 };
+
+namespace detail {
+// Optional cost reduction for stroke search only. Estimate obvious net,
+// short or long misses in unobstructed flight, allowing 25 mm of slack.
+// Coarse chords can discard real possibilities. Every accepted path still
+// has to pass the full solver with the original time grid and contacts.
+inline bool promising(BallState b, double direction, const ball::Air& air) {
+    if (ball::norm(b.velocity)>20 || ball::norm(b.spin)>800) return true;
+    constexpr double slack=.025;
+    for (int i=0;i<40;++i) {
+        const auto a=b.position;
+        b=ball::flight(b,1./40,air);
+        const auto p=b.position;
+        if (a.z*direction<0 && p.z*direction>=0) {
+            const double t=a.z/(a.z-p.z);
+            const double x=a.x+t*(p.x-a.x), y=a.y+t*(p.y-a.y);
+            if (std::abs(x)<ball::netX-slack && y<ball::netY+ball::radius-slack) return false;
+        }
+        constexpr double y=ball::tableY+ball::radius;
+        if (a.y>y && p.y<=y) {
+            const double t=(a.y-y)/(a.y-p.y);
+            const double depth=direction*(a.z+t*(p.z-a.z));
+            return depth>=-slack && depth<=ball::halfLength+slack;
+        }
+    }
+    return true;
+}
+} // namespace detail
 
 inline std::optional<Counter> counter(const BallState& start, const PlayerState& from,
         const PlayerState& to, int actor, CounterGoal goal={}, const Equipment& gear={},
@@ -144,6 +173,8 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
         const auto spin=spinFrame(h.outgoing);
         if (!spin || (requested>0 && spin->top<requested) ||
             (requested<0 && spin->top>requested)) return std::nullopt;
+        if (goal.screen && !detail::promising(h.outgoing,direction,model.air))
+            return std::nullopt;
         const auto land=placement(h,model);
         const double depth=land.centre.z*direction;
         if (land.first!=Landing::Table || depth<=margin || depth>=ball::halfLength-margin ||

@@ -30,8 +30,16 @@ int brushed=0;
 double angularPeak=0,linearPeak=0,sudden=0;
 int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
 void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
-    const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10., .01};
+    const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10., .01, true};
     const auto choice=paddle::counter(before.ball,before.players[1],after.players[1],1,goal);
+    auto full=goal;
+    full.screen=false;
+    const auto reference=paddle::counter(before.ball,before.players[1],after.players[1],1,full);
+    check(bool(choice)==bool(reference));
+    if (choice) {
+        check(choice->motion.radians==reference->motion.radians);
+        check(choice->motion.brushDelta==reference->motion.brushDelta);
+    }
     const auto other=paddle::counter(turn(before.ball),turn(before.players[1]),turn(after.players[1]),0,goal);
     check(bool(choice)==bool(other));
     if (!choice) return;

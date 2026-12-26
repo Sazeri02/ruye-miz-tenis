@@ -681,3 +681,8 @@ Next, shape counter adjustments across a committed stroke.
 
 One-tick pose replacement would add up to 52.8 rad/s. Ease wrist orientation and brush around the planned impact. Peak added angular rate 6.539 rad/s and vertical speed change 1.0 m/s on the grid. Browser serve 177 led to point 701.
 Next, screen obvious misses before exact placement evaluation.
+
+### Placement cycle 8 · Screen obvious misses before exact placement evaluation
+
+Detailed landing checks cost a median 253–266 µs on local WASM. Add optional coarse rejection with exact verification of all accepted trials. Identical choices on 360. Median 212–240 µs across three runs. Tail improvement unproven. Browser serve 173 led to point 697.
+Next, validate a complete forecast path before stroke commitment.
