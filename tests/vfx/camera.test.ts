@@ -257,3 +257,27 @@ it('restricts a post-side graze while retaining a clear around-the-net drive', (
   }
   fx.dispose!();
 });
+
+it('holds wide-shot coverage through the economy switch and caps extreme upscaling', () => {
+  const camera = new PerspectiveCamera(21.416, 16 / 9, 0.04, 50);
+  camera.position.set(0, 1, 13.3);
+  const canvas = { height: 360 } as HTMLCanvasElement;
+  const { scene, velocity, fx, render } = fixture(undefined, camera, canvas);
+  const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  velocity.x = 5.35;
+  fx.resize!(640, 360, 1);
+  render(1);
+  const full = mesh.material.uniforms.response.value;
+  expect(full).toBeGreaterThan(0.5);
+  expect(full).toBeLessThan(1);
+  for (const height of [288, 234, 360]) {
+    canvas.height = height;
+    render(2);
+    expect(mesh.visible).toBe(true);
+    expect(mesh.material.uniforms.response.value).toBeCloseTo(full, 6);
+  }
+  canvas.height = 90;
+  render(3);
+  expect(mesh.visible).toBe(false);
+  fx.dispose!();
+});

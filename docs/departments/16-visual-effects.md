@@ -189,3 +189,7 @@ The same contact shot peaked at 51 red levels on the canvas and 98 through HDR. 
 ## Cycle 8 · Net extremities
 
 A drive at x = 0.927 m and 12 m/s beside a post brightened 70 samples on the post side. Use one finite-rectangle interval calculation for both the table and net. It now handles lateral and lower net edges, including corner contacts and the table underside exclusion. Inspected the approach and a clear pass. The post-side count fell to 7 while the opposite 72 remained. A clear drive at x = 0.936 m retained 70 and 72 respectively. Nineteen tests and TypeScript passed. Next check readability throughout the keyboard-served rally, including changes in render resolution.
+
+## Cycle 9 · Economy rendering
+
+In the keyboard-served WASM trial the live buffer fell from 640×360 to 512×288. Freezing the same 5.35 m/s sideline shot at the smaller size measured a shutter weight of 0.031 and zero changed samples. Use display height for the motion threshold during upscaling, limited to 1.6 times the buffer height. The 65–100% sweep now holds weight 0.694 and changes 1–5 samples. The economy tier changes four with a six-level peak. Inspected 65%, 85% and full renders. Twenty VFX tests and TypeScript passed including an extreme downscale cutoff. The cycle 8 release passed 401 tests with two skips, desktop/mobile entry and WebGL restoration at tick 288 followed by tick 400. Next check the same live rally from the portrait angle and repeat exact-head validation.
