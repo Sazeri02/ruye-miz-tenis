@@ -61,3 +61,19 @@ it('fits an integer number of repeats around each sewn circumference', () => {
     kit.dispose()
   }
 })
+
+it('keeps columns straight and evenly spaced on an elliptical torso', () => {
+  const m = panel()
+  m.scale.z = 0.58
+  const kit = bindGarment(m, 'jersey')
+  const uv = m.geometry.getAttribute('uv')
+  const p = m.geometry.getAttribute('position')
+  const spacing = []
+  for (let i = 0; i < 16; i++) {
+    const arc = Math.hypot(p.getX(i+1)-p.getX(i), (p.getZ(i+1)-p.getZ(i))*m.scale.z)
+    spacing.push(arc / (uv.getX(i+1)-uv.getX(i)))
+    expect(uv.getX(i)).toBe(uv.getX(i+4*17))
+  }
+  expect(Math.max(...spacing)/Math.min(...spacing)).toBeLessThan(1.00001)
+  kit.dispose()
+})

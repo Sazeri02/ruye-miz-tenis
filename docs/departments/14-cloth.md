@@ -294,3 +294,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     piping. Build and 30 tests passed. Elliptic torso columns still
     ranged from 1.936 to 3.137 mm. Next, account for arc length
     without shearing the cloth across thin rows.
+
+23. Weighted horizontal coordinates by arc length aggregated across
+    each column. This keeps courses aligned down the entire seam.
+    Match-detail torso column widths on rows 4–10 now range from
+    2.165 to 2.778 mm, with a coefficient of variation of 5.0%
+    versus 12.1%. The sleeve improved from 8.9% to 8.3%. Both
+    close-up views retained the same trim and fold shapes. No
+    posed face reversals in either run. Build and 31 tests passed.
+    Next, distinguish open panels and intentional nonuniform UVs
+    from the studio's regular closed lofts.

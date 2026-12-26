@@ -44,26 +44,35 @@ export function fitKnit(mesh: Mesh, geometry: BufferGeometry, scale: Vector3) {
     // seam vertices must sample the same yarn, including the bump map.
     // A median excludes tiny cap rings and flared hems from the gauge.
     const lengths: number[] = []
+    // Keep the same U down a column. Independent per-row remaps would
+    // introduce abrupt diagonal yarns where two trim rows almost touch.
+    const arcs = new Float64Array(stride)
     for (let row = start; row < i; row += stride) {
       let length = 0
       for (let v = row; v < row+stride-1; v++) {
         a.fromBufferAttribute(position,v)
         b.fromBufferAttribute(position,v+1)
-        length += a.sub(b).multiply(scale).length()
+        const span = a.sub(b).multiply(scale).length()
+        length += span
+        arcs[v-row+1] += span
       }
       lengths.push(length)
     }
     lengths.sort((x,y) => x-y)
     const turns = Math.max(1, Math.round(lengths[Math.floor(lengths.length/2)] / 0.042))
     const width = turns / map.repeat.x
+    for (let col = 1; col < stride; col++) arcs[col] += arcs[col-1]
+    if (!arcs[stride-1]) continue
+    const factor = width/arcs[stride-1]
     for (let v = start; v < i; v++) {
-      uv.setX(v, uv.getX(v) * width)
+      uv.setX(v, arcs[(v-start)%stride] * factor)
       uv.setY(v, heights[Math.floor((v-start)/stride)] / pitch)
     }
     // A capped sleeve has one centre UV per wedge above the final row.
     const top = heights[heights.length-1] / pitch
-    while (i < uv.count && uv.getY(i) > 1) {
-      uv.setX(i, uv.getX(i) * width)
+    const cap = i
+    while (i < uv.count && i-cap < stride-1 && uv.getY(i) > 1) {
+      uv.setX(i, 0.5*(arcs[i-cap] + arcs[i-cap+1])*factor)
       uv.setY(i, top + uv.getY(i) - 1)
       i++
     }
