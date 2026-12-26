@@ -10,6 +10,9 @@ export { strokes, type Stroke, type Stage } from './strokes'
 // These are cue estimates only. A paddle event takes priority.
 const tossToStrike = 95
 const commandToStrike = 18
+// The native rally loop prescribes service motion for both players
+// through tick release+103, even if the user taps swing in the meantime.
+const serviceDuration = 103
 
 export interface AnimationModule extends StudioModule {
   readonly rigs: readonly [PlayerRig, PlayerRig]
@@ -24,8 +27,12 @@ export function createModule(ctx: StudioContext): AnimationModule {
     return athlete ? bindAthlete(athlete, rig) : undefined
   })
   let lastTick = -1
+  let serviceEnd = -Infinity
   function advance(tick: number) {
-    if (tick < lastTick) for (const rig of rigs) rig.reset()
+    if (tick < lastTick) {
+      serviceEnd = -Infinity
+      for (const rig of rigs) rig.reset()
+    }
     lastTick = tick
   }
   return {
@@ -36,13 +43,11 @@ export function createModule(ctx: StudioContext): AnimationModule {
     },
     input(command, state) {
       advance(state.tick)
-      if (!command.serve && !command.swing) return
-      const stroke = classify(state.players[0], 0, command)
-      rigs[0].motion.cue(
-        stroke,
-        state.tick + (command.serve ? tossToStrike : commandToStrike),
-        state.tick,
-      )
+      const serving = state.phase === 'ready' && state.server === 0 && command.serve
+      const returning = state.phase === 'rally' && state.tick >= serviceEnd && command.swing
+      if (!serving && !returning) return
+      const stroke = classify(state.players[0], 0, serving ? command : { ...command, serve: false })
+      rigs[0].motion.cue(stroke, state.tick + (serving ? tossToStrike : commandToStrike), state.tick)
     },
     event(event, state) {
       advance(state.tick)
@@ -54,6 +59,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
       const rig = rigs[event.side]
       const action = rig.motion
       if (event.kind === 'serve') {
+        serviceEnd = event.tick + serviceDuration
         rig.release(event)
         action.cue('serve', event.tick + tossToStrike, event.tick)
         return

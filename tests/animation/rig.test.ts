@@ -426,3 +426,38 @@ it.each(['x', 'z'] as const)('keeps elbow continuity across the bend pole along 
   fresh.solve(root, target, pole, 0)
   expect(arm.hinge.distanceTo(fresh.hinge)).toBeLessThan(1e-9)
 })
+
+it('keeps the committed service when swing input arrives during the prescribed toss', () => {
+  const { animation, state, frame } = fixture()
+  const command = {
+    moveX: 0,
+    moveZ: 0,
+    aimX: 0,
+    aimZ: -0.5,
+    power: 0.7,
+    spin: 0.1,
+    swing: true,
+    serve: false,
+  }
+  state.tick = 1
+  animation.event!({ kind: 'serve', tick: 1, side: 0, position: state.ball.position, speed: 2 }, state)
+  const { motion } = animation.rigs[0]
+  for (let tick = 1; tick <= 103; tick++) {
+    frame(tick)
+    animation.input!(command, state)
+    expect(motion.stroke).toBe('serve')
+    expect(motion.impact).toBe(96)
+  }
+  frame(104)
+  animation.input!(command, state)
+  expect(motion.stroke).toBe('forehand')
+  expect(motion.impact).toBe(122)
+  state.phase = 'point'
+  frame(112)
+  animation.input!(command, state)
+  expect(motion.impact).toBe(122)
+  frame(0)
+  state.phase = 'rally'
+  animation.input!(command, state)
+  expect(motion.impact).toBe(18)
+})
