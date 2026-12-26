@@ -2,7 +2,7 @@ import { initialScore } from '../../src/broadcast/score'
 import { PerspectiveCamera, Vector3, Scene, Group } from 'three'
 import { describe, expect, it } from 'vitest'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
-import { BroadcastRig, createModule, createPointReplay, createReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
+import { BroadcastRig, createModule, createPointReplay, createReplay, createReviewReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
 
 const zero = { x: 0, y: 0, z: 0 }
 function state(tick: number, phase: Snapshot['phase'] = 'rally'): Snapshot {
@@ -795,4 +795,32 @@ it('frames an off-centre landing before the cut without a late zoom', () => {
   }
   expect(fields.length).toBeGreaterThan(70)
   expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.01)
+})
+
+describe('native review cursor', () => {
+  const point = { ...event, tick: 1200 }
+  const hit: StudioEvent = { ...event, tick: 1100, kind: 'paddle' }
+  function read(tick: number) {
+    return {
+      state: state(tick, tick === point.tick ? 'point' : 'rally'),
+      events: tick === point.tick ? [point] : tick === hit.tick ? [hit] : [],
+    }
+  }
+  it('pulls exact chronological ticks once and detaches the edit for seeking', () => {
+    let next = point.tick - HZ * 4
+    const clip = createReviewReplay((tick, alpha) => {
+      expect(alpha).toBe(1)
+      expect(tick).toBe(next++)
+      return read(tick)
+    }, 0, point)!
+    expect(clip.frame(clip.impactTime).state.tick).toBe(hit.tick)
+    expect(clip.frame(0).state.tick).toBe(hit.tick - 300)
+    expect(next).toBe(point.tick + 1)
+  })
+  it('rejects an expired return, a stale cursor, missing packets or the wrong result', () => {
+    expect(createReviewReplay(read, hit.tick + 1, point)).toBeUndefined()
+    expect(createReviewReplay(tick => read(tick + 1), hit.tick, point)).toBeUndefined()
+    expect(createReviewReplay(t => t === 1138 ? null : read(t), 1070, point)).toBeUndefined()
+    expect(createReviewReplay(read, 1040, { ...point, side: 0 })).toBeUndefined()
+  })
 })

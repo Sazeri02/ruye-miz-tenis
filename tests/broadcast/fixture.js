@@ -1,26 +1,31 @@
 import { Scene, PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
 import { createModule as createHUD } from '../../src/ui'
 import { HZ } from '../../src/contracts'
-import { loadEngine } from '../../src/app/engine'
+import { decode, loadEngine } from '../../src/app/engine'
 import { calibration, fallbackLights } from '../../src/app/calibration'
 import { matchBall } from '../../src/app/matchBall'
 import { paddles } from '../../src/app/paddles'
-import { createPointReplay, ReplayBuffer, BroadcastRig, createModule } from '../../src/broadcast'
+import { createReviewReplay, BroadcastRig, createModule } from '../../src/broadcast'
 
 const modules = import.meta.glob('../../src/{arena,lighting,characters,animation}/index.ts', { eager: true })
 
 // Use a separate engine and render context so a scrub cannot advance live play.
 export async function mount(root) {
   const engine = await loadEngine()
-  const history = new ReplayBuffer(4 * HZ, structuredClone)
-  history.record(0, engine.reset(0))
+  // Run the normal app binding as an independent control while the review
+  // cursor is tested on a second instance of the same native binary.
+  const url = new URL(import.meta.env.BASE_URL + 'wasm/studio.mjs', document.baseURI)
+  const { default: init } = await import(/* @vite-ignore */ url.href)
+  const wasm = await init()
+  wasm._tt_reset(0)
+  engine.reset(0)
+  const stepNative = serve => decode(wasm.HEAPF64, wasm._tt_step(0, 0, 0, 0, 0.45, 0, 0, +serve))
+  const idle = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: false }
   let point, held
   const tape = []
   for (let step = 1; step <= 4 * HZ; ++step) {
-    const { state, events } = engine.step({
-      moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, serve: step === 1, swing: false,
-    })
-    history.record(state.tick / HZ, state)
+    const { state, events } = engine.step({ ...idle, serve: step === 1 })
+    stepNative(step === 1)
     tape.push(...events)
     point ??= events.find(event => event.kind === 'point')
     if (point && state.tick >= point.tick + 54) {
@@ -30,9 +35,17 @@ export async function mount(root) {
   }
   if (!point) throw Error('Expected a native result event. Build the integrated engine before this check.')
   if (!held) throw Error('No held point after service')
-  const clip = createPointReplay(history, tape, point)
-  if (!clip) throw Error('No contiguous rally around the deciding stroke')
-  history.clear()
+  let reads = 0
+  const clip = createReviewReplay((tick, alpha) => {
+    const ptr = wasm._tt_engine_replay(tick, alpha)
+    reads++
+    return ptr ? decode(wasm.HEAPF64, ptr) : undefined
+  }, 0, point)
+  if (!clip) throw Error('No contiguous native rally around the deciding stroke')
+  if (reads !== point.tick + 1) throw Error('Unexpected review window')
+  if (JSON.stringify(stepNative(false)) !== JSON.stringify(engine.step(idle))) {
+    throw Error('Review changed the next live packet')
+  }
 
   const camera = new PerspectiveCamera(36, innerWidth / innerHeight, 0.04, 120)
   const scene = new Scene()
@@ -74,7 +87,7 @@ export async function mount(root) {
     renderer.render(scene, camera)
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      shot: director.shot, reads, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }

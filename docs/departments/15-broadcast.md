@@ -15,17 +15,29 @@ forces the down-table mount and `?camera=player` follows player 0.
 Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
 eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
 
-To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
-structuredClone)` and `record(state.tick / HZ, state)` on each tick. Recording may continue after
-pinning the clip with `createReplay(history, paddleEvent)`. If the hit is in range, the clip
-exposes duration, impactTime and `frame(elapsedSeconds)`. Hold simulation at a scored point and keep the HUD on live data.
+For a point highlight use `createReviewReplay(read, oldestTick, pointEvent)`
+when the engine exposes replay. The host reader calls
+`wasm._tt_engine_replay(tick, 1)` and returns a fresh `decode(wasm.HEAPF64, ptr)`
+for each nonzero pointer, otherwise undefined. Only the preceding four
+seconds and decision tick can be read. Supply the oldest retained tick or
+a later isolated rally start. The clip can be skipped if a stroke or result
+is unavailable. Drop it on reset. No live recorder is needed on this path.
+
+Alternatively use `new ReplayBuffer<Snapshot>(960, structuredClone)` and
+`record(state.tick / HZ, state)` on each tick. Pin a clip with
+`createPointReplay(history, events, pointEvent)` using the complete event tape,
+or `createReplay(history, paddleEvent)` for a specific stroke.
+A clip exposes duration, impactTime and `frame(elapsedSeconds)`. Hold simulation at a scored point and keep the HUD on live data.
 Call `const pose = director.selectFrame(live, {clip, heldTick, elapsed})`
 with elapsed seconds and the original pause tick, then pass that same pose
 to the visual layers and `director.frame(pose)` in order. For a skip, omit
 the second argument. A changed tick, live play or end of clip returns live
 state. The host resumes simulation and handles replay controls. Replay is opt-in so it cannot advance or
-overwrite the authoritative state. The integration fixture lives in
-`tests/broadcast/broadcast.test.ts`.
+overwrite the authoritative state. The unit tests live in
+`tests/broadcast/broadcast.test.ts`. In a build with native competition,
+review and the UI, run `npm run release` then `node tests/broadcast/replay.mjs`
+for an independent Chromium cut sequence. The calibration engine lacks
+the required scoring events and replay cursor.
 
 ## Iteration 1 · Stable coverage and replay time
 
@@ -321,3 +333,7 @@ Mounted the actual HUD and held its state at tick 579 across every replay sample
 ## Direction 7 · Landing stability
 
 The return near the left sideline was zooming from 32.78° to 49.29°, with the near table edge moving up to 3.88 pixels per 60 Hz sample. Pin the ball endpoint once, compose toward that location and include it in the bounds before the follow cut. All 81 samples in this native shot now share a 42.66° vertical field with no projected table movement. The 740×440 Chromium landing showed both full players, a clear white ball and an unchanged score. All 74 tests passed. Next remove the need for a second live history when a native replay cursor is available.
+
+## Direction 8 · Native cursor
+
+Live snapshot copying duplicated the engine's history. Added createReviewReplay to read up to four seconds from the native cursor only when requested. A new test also exposed an 800th-tick approach marked 799 by rounding. Snap only near-exact endpoint fractions between contiguous poses. All 76 broadcast tests passed. The 740×440 Chromium fixture read 526 native packets from ticks 0–525. The next live packet matched a control engine which never sought. Inspected reaction, approach, contact, follow, scrub and the return to the scored sideline. The ball at the end of replay was 31.9 pixels clear of the score. The non-playing ball on the floor after return to live can still be behind the score. Next verify replay with the common application clock once the host exposes its playback controls.

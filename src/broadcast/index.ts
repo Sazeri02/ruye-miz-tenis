@@ -57,6 +57,34 @@ export function createPointReplay(history: ReplayBuffer<Snapshot>, events: reado
   if (clip) return { ...clip, impactTick: hit.tick }
 }
 
+/** read(tick, 1) must decode a fresh packet from the native replay cursor.
+ * No recorded event is published to gameplay, audio or statistics. */
+export type ReadReplay = (tick: number, alpha: 1) => {
+  state: Snapshot
+  events: readonly StudioEvent[]
+} | undefined | null
+
+/** Pull a bounded, chronological section of the native ring only on request.
+ * The host passes the oldest retained tick or the beginning of an isolated
+ * rally. Don't use an earlier decision if the engine has reset or wrapped. */
+export function createReviewReplay(read: ReadReplay, oldest: number, point: StudioEvent) {
+  if (point.kind !== 'point' || !Number.isSafeInteger(point.tick) || point.tick > 0xffffffff ||
+      !Number.isSafeInteger(oldest) || oldest < 0 || oldest >= point.tick) return
+  const first = Math.max(oldest, point.tick - 4 * HZ)
+  const history = new ReplayBuffer<Snapshot>(point.tick - first + 1, state => state)
+  const events: StudioEvent[] = []
+  for (let tick = first; tick <= point.tick; ++tick) {
+    const packet = read(tick, 1)
+    if (!packet || packet.state.tick !== tick) return
+    history.record(tick / HZ, packet.state)
+    for (const event of packet.events) {
+      if (event.tick === tick && (event.kind === 'paddle' || event.kind === 'point')) events.push(event)
+    }
+  }
+  if (!events.some(e => e.kind === 'point' && e.tick === point.tick && e.side === point.side)) return
+  return createPointReplay(history, events, point)
+}
+
 export type ReplayClip = NonNullable<ReturnType<typeof createReplay>>
 export type Playback = { clip: ReplayClip; elapsed: number; heldTick: number }
 
