@@ -150,3 +150,43 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
     `);
   };
 }
+
+// The UV-free athlete groom has no vertex tangents. Transport the bind-pose
+// growth axis by the same bone matrix as the normal, then project onto each
+// lock in view space. Fade anisotropy near the crown's singular direction.
+export function applyHairFlow(material: MeshStandardMaterial) {
+  const varying = 'varying vec3 hairAxis;\n';
+  material.customProgramCacheKey = () => 'studio.hair.flow.v1';
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
+      #include <skinnormal_vertex>
+      vec3 growth = vec3(0.0, 1.0, 0.0);
+      #ifdef USE_SKINNING
+        growth = mat3(skinMatrix) * growth;
+      #endif
+      hairAxis = normalMatrix * growth;
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader
+      .replace('#include <normal_fragment_begin>', /* glsl */ `
+        #include <normal_fragment_begin>
+        #ifdef USE_ANISOTROPY
+          vec3 axis = hairAxis * inversesqrt(max(dot(hairAxis, hairAxis), 1e-8));
+          vec3 along = axis - normal * dot(axis, normal);
+          float projected = dot(along, along);
+          if (projected < 0.0001) {
+            vec3 fallback = abs(normal.z) < 0.8 ? vec3(0.,0.,1.) : vec3(1.,0.,0.);
+            along = fallback - normal * dot(fallback, normal);
+          }
+          tbn[0] = normalize(along);
+          tbn[1] = cross(normal, tbn[0]);
+        #endif
+      `)
+      .replace('#include <lights_physical_fragment>', /* glsl */ `
+        #include <lights_physical_fragment>
+        #ifdef USE_ANISOTROPY
+          material.anisotropy *= smoothstep(0.0, 0.16, projected);
+          material.alphaT = mix(pow2(material.roughness), 1.0, pow2(material.anisotropy));
+        #endif
+      `);
+  };
+}

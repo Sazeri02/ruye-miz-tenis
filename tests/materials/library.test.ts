@@ -454,3 +454,17 @@ it.each(['medium', 'high'] as const)('preserves arena paint and matte %s finish'
   expect(2 * sum / data.length).toBeGreaterThan(0.75);
   lib.dispose();
 });
+
+it('uses a transported growth axis for painted hair without a UV or tangent attribute', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const options = { uv: false, vertexColors: true };
+  const hair = lib.instantiate('hair', options) as MeshPhysicalMaterial;
+  const groomed = lib.instantiate('hair', { ...options, hairTangents: true });
+  expect(hair.customProgramCacheKey()).not.toBe(groomed.customProgramCacheKey());
+  expect(hair.anisotropyRotation).toBe(0);
+  expect(hair.anisotropy).toBeGreaterThan(0);
+  expect(hair.map).toBeNull();
+  hair.dispose();
+  groomed.dispose();
+  lib.dispose();
+});

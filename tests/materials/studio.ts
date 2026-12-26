@@ -81,6 +81,10 @@ else if (shot === 'contact' || shot === 'follow' || shot === 'approach') rig.fra
 }, aspect);
 else rig.frame({shot: 'sideline', subjects: state.players, ball: state.ball.position}, aspect);
 if (params.has('moisture')) library.setMoisture(Number(params.get('moisture')));
+// Re-render a true subfrustum of a 4K reaction camera.
+if (shot === 'reaction' && params.has('detail')) {
+  camera.setViewOffset(3840, 2160, (side ? 522 : 446) * 4 - 480, 228 * 4 - 270, 960, 540);
+}
 render.present();
 canvas.dataset.ready = library.quality;
 window.addEventListener('pagehide', () => {
