@@ -86,7 +86,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v4';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v5';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -106,9 +106,14 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         vec3 slope = vec3(0.0, side.a - 0.5, side.b - 0.5) * axisWeight.x
                    + vec3(top.b - 0.5, 0.0, top.a - 0.5) * axisWeight.y
                    + vec3(front.b - 0.5, front.a - 0.5, 0.0) * axisWeight.z;
-        float roughnessFactor = roughness * relief.g;
+        // The G field survives when the finer pore height mips away.
+        // Vary dry roughness and the warm and cool reflectance together
+        // to break up wide highlights in the broadcast contact shot.
+        float variation = clamp(relief.g - 0.86, -0.08, 0.10);
+        float roughnessFactor = roughness * (0.92 + variation);
         float poreHeight = relief.r - 0.5;
-        diffuseColor.rgb *= 1.0 + 0.14 * poreHeight;
+        diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
+                            vec3(0.15, 0.56, 0.72) * variation;
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         vec3 screenX = dFdx(skinBindPosition);

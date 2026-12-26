@@ -50,9 +50,9 @@ function configurePhysical(kind: Surface, material: MeshPhysicalMaterial, moistu
   switch (kind) {
     case 'skin':
       applySkinDiffusion(material, moisture);
-      material.ior = 1.4;
-      material.clearcoat = 0.09;
-      material.clearcoatRoughness = 0.31;
+      material.ior = 1.385;
+      material.clearcoat = 0.055;
+      material.clearcoatRoughness = 0.35;
       break;
     case 'hair':
       material.anisotropy = 0.66;
