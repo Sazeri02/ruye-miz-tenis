@@ -322,3 +322,12 @@ at 441 on two staged revisions. Both cues were submitted in the first run
 and only the early follow-through was confirmed in the second. The latest
 staged point ended at 676 after four paddle hits. Next, directly measure
 hand, blade and body kinematics across the stage correction.
+
+## Exchange 04 · Measure blade, grip, hip and feet
+
+Stage labels could not establish a wrist discontinuity. Added a direct
+world-space observer and measured four hit windows on the newer staging.
+Grip error stayed under 0.01 mm. From ticks 436 to 441 the blade moved
+46.4 mm and the hand 45.4 mm, with no sampled reversal in blade Z.
+Four tests pass, including unequal time intervals. Next, test adjacent
+physical contacts by the same side and avoid counting them as a rally.

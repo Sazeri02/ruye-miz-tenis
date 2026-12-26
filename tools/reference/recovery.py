@@ -3,6 +3,7 @@
 import argparse
 import json
 from itertools import pairwise
+from math import dist
 from pathlib import Path
 
 from compare import live_bounds, minimum_slack
@@ -53,6 +54,32 @@ def phases(samples, tick, side):
     }
 
 
+def motion(samples, tick, side):
+    """Short-window world-space distances. No interpolation between rig updates."""
+    around = [
+        (f["tick"], f["players"][side]) for f in samples if abs(f["tick"] - tick) <= 15
+    ]
+    if len(around) < 2 or "blade" not in around[0][1]:
+        return None
+    poses = [p for _, p in around]
+    heights = [p["hipHeight"] for p in poses]
+    result = {
+        "span_ticks": [around[0][0], around[-1][0]],
+        "max_grip_error_mm": 1000 * max(p["gripError"] for p in poses),
+        "hip_height_span_mm": 1000 * (max(heights) - min(heights)),
+        "foot_path_mm": [
+            1000 * sum(dist(a["feet"][i], b["feet"][i]) for a, b in pairwise(poses))
+            for i in (0, 1)
+        ],
+    }
+    for joint in ("blade", "hand", "elbow"):
+        result[joint + "_max_interval_m_s"] = max(
+            dist(a[joint], b[joint]) * HZ / (tb - ta)
+            for (ta, a), (tb, b) in pairwise(around)
+        )
+    return result
+
+
 def summarize(trace):
     frames = trace["frames"]
     shown = presentations(frames)
@@ -83,6 +110,7 @@ def summarize(trace):
                 "first_stage": first["players"][side]["stage"] if first else None,
                 "updated": phases(frames, t, side),
                 "submitted": phases(shown, t, side),
+                "motion": motion(frames, t, side),
             }
         )
     return {

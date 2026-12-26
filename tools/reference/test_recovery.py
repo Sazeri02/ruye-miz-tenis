@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from recovery import phases, presentations
+from recovery import motion, phases, presentations
 from test_reference import run_cli
 
 
@@ -18,6 +18,27 @@ def frame(t, presented, stage="ready"):
 
 
 class RecoveryTest(unittest.TestCase):
+    def test_world_speeds(self):
+        frames = [frame(0, -1), frame(6, 0), frame(11, 6), frame(40, 11)]
+        for f in frames:
+            d = f["tick"] / 240
+            f["players"][0].update(
+                blade=[3 * d, 4 * d, 0],
+                hand=[0, 2 * d, 0],
+                elbow=[0, 0, d],
+                hipHeight=0.8 - d,
+                gripError=d / 100,
+                feet=[[0, 0, 0], [0, d, 0]],
+            )
+        m = motion(frames, 7, 0)
+        self.assertEqual(m["span_ticks"], [0, 11])
+        self.assertAlmostEqual(m["blade_max_interval_m_s"], 5)
+        self.assertAlmostEqual(m["hand_max_interval_m_s"], 2)
+        self.assertAlmostEqual(m["elbow_max_interval_m_s"], 1)
+        self.assertAlmostEqual(m["foot_path_mm"][1], 11000 / 240)
+        self.assertAlmostEqual(m["max_grip_error_mm"], 110 / 240)
+        self.assertIsNone(motion(frames, 40, 0))
+
     def test_cue_correction(self):
         frames = [
             frame(22, -1, "follow-through"),

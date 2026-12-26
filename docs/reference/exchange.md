@@ -61,3 +61,28 @@ The return after 541 missed the table and the point ended at 676.
 The updated phase reversal recurred but 441 was absent among 113 confirmed
 presentations. For animation review, test how predicted motion blends
 through a delayed hit. Keep physical contact timing authoritative.
+
+## Check the bones and paddle directly
+
+Within ±15 ticks of each physical hit, the observer measures world positions
+at animation updates. It compares the right hand joint with a point 130 mm
+below the paddle centre in blade-local coordinates. `foot_path_mm` sums
+three-dimensional joint displacements separately per foot. It cannot
+determine sole contact or weight transfer. Speeds are maxima of straight
+displacements divided by the actual interval. They may miss peaks between
+samples. The times below concern the second staging.
+
+| Hit tick | Blade m/s | Hand m/s | Elbow m/s | Hip height range mm | Left / right foot paths mm |
+|---|---|---|---|---|---|
+| 124 | 3.67 | 3.67 | 2.81 | 42.1 | <0.1 / <0.1 |
+| 335 | 4.03 | 3.96 | 5.03 | 49.9 | <0.1 / <0.1 |
+| 438 | 3.00 | 2.83 | 2.61 | 40.1 | <0.1 / <0.1 |
+| 541 | 8.87 | 8.87 | 7.18 | 53.4 | 68.6 / 101.4 |
+
+Grip alignment error remained below 0.01 mm in all four windows. Across
+the stage reversal at 436–441 the blade moved 46.4 mm and the hand moved
+45.4 mm. Blade Z progressed from 1.358 m at 432 to 1.322 m at 436 and
+1.280 m at 441. This sample shows uninterrupted forward travel through
+the cue change. Inspect the recovery before changing animation timing.
+The 14.2 m/s annotated counter-loop describes a different shot, so it
+provides no speed target for this short block.
