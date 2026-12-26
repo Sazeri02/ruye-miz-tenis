@@ -630,3 +630,24 @@ normal velocity. All three invalid directions are rejected. In the final
 and no positive energy residual relative to the work performed by the
 paddle. Browser serve 161 led to point 685. The helper remains opt-in.
 Next, verify with the integrated engine after adoption.
+
+## Signed counter study
+
+The optional C++ helpers in `native/paddle/counter.hpp` require the ball
+solver. They use the existing contact law and equipment. The default game
+does not call them. The survey uses the integrated game at e3cf237,
+including its actual CPU, movement, stroke poses, ball and rules.
+
+Run `bash native/paddle/tests/engine_placement.sh` with a C++17 compiler,
+Emscripten and Node. The 360 service inputs match the reference survey.
+A low contact means the event point is at or below 0.9325 m. Starting in cycle 3, tests also
+rotate each predicted stroke by 180 degrees around Y to exercise the other
+end of the table. The second end is a rigidly transformed test case.
+Each cycle included release, 2,400 native/WASM replay frames with zero
+reported peak difference, and an unmodified Chromium Space-to-point run.
+The private controller trials below used separate builds.
+
+### Placement cycle 1 · Project return spin in the ball's horizontal travel frame
+
+Using only spin X and the sign of velocity Z misclassified 27 of 360 simulated returns. Project spin onto horizontal heading, transverse and vertical axes. 255 world X reversals and 78 sign changes in the travel frame. Peak error 1.42e-14 rad/s against vertical lift identity. Browser serve 177 led to point 702.
+Next, measure direct landing at the true contact phase.
