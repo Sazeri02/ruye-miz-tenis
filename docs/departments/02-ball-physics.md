@@ -1355,3 +1355,7 @@ The complete three audits also ran on 956c56e's own Wasm and native game objects
 ## Return 10 · Mesh motion
 
 A 12 m/s ball pressed against the mesh by side spin showed 162 μm lateral drift against 256 subdivisions after 50 ms. Include the X reaction displacement on the flat mesh, without adding it twice against shared table support. Over two slip regimes on both faces and both lateral directions, peak 3D position difference was 16.58 μm. Mechanical energy stayed nonincreasing with no extra impacts. Native and Wasm tests agreed and the integrated replay passed. Next check the separate coupled reaction at the mesh/table junction.
+
+## Return 11 · Coupled contact
+
+The mesh/table seam has a dedicated coupled solver. Over 60 combinations of speed and spin, a 50 ms slide showed up to 17.56 μm disagreement with 256 subdivisions. Correct X once from the converged joint impulse. Peak position disagreement fell to 1.871 μm. No extra impulses were reported in the 60 sustained cases or event-count differences in the existing 4,096-seed split check. Native, Wasm and release parity passed. Next apply this broader pressure test to the single mesh.

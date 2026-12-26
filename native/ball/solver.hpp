@@ -361,6 +361,10 @@ inline void seamSupport(State& b, double dt, const Model& m) {
     }
     if (std::abs(b.velocity.y)<1e-10) b.velocity.y = 0;
     if (std::abs(b.velocity.z)<1e-10) b.velocity.z = 0;
+    // Both reactions contribute to the same lateral displacement. Use
+    // the converged impulse, never a sum of intermediate iterations.
+    const double x = free.position.x+(b.velocity.x-free.velocity.x)*dt*.5;
+    if (std::abs(x)<halfWidth) b.position.x = x;
     b.position.y = tableY+radius+std::max(0.,b.velocity.y)*dt*.5;
     b.position.z = side*(radius+std::max(0.,side*b.velocity.z)*dt*.5);
 }

@@ -572,6 +572,28 @@ void slidingMesh() {
     assert(peak<2e-5);
 }
 
+void lateralPressure() {
+    // Compare 50 ms of sustained side-spin pressure against a finer
+    // integration. Vary slip on each face independently.
+    double worst = 0;
+    for (double speed : {2.,5.,7.,9.,11.})
+        for (double yaw : {.3,.6,1.,1.2}) for (double roll : {-.5,0.,.5}) {
+            auto run = [&](int parts) {
+                State b{{-.4,tableY+radius,radius},{speed,0,0},
+                        {0,yaw*speed/radius,roll*speed/radius}};
+                for (int j=0; j<12*parts; ++j) {
+                    const auto r = advance(b,{},fixedStep/parts);
+                    assert(!r.count && !r.exhausted && detail::seam(b));
+                }
+                return b;
+            };
+            const auto coarse = run(1), fine = run(256);
+            worst = std::max(worst,norm(coarse.position-fine.position));
+        }
+    std::printf("Lateral seam position difference %.4g m\n",worst);
+    assert(worst<2e-6);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -768,6 +790,7 @@ int main() {
     curvedNetEntry();
     slidingDistance();
     slidingMesh();
+    lateralPressure();
     changingSlip();
     recapture();
     curvedSupport();
