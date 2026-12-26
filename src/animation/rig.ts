@@ -310,7 +310,17 @@ export class PlayerRig {
     const rear = Math.max(0, Math.min(1, (target.z - chest.z) / 0.135))
     this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48)
     this.gripError = this.#apply(this.rightArm, chest, q, face)
-    const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
+    // service_pose moves the grip to the toss line over 70 ticks. Open
+    // toward that line slightly ahead of the blade so the guide wrist
+    // does not reverse abruptly when the blade stops moving sideways.
+    let crossing = -this.gripTarget.x
+    const sinceRelease = tick - this.#released
+    if (action.stroke === 'serve' && sinceRelease >= 0 && sinceRelease <= 70) {
+      const open = Math.max(0, (sinceRelease - 42) / 28)
+      const lane = direction * (player.position.x - this.#releasePoint.x)
+      crossing = Math.max(crossing, lane * open * open * (3 - 2 * open))
+    }
+    const across = Math.max(0, Math.min(1, (crossing - 0.015) / 0.42))
     let clear = across * across * (3 - 2 * across)
     // The prescribed service grip retracts abruptly just after contact.
     // Keep the opening until then, and close the arm over the follow-through.

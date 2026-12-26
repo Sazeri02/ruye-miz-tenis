@@ -103,3 +103,24 @@ it('builds trunk rotation during the rising toss and reaches full load before co
   }
   expect(motion.yaw).toBeGreaterThan(0.71)
 })
+
+it.each([0, 1] as const)('guides the free hand through the end of the lateral wind-up, side %i', (side) => {
+  const { animation, frame, state } = fixture()
+  const sign = side ? -1 : 1
+  const position = { x: -0.16 * sign, y: 1.02, z: 1.54 * sign }
+  state.tick = 30
+  animation.event!({ tick: 30, kind: 'serve', side, position, speed: 2.2 }, state)
+  const palm = animation.rigs[side].leftArm.end
+  const point = new Vector3()
+  let last = 0
+  let velocity = 0
+  for (let age = 0; age <= 75; age++) {
+    state.players[side].paddle.x = sign * (0.31 - 0.47 * Math.min(1, age / 70))
+    frame(30 + age)
+    const x = palm.getWorldPosition(point).x
+    const speed = (x - last) * 240
+    if (age >= 65) expect(Math.abs(speed - velocity) * 240).toBeLessThan(120)
+    last = x
+    velocity = speed
+  }
+})
