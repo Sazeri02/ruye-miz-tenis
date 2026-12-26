@@ -39,7 +39,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
   dip.visible = dip.frustumCulled = false;
   dip.renderOrder = 10000;
   root.add(exposure.mesh, sweat.mesh, shoe.mesh, dip);
-  let lastTime = -Infinity;
+  let lastTime = -Infinity, reviewTime = -Infinity;
   let pointTime = -Infinity;
   let excitement = 0;
   let crowd = 0;
@@ -52,7 +52,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
   }
 
   function reset() {
-    lastTime = pointTime = -Infinity;
+    lastTime = reviewTime = pointTime = -Infinity;
     excitement = 0;
     setCrowd(0);
     shoe.reset();
@@ -77,8 +77,17 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     if (disposed) return;
     const { time, ball, playbackRate, reducedMotion, lowPower, dip: progress } = frame;
     if (!Number.isFinite(time) || reducedMotion) return reset();
-    if (time < lastTime) reset();
-    lastTime = time;
+    // Camera derivatives must never cross an edit. Preserve the held live
+    // point envelope when the replay samples an earlier part of the rally.
+    if (playbackRate !== undefined) {
+      if (reviewTime === -Infinity || time < reviewTime) exposure.reset();
+      reviewTime = time;
+    } else {
+      if (reviewTime !== -Infinity) exposure.reset();
+      reviewTime = -Infinity;
+      if (time < lastTime) reset();
+      lastTime = time;
+    }
     if (frame.height) frame.camera?.updateWorldMatrix(true, false);
     // Adaptive resolution may change between the update and presentation.
     // Threshold motion in displayed pixels when upscaling, while limiting
