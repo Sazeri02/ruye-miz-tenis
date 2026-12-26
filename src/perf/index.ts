@@ -1,3 +1,4 @@
+import { pausedShadows } from './pause';
 import { capturePasses } from './passes';
 import { meshResources } from './resource';
 import { QualityController, presentationAdapter, type PresentationPort, type QualityTier } from './quality';
@@ -266,9 +267,11 @@ export function createModule(ctx: StudioContext, options: {
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
+  const shadows = pausedShadows(ctx);
   let applyTier: ReturnType<typeof presentationAdapter> | undefined;
   let batchStart = NaN;
   function interrupt() {
+    shadows.clear();
     batchStart = NaN;
     active.window = undefined;
     active.passes?.();
@@ -284,6 +287,7 @@ export function createModule(ctx: StudioContext, options: {
     report: () => profiler.report(),
     bindPresentation(port, ceiling = profiler.target === 'mobile' ? 'balanced' : 'high') {
       if (disposed) return;
+      shadows.clear();
       applyTier = port ? presentationAdapter(port, ceiling) : undefined;
     },
     event(event) {
@@ -295,7 +299,8 @@ export function createModule(ctx: StudioContext, options: {
         batchStart = performance.now();
       }
     },
-    frame() {
+    resize: shadows.clear,
+    frame(state, dt) {
       if (disposed || options.manual || doc.hidden) return;
       const now = performance.now();
       if (Number.isFinite(batchStart)) {
@@ -308,7 +313,10 @@ export function createModule(ctx: StudioContext, options: {
       profiler.sample(now, completed, completed !== undefined);
       active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
-      applyTier?.(profiler.recommendedTier);
+      if (applyTier) {
+        shadows.frame(state.tick, dt);
+        applyTier(profiler.recommendedTier);
+      }
     },
     dispose() {
       disposed = true;

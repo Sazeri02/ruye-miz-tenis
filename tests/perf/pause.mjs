@@ -1,0 +1,82 @@
+// Diagnostic readback stalls the driver. Do not use these frames for latency.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const width = Number(process.env.PERF_WIDTH ?? 960);
+const height = Number(process.env.PERF_HEIGHT ?? 540);
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME ?? '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage({ viewport: { width, height } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(server.resolvedUrls.local[0] + '?render=medium');
+  const court = page.locator('#app canvas[data-presented]');
+  await court.waitFor({ timeout: 60000 });
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Match paused' }).waitFor();
+  const result = await court.evaluate(async canvas => {
+    const { beginPassCapture } = await import('/src/perf/index.ts');
+    const gl = canvas.getContext('webgl2');
+    const tick = canvas.dataset.tick;
+    const next = () => new Promise((resolve, reject) => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        clearTimeout(deadline);
+        if (canvas.dataset.presented !== tick) reject(Error('Pause changed tick'));
+        else resolve();
+      });
+      const deadline = setTimeout(() => {
+        observer.disconnect();
+        reject(Error('No paused submission'));
+      }, 10000);
+      observer.observe(canvas, { attributes: true, attributeFilter: ['data-presented'] });
+    });
+    const read = () => {
+      const data = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      if (gl.getError() || data.length === 0) throw Error('Invalid readback');
+      return data;
+    };
+    for (let i = 0; i < 4; i++) await next();
+    const first = read();
+    const stop = beginPassCapture(canvas);
+    let rows;
+    try {
+      for (let i = 0; i < 5; i++) await next();
+      rows = stop();
+    } finally { stop(); }
+    const last = read();
+    let changed = 0;
+    let lit = 0;
+    for (let i = 0; i < first.length; i += 4) {
+      if (first[i] + first[i+1] + first[i+2] > 40) lit++;
+      if (first[i] !== last[i] || first[i+1] !== last[i+1] || first[i+2] !== last[i+2]) changed++;
+    }
+    const shadow = rows.filter(r => r.pass === 'shadow');
+    return {
+      tick, width: canvas.width, height: canvas.height, changed, lit,
+      shadowCalls: shadow.reduce((n, r) => n + r.calls, 0),
+      shadowTriangles: shadow.reduce((n, r) => n + r.triangles, 0),
+      calls: rows.reduce((n, r) => n + r.calls, 0),
+    };
+  });
+  console.log(result);
+  assert.ok(result.calls > 0 && result.lit > 0.25 * result.width * result.height);
+  assert.equal(result.changed, 0);
+  assert.equal(result.shadowCalls, 0);
+  assert.equal(result.shadowTriangles, 0);
+  if (process.env.PERF_CAPTURE) await page.screenshot({ path: process.env.PERF_CAPTURE });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(tick => Number(document.querySelector('canvas[data-presented]').dataset.presented) > Number(tick), result.tick);
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  await server.close();
+}

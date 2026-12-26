@@ -506,3 +506,23 @@ averaged 60 scene calls and 112,680 triangles plus 27 shadow calls and
 The inspected native browser frame showed both athlete shadows, court
 edges and contact patches. Type checking and the pass attribution test
 passed. Next avoid repeating this geometry during a motionless pause.
+
+## Cycle 28 | Reuse paused shadows
+
+At a fixed stopped tick the assembled game submitted 435 calls over five
+frames, including 135 shadow calls and 331,730 shadow triangles. The raw
+WebGL readbacks had no RGB changes over this window. When the host binds
+the presentation controller, reuse existing WebGL shadow maps after a
+confirmed stopped submission. Keep explicit needsUpdate, re-enable automatic
+updates on resume, resize, interruption, disposal or restart and leave an
+externally disabled renderer alone.
+
+On the same #1/#18 candidate, 960×540 ?render=medium and tick 64,
+node tests/perf/pause.mjs counted 300 calls with zero shadow submissions
+over five frames, a 31% reduction in calls. RGB changes between the first
+and last samples within this run were zero. Inspected both browser views.
+The athletes still cast soft floor shadows. Comparing separate boots gave
+two pixels of difference in the lit count, so this does not establish exact
+equivalence across boots. Readbacks deliberately stall the GPU and exclude
+timing claims. Type checking and 35 performance tests passed. Next compare
+a fresh shadow render with the cache in the same paused scene.
