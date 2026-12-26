@@ -1,0 +1,143 @@
+import { BufferGeometry, Float32BufferAttribute } from 'three'
+
+// Original head model for the courtside official. Units are fractions of a
+// 167 × 231 × 201 mm head. The positive Z meridian is the bridge of the nose.
+export function portrait() {
+  const positions: number[] = [],
+    colors: number[] = [],
+    triangles: number[] = []
+  function vertex(x: number, y: number, z: number, r = 1, g = r, b = r) {
+    colors.push(r, g, b)
+    return positions.push(x, y, z) / 3 - 1
+  }
+  function stitch(base: number, count: number, rows: number) {
+    for (let row = 0; row < rows - 1; row++) {
+      for (let i = 0; i < count; i++) {
+        const a = base + row * count + i,
+          b = base + row * count + ((i + 1) % count)
+        triangles.push(a, b, a + count, b, b + count, a + count)
+      }
+    }
+  }
+  // Height, half-width, rear and front meridian limits, nasal relief.
+  const profile = [
+    [-0.5, 0.077, 0.225, 0.308, 0],
+    [-0.461, 0.192, 0.084, 0.386, 0],
+    [-0.405, 0.307, -0.059, 0.408, 0],
+    [-0.348, 0.361, -0.143, 0.407, 0],
+    [-0.294, 0.397, -0.216, 0.433, 0],
+    [-0.254, 0.415, -0.27, 0.426, 0],
+    [-0.198, 0.433, -0.304, 0.43, 0.005],
+    [-0.152, 0.457, -0.356, 0.436, 0.057],
+    [-0.124, 0.472, -0.387, 0.444, 0.108],
+    [-0.087, 0.481, -0.399, 0.452, 0.098],
+    [-0.055, 0.481, -0.439, 0.457, 0.082],
+    [-0.012, 0.48, -0.456, 0.461, 0.061],
+    [0.035, 0.48, -0.473, 0.472, 0.029],
+    [0.084, 0.482, -0.49, 0.476, 0.011],
+    [0.159, 0.481, -0.5, 0.471, 0],
+    [0.274, 0.465, -0.474, 0.439, 0],
+    [0.374, 0.388, -0.407, 0.373, 0],
+    [0.451, 0.271, -0.28, 0.24, 0],
+    [0.497, 0.063, -0.086, 0.047, 0],
+  ]
+  const angles = [
+    0,
+    0.108,
+    0.203,
+    0.302,
+    0.413,
+    0.519,
+    0.627,
+    0.769,
+    0.961,
+    1.193,
+    1.463,
+    1.77,
+    2.116,
+    2.458,
+    2.797,
+    Math.PI,
+  ]
+  const n = (angles.length - 1) * 2
+  for (const [y, w, back, front, nose] of profile) {
+    for (let i = 0; i < n; i++) {
+      const t = angles[Math.min(i, n - i)]! * (i > n / 2 ? -1 : 1)
+      const x = w * Math.sin(t)
+      const cheek = Math.exp(-(((Math.abs(x) - 0.204) / 0.109) ** 2))
+      const eye = Math.exp(-(((y + 0.013) / 0.054) ** 2)) * cheek
+      const face = Math.max(0, Math.cos(t))
+      const radius = y < -0.14 ? 0.135 : 0.093
+      const z =
+        back +
+        ((front - back) * (1 + Math.cos(t))) / 2 +
+        face *
+          (nose * Math.exp(-((x / radius) ** 2)) -
+            eye * 0.032 +
+            cheek * 0.024 * Math.exp(-(((y + 0.116) / 0.058) ** 2)))
+      const shade = 1 - 0.29 * eye * face - (y < -0.34 ? 0.084 : 0)
+      vertex(x, y, z, shade, shade, shade)
+    }
+  }
+  stitch(0, n, profile.length)
+  // Curved upper and lower lids with a recessed dark iris. Each strip
+  // follows the lateral recession of the corresponding cheek.
+  function oval(
+    cx: number,
+    cy: number,
+    cz: number,
+    rx: number,
+    ry: number,
+    slant: number,
+    slope: number,
+    tint: number[],
+  ) {
+    const start = positions.length / 3
+    for (let j = 0; j < 10; j++) {
+      const t = (j * Math.PI) / 5
+      const dx = Math.cos(t) * rx,
+        dy = Math.sin(t) * ry
+      vertex(cx + dx, cy + dy + slant * dx, cz + dx * slope - 0.005, tint[0], tint[1], tint[2])
+    }
+    const mid = vertex(cx, cy, cz + 0.003, tint[0], tint[1], tint[2])
+    for (let i = 0; i < 10; i++) triangles.push(start + i, start + ((i + 1) % 10), mid)
+  }
+  for (const side of [-1, 1]) {
+    oval(side * 0.198, -0.028, 0.42, 0.074, 0.026, side * 0.035, -side * 0.47, [1.05, 1.6, 2.2])
+    oval(side * 0.198, -0.028, 0.427, 0.033, 0.024, side * 0.035, -side * 0.47, [0.048, 0.055, 0.058])
+    oval(side * 0.209, 0.042, 0.447, 0.105, 0.019, side * 0.07, -side * 0.46, [0.084, 0.074, 0.1])
+    oval(side * 0.057, -0.153, 0.492, 0.022, 0.013, side * 0.12, -side * 0.5, [0.145, 0.105, 0.105])
+  }
+  oval(0, -0.278, 0.436, 0.132, 0.023, 0, 0, [0.91, 0.46, 0.51])
+  oval(0, -0.27, 0.442, 0.115, 0.006, 0, 0, [0.24, 0.13, 0.15])
+  // Swept crown with temples extending below the hairline.
+  const hair = positions.length / 3
+  for (let j = 0; j < 5; j++) {
+    for (let i = 0; i < n; i++) {
+      const t = (i * 2 * Math.PI) / n
+      const fringe =
+        0.184 * Math.cos(t) +
+        0.031 * Math.sin(3 * t) -
+        0.116 * Math.exp(-(((Math.cos(t) - 0.08) / 0.21) ** 2))
+      const y = [fringe, fringe * 0.65 + 0.143, 0.333, 0.469, 0.54][j]!
+      const w = [0.49, 0.523, 0.488, 0.341, 0.006][j]!
+      const z = [0.486, 0.522, 0.491, 0.332, 0.005][j]!
+      const tone = 0.069 + 0.03 * Math.sin(t * 6 + j * 0.9)
+      vertex(
+        w * Math.sin(t) - (0.025 * j) / 4,
+        y + 0.016 * Math.sin(t),
+        z * Math.cos(t) - 0.017,
+        tone,
+        tone * 1.1,
+        tone * 1.33,
+      )
+    }
+  }
+  stitch(hair, n, 5)
+  const mesh = new BufferGeometry()
+  mesh.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  mesh.setIndex(triangles)
+  mesh.computeVertexNormals()
+  return mesh
+}

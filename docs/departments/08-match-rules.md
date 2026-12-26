@@ -26,6 +26,10 @@ at five in a decider. Never swap the score arrays.
    Overflow returns false after writing the score, without appending a partial
    set. Warnings map to let. Rich reasons and drill outcomes stay in Decision.
    The engine owns contact and serve notifications and presentation delay.
+   Hold all completed singles rallies in the v1 dead-ball phase until
+   recovery ends. An unscored let uses phase point and event Kind::let.
+   Only a Kind::point award increments scores. The engine must release
+   the presentation to ready after the break.
 4. On `d.rallyEnded()` archive `lastRally()` with the engine input stream and
    reset the physical ball. The record contains tick bounds, seed, unique
    attempt number, stroke/return/net counts, reason, winner and both scores.
@@ -380,3 +384,215 @@ node build/match/test.cjs
 
 The practice API is native and opt-in. The app shell needs to select a
 practice mode and supply targets before players can access it through UI.
+
+## Native competition report
+
+1. The match keeps only the current game and the most recent decision.
+   Starting a game clears the previous points. Report<7> in report.hpp
+   now retains each game's line and overall totals, indexed by player
+   identity. Select a larger capacity for longer formats. Keep the
+   report alongside the engine checkpoint and call record(rules) after
+   a committed rally. No changes to the v1 packet or physics state.
+   Native and Wasm tests checked 12 game lines against all 132 points
+   from four actual engine matches, with no double counts from polling
+   every tick. Both standalone suites passed 1,327,003 checks, including
+   swapped ends, an unsupported format and a missing decision.
+   Integration used engine 017e181, AI b0991fd, ball 0dbbb40, paddle
+   4bb2915 and biomechanics 6b0e1d7. Next, separate service from receive
+   points and check service lets and faults.
+
+2. The server at the award can differ from the one who served.
+   Track service and receive wins from the opening identity. Separate
+   service faults from first warnings, lets and through-net returns.
+   Comparison with independent serve and point events gave 66 service
+   wins and 66 receiving wins across four matches in both builds.
+   This no-swing control saw only player B win. Both suites passed
+   1,327,043 checks. Next, exercise live swings and match-point saves.
+
+3. Counting announcements would spend another opportunity after every
+   let. Use the same pressure calculation as the umpire and charge one
+   opportunity per actual point. The 1,024-match oracle checked each
+   player's chances, saves and conversions at all 64,310 points, with
+   2,171,773 checks per target. Timed swings in competition.cpp yielded
+   58 games in 16 engine matches, including two wins for A, 67 saved game
+   points and 15 saved match points. Native and Wasm traces agreed across
+   984,368 ticks. Next, distinguish physical contacts from actual strokes
+   and completed returns when selecting a longest exchange.
+
+4. Counting paddle events overstates strokes. There were 3,607 physical
+   contacts on scoring attempts but only 3,474 accepted strokes and
+   1,257 successful returns across those same 16 matches. Store both
+   counts and the earliest longest exchange by legal returns, excluding
+   failed serves and lets. The longest in the sample had four returns.
+   Corrected the fixture's expected player after manually tracing the
+   service change and a final return fault. Both builds passed 2,171,838
+   standalone checks. Next, compare complete game lines and scoring runs
+   with actual app release packets and the career scorecard.
+
+5. Final scores obscure consecutive scoring runs. Report the current
+   and best runs, preserving them across lets and clearing the current
+   run at the next game. A forked checkpoint changed the next scorer
+   without retaining the discarded run. The release fixture passed
+   all 16 matches through the app decoder and career capture function.
+   The 58 game lines and both players' longest runs matched the native
+   report across 1,116 points. Standalone tests passed 2,171,945 checks
+   on each target. The integrated app passed 169 tests, zero peak error
+   across 2,400 parity frames, keyboard scores 0–1 then 0–2, desktop and
+   mobile entry checks. The report is an optional native observer. The
+   browser comparison uses existing release events and adds no UI or ABI.
+   Next, make missed updates distinguishable from repeated polls.
+
+   Reproduce from an integrated checkout with the peer modules from
+   step 1, career, and the release decoder present.
+
+   ```sh
+   mkdir -p build/match
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/competition.cpp native/*/src/*.cpp -o build/match/competition
+   build/match/competition > build/match/competition.txt
+   npm run release
+   node native/match/tests/report.mjs < build/match/competition.txt
+   ```
+
+6. A false return from record() conflated ordinary frame polls with
+   gaps. poll() now distinguishes unchanged observations, new decisions,
+   incompatible sessions, earlier attempts, gaps and conflicting scores.
+   It cannot identify all divergent branches with identical decision keys.
+   Restore both objects on seeks. The fixture double-polled every one of
+   984,368 ticks in both builds, with 1,116 scored points retained.
+   Independent replay forks left counters unchanged on rejection.
+   Native and Wasm passed 2,171,967 checks and all 58 release game lines
+   still matched. Next, compare the native report with the UI statistics
+   consumer on the same point stream.
+
+7. A longest rally by successful returns can differ from one by
+   accepted strokes. Added mostStrokes separately and tested a tied
+   exchange with an extra final miss. Each target passed 2,171,981
+   checks. UI 7c77a6b agreed on all game lines, point totals, services
+   and service wins. Its raw paddle count exceeded the accepted shot
+   maximum by one for seeds 3, 5, 7, 8, 10 and 14. The release fixture
+   lists these differences when UI statistics are present. Changes to
+   the HUD belong to department 19. Next, check if the existing event
+   stream can reproduce the official shot count without an ABI change.
+
+8. Alternating strikers alone still overcounted 96 exchanges on the
+   earlier peer set. Of those, 77 were ruled bad returns and 19 were
+   obstructions. Requiring both service bounces and a destination
+   bounce before each further shot matched all 1,116 rulings in that
+   sample. report.mjs now verifies per-point shot counts via the public
+   decoder against native output. The match remains authoritative.
+   After synchronizing to 0b0176b, a second local integration with
+   engine a7753ba and AI 32eb579 passed 16 matches, 63 games and all
+   1,210 point comparisons. Both native and Wasm agreed on 3,571
+   strokes and 1,326 completed returns. The HUD overcounted only seeds
+   4 and 11 in this newer sample. No changes were made to UI.
+   Next, exercise actual toss observations, deuce and interruptions
+   against complete matches, including decisions after a replay seek.
+
+## Officiating and replay verification
+
+1. The service ruling exposed only its first fault. reviewToss now
+   reports every observed issue and feeds the same primary decision
+   into Match. First doubtful observations can warn only without any
+   definite fault. Exhaustive tests covered 1,024 permutations. Both
+   builds passed 2,181,197 checks. The new officiating.cpp fixture
+   completed 16 matches with engine a7753ba and AI 32eb579 on 0b0176b.
+   All 1,210 serves had a 239 mm measured rise, downward pre-contact
+   velocity and a legal landing. Palm, visibility and arm observations
+   are still supplied by the engine's scripted release. This evidence
+   cannot establish their visual compliance. Next, replay actual
+   release-to-impact frames to distinguish the measured toss from
+   a post-strike sample.
+
+2. The ball state on the strike frame already includes the impact.
+   serviceEvidence validates release and strike events, skips the
+   outgoing impulse when measuring descent, supports either camera
+   orientation, and refuses an expired release. In 116,160 exact replay
+   samples, all 1,210 peak measurements were within 1 mm of the official
+   toss rise and every last pre-impact vertical speed was negative.
+   Both builds passed 2,181,208 checks. Next, commit interruptions
+   atomically to the match, score and umpire event buffer and verify
+   continuation from live engine checkpoints.
+
+3. Interrupting the CPU toss in seed 1 at tick 173 reproduced a stall.
+   The command at tick 355 was lost with 58 recovery ticks left, and
+   play never resumed through tick 120,000. Publish the v1 dead-ball
+   phase (point) while the engine holds a singles let or warning.
+   The sole ruling event is still Kind::let. No point, service change
+   or game event occurs. The engine returns to ready at recovery end.
+   interruptPlay atomically issues an interruption or unready-receiver
+   ruling and refuses stale scores, illegal calls and overflow.
+   The integration fixture clears transient strokes and toss state and
+   applies the engine's one-second recovery. Across four full matches
+   both compilers resumed after 20 interventions in five different phases,
+   restoring all 20 checkpoints and completing 351 scored rallies.
+   Standalone checks passed 2,181,221 times on each target. Next, verify
+   natural let handling via physical tape clips and test failed net serves.
+
+4. A let clip previously highlighted the service stroke even with a
+   retained net touch. Prefer the last actual net contact for net lets
+   and net-related service faults. Starting from real serves, a fixture
+   varied the final approach velocity and height in 72 controlled cases
+   across both ends. The ordinary solver and engine classified 68
+   net-affected service decisions, including 50 lets and 18 faults.
+   Every let retried under the same server, including the CPU. The
+   samples differ from the uninterrupted input-only matches, where
+   this script produced no net serves. Both targets passed 2,181,227
+   checks. Next, trace all points at or beyond deuce and test replay
+   restoration on a non-scoring intervention at match point.
+
+5. A 10–10 tie and the following advantage share the service rule but
+   need different announcements. levelAtDeuce isolates the tie, pressure
+   now returns no pending opportunity after a two-point win, and the
+   report tracks tied scores, extended points and games won after deuce.
+   The complete-match sample produced 27 tied scores, 54 extended
+   points, 44 server changes and 10 two-point finishes. Seeking across
+   each decision three times yielded 162 exact score and event checks.
+   A separate 112–110 fixture retained the server on 100 interrupted
+   match points and recorded 100 saves and one conversion. Both suites
+   passed 2,183,587 checks. Next, reject stale same-tick intervention
+   data and verify the restored transition at an actual match point.
+
+6. An interruption packet could contain a stale contact or a previous
+   point award. Validate raw entries before starting the transaction.
+   All 35 live match-point opportunities were branched at release, given
+   a let, restored from an engine checkpoint and paused for three seconds
+   of synthetic wall time. Every retry retained service, ends and stakes.
+   None spent an opportunity or changed the original match. Native and
+   Wasm both passed 2,183,590 standalone checks. Next, test replay
+   integrity on seek boundaries after a non-input officiating call.
+
+   Reproduce with the live engine, opponent, ball, paddle, biomechanics,
+   and match modules. Native fixture interventions are explicit. The v1
+   input stream does not contain an umpire-interrupt button. Persist
+   external interventions with the world checkpoint or input journal
+   before replaying across an affected tick.
+
+   ```sh
+   mkdir -p build/match
+   g++ -O2 -std=c++17 -ffp-contract=off -Inative native/match/tests/officiating.cpp native/*/src/*.cpp -o build/match/official
+   build/match/official
+   em++ -O2 -std=c++17 -ffp-contract=off -Inative native/match/tests/officiating.cpp native/*/src/*.cpp -o build/match/official.js
+   node build/match/official.js
+   ```
+
+7. The engine replays regular commands but cannot infer a later external
+   umpire call from those commands. rulingMatches compares the award tick,
+   phase, score, server and ordered award events. It accepted all 1,210
+   input-only results and rejected all 20 replay attempts that omitted a
+   fixture intervention. Verify a decision before presenting an externally
+   interrupted highlight. A v1 packet alone cannot prove a particular
+   reason. The first expanded test overflowed the WebAssembly stack with
+   two large histories. Reusing a single fixture buffer outside the stack
+   fixed this and restored exact parity. Both builds passed 2,183,596
+   checks. Next, gate highlight selection before any camera plan is made.
+
+8. An in-range interval alone could still be offered for a missing
+   intervention. selectVerified now verifies the exact decision before
+   returning a clip and handles a reset during the read. The fixture
+   rejected 20 input-only cuts and accepted their 20 actual award frames.
+   The uninterrupted window sweep accepted 3,432 highlights (2,399
+   complete and 1,033 partial), skipped 150 expired attempts, kept all
+   1,194 neighbouring awards out of pre-roll and verified 3,221 contact
+   markers through the camera planner. Native and Wasm produced identical
+   output. Both standalone builds passed 2,183,605 checks. Next, automate
+   the integrated officiating regressions as dependencies reach main.

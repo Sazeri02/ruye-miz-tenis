@@ -200,3 +200,46 @@ The two kit designs are original. The director measured athlete height at about 
     solver. The 13 local tests pass, as do 105 tests with cloth 491050e,
     animation da1f829 and materials 53479a1. Next, inspect the moving cloth
     in the production view and address visible faceting in close-ups.
+
+## Broadcast close-ups
+
+1. At c5fde23, the sclera obscured the nose-side edge of each iris.
+   A ray 3.5 mm off the eye centre hit a light surface with linear red
+   0.571 instead of the dark iris. Modelled pupils and irises concentrically
+   on the curved eye surface, eased the lid arcs and shaded the limbus.
+   The new ray test passes in both detail levels, keeping sampled iris
+   red below 0.15 with at least 0.2 contrast against the sclera.
+   Chromium front and 29° views show both edges of the iris. The new
+   geometry costs 92 fewer match triangles and 200 fewer compact ones.
+   Next, soften the sharp brow shapes and facial contours.
+2. The tubular brows cast a blocky shadow above each socket. Replaced
+   them with tapered arches keyed to the frontal bone, recessed the edges
+   and adjusted the cheek, chin and jaw transitions. Rays across both
+   brows measure 0.78–1.89 mm above the underlying ridge in the two
+   presets. Inspected the two faces at 0°, 12°, 29° and compact 48°.
+   The new brow silhouette is finer but the eyes still stare straight
+   ahead. Next, track the incoming ball within the socket.
+3. A fixed pupil could not converge on a close ball. The two iris bones
+   now follow the ball in head space, after the animation pass. Movement
+   is bounded to ±3.2 mm horizontal and ±0.85 mm vertical. An off-axis
+   unit sweep tests convergence, recentering and the bounds after parent
+   rotations. 16 character tests passed. Chromium at look −1.8 and 1.8
+   showed the gaze following the head turn, with the near iris visible
+   from both sides. Next, close the eyelids during breaks in play.
+4. Fixed eyelids made between-point close-ups look frozen. Added two
+   skin-only lid controls, including weighted lash lines and an asymmetric
+   close/reopen envelope. At 240 Hz the lids descend over 16 ticks and
+   return by tick 44, staggered between athletes. Blink timing is an
+   artistic choice, not a measurement. The ray test checks that skin covers
+   the centre of each iris at full closure and recedes when open. All 17
+   tests pass. Chromium showed closure at step 18 and partially covered
+   pupils at step 8. Next, address the geometric lip seam and nostrils.
+5. The side profile showed a flat, outlined lip and tiny reflective nose
+   patches. Fit the lip and nostril contours to interpolated skin sections,
+   rolled the vermilion and darkened the recessed apertures. Inspected
+   19° and 70° profiles and the new `?face&macro` view in Chromium on
+   integrated main 0b0176b. Removed a bright edge on the nostril rims.
+   Eight paired face/lip intersections per model and detail showed peak
+   sampled separation below 1.64 mm. 31,857 triangles in match and
+   16,237 in compact, six material draws. Next, improve the hairline,
+   ear silhouette and shading in broadcast profile views.

@@ -349,3 +349,141 @@ two same-side taps. Shared the pair rule with the browser analyzer. Across
 The newer 6,565-contact set lost three gaps and one window, retaining
 2,919 gaps and 391 windows. Median spacing stayed at 107 ticks. Next,
 check recovery time and foot travel on wider defensive trajectories.
+
+## Movement 01 · Equal weight per match
+
+Window pooling favoured longer exchanges. Added per-match median and
+maximum root ranges using the more mobile player on each axis. Seven
+focused tests pass. The median of lateral medians fell from 0.608 m to
+0.183 m across 24 matches per snapshot. Median lateral maxima fell from
+1.009 m to 0.564 m. Next, isolate the contributions of the four changed
+native components without altering their source.
+
+## Movement 02 · Matched component comparisons
+
+The baseline comparison changed four components at once. Added matched
+seed and skill comparisons, with eight passing focused tests. Built all 16
+component combinations. The 384 matches reproduced both endpoint datasets.
+Opponent replacement reduced median X range in 24 of 24 earlier-engine
+pairs and 23 of 24 later-engine pairs. Next, identify where the shift
+arose and whether longer rallies explain the smaller medians.
+
+## Movement 03 · Limit overlap from long rallies
+
+Added an opening-only comparison to control for repeated windows per
+rally. Nine focused tests pass. Switching the opponent from 84634f1 to
+03ae929 reduced typical X on openings across all 24 matched cases. The
+median paired reduction was 0.405 m, while eligible openings rose from
+97 to 183. Next, exercise wide movement directly with a keyboard
+retreat and measure the foot and hip response.
+
+## Movement 04 · Exercise a diagonal retreat at the app entry
+
+Added a controlled S and D retreat after Space, a foot observer and
+planted-interval checks. Six focused movement and pose tests pass. The
+keyboard root spanned 1.158 m laterally and 1.947 m in depth. The camera
+widened from 31.50% to 27.03% table coverage. Each ankle stayed within
+0.01 mm between samples marked planted. Both feet had active swing flags
+in 11 of 90 samples. Next, inspect actual clearance and foot order.
+
+## Movement 05 · Validate ankle clearance independently
+
+Added a rest-relative clearance and signed stance calculation. Seven
+focused pose tests pass. Of 90 updates, six had both ankles raised by
+more than 5 mm. Stance ranged from 0.406 to 0.826 m without a crossover.
+During visual review a dark triangle hid the far player's shoes at
+ticks 364 and 393. The production route reproduced it. Next, isolate
+the arena geometry and automate detection on real captures.
+
+## Movement 06 · Isolate the retreat occlusion
+
+The table stayed in frame even when a triangle obscured the receiver.
+Added a repeatable release capture route and a two-part occlusion check.
+It flagged all three affected ticks among ten samples and neither of two
+clean controls. At tick 384 temporarily shortening only the X span of the
+arena underfloor cleared the image. Resetting it reproduced the original
+defect byte for byte. No runtime code was changed. Next, rerun with the
+current integrated renderer and exact engine and opponent candidates.
+
+## Service study 01 · Establish the current candidate
+
+On 0b0176b with engine a7753ba and opponent 32eb579 the camera angle
+caused the framing detector to reject all ten diagonal captures. Revised
+the taper check and added an off-axis negative control. Seven screen
+tests pass. Table width measured 31.52–27.02% and the earlier triangle
+was absent. Entry and parity passed. The first J return landed on the
+hitter's side at 505 after a physical hit at 442. Next, separate service
+quality, opponent contact and legal return placement.
+
+## Service study 02 · Separate reception from placement
+
+A point result alone did not explain whether the receiver reached the
+ball. Added 360 WASM serve trials and two tests of the input grid and
+outcome classifier. All 360 reached the receiving paddle, 188 landed,
+120 hit the receiver's half, 50 reached the floor first and two touched a
+blade before landing. Of 72 short trials only seven landed. Next, inspect
+signed spin at blade exit, both table bounces and reception.
+
+## Service study 03 · Inspect signed spin
+
+Added pre/post tick velocity and rotation brackets to single-event frames.
+Three tests pass, including mirrored and diagonal trajectories. For spin
+intent −1, 0 and +1 the modeled median topspin at service exit was +51.55,
++80.34 and +109.13 rad/s. All 360 remained positive through reception.
+The private source supplies no calibrated axis. Next, measure return launch
+angles and contact height against the net and table limits.
+
+## Service study 04 · Separate low-contact failure modes
+
+Added a reproducible summary and a test for ambiguous brackets. Four
+service tests pass. The 20 short low contacts all returned onto the
+receiver's half at median +3.37° elevation. The four deep low contacts
+all missed the table at median +14.52°. Next, independently replay
+the outgoing packets through the native flight solver to test the
+clearance and depth limits.
+
+## Service study 05 · Replay receiving-blade exits
+
+Exported the completed WASM tick after reception into a native launch
+fixture. The native ball solver reproduced the exact surface and event
+tick on 359 of 359 eligible trials. One intervening blade contact was
+excluded. Corrupted tick, surface, truncated row and empty inputs failed.
+Next, test small elevation changes at fixed speed and spin to separate
+clearance failures from overshoot without editing the game.
+
+## Service study 06 · Test opposing launch adjustments
+
+Swept the native trajectories at unchanged exit speed and spin. All 20
+short low contacts required a positive launch change for a clean landing
+with 50 mm margin, median +7.75°. The four deep low contacts required a
+negative change, median −6.75°. Added two model-derived launch fixtures.
+Five Node/C++ tests pass, including timing rejection. Next, test actual
+paddle input and contact dynamics against these two distinct failure modes.
+
+## Service study 07 · Correct the contact landmark
+
+The event stores the rubber point, initially mislabeled as the ball
+centre. Added a native swept-contact observer and corrected the label.
+All 360 points and completed packets matched. The centre-height alternative
+adds one short case, trial 354, to the 24 point-height cases. Both median
+launch changes stand. Next, examine blade orientation and surface velocity
+in the two low-contact groups.
+
+## Service study 08 · Measure the receiving surface
+
+The angle sweep held the ball spin fixed and did not describe the paddle.
+Measured the actual contact normal and local blade motion during native
+replay. All 360 hits were full-face contacts. Trial 112 had a +2.03°
+normal and 0.33 m/s upward blade speed. Trial 312 had −4.97° and 1.84 m/s.
+A deliberately shifted tick failed validation. Next, verify an actual
+low serve through browser input and check the reference timing bounds.
+
+## Service study 09 · Browser input confirmation
+
+Added real keyboard short and deep routes and a release packet verifier
+with timing, actor and position negative controls. The short route hit
+the receiving side again at 407. The deep route reached the floor at 575.
+All seven events per route matched the replay at each actual release tick,
+with zero position delta. Six service tests and 52 Python tests pass.
+Next, compare later engine changes against these command and placement
+diagnostics before recommending a specific contact adjustment.

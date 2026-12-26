@@ -16,7 +16,7 @@ Input poses prescribe the blade motion. The ball is a thin shell, and its
 contact velocity includes spin. Friction is capped by the normal impulse.
 Blocks, loops, chops and sidespin come from the relative motion at contact.
 Profiles are provisional game inputs. No exact impact coefficients, spin or
-timing were inferred from video. The handle is outside this model.
+timing were inferred from video. The grip is enabled by default.
 
 ## Evidence
 
@@ -256,3 +256,104 @@ sweep over swing ticks 385–405 and five power and five spin inputs saw
 bounces among table, net and point events. This is a scripted stress case,
 not a player success estimate. Next, exercise replay of curved flight
 and impact ordering after a table bounce.
+
+## Grip contact
+
+These checks use the procedural match paddle in src/app/paddles.ts. Only
+the wooden grip and its end band are modeled here. A visible hand may cover
+part of that grip. No hand collider or hand response is assumed. Grip
+contacts use the rim coefficients and report Surface::Handle, retaining
+Kind::paddle and the existing event packet. The optional finite-mass model
+still approximates the inertia of the head only.
+
+For each of the first six cycles, tested an isolated gameplay build with
+base cf14115, paddle 4bb2915 plus the work in that cycle, engine e7eff58,
+opponent 84634f1, animation 98148d9, characters b2f6355 and broadcast
+2d26989. Enabled the grip explicitly for the first three builds. On each
+build, Chromium's Space input led to one serve, three paddle contacts, four
+bounces and a point. The same scripted 525 swings from replay cycle 5
+produced 525 near contacts and 228 first far-half bounces each time.
+These scripted counts do not estimate player performance.
+
+### Grip cycle 1 · Swept shaft
+
+The blade missed all 64 shots through the center of the visible handle at
+55 m/s. Added an optional twelve-sided shaft. Native and Wasm passed all
+64 crossings with no immediate repeat. Browser serve 133 led to point 630.
+A uniform shaft still deviated up to 1.308 mm from the tapered profile.
+Next, measure contacts against the changing cross-section.
+
+### Grip cycle 2 · Tapered sides
+
+The twelve faces now taper from an 18 mm base radius to 13 mm at the
+neck. Project onto the face planes, edges and caps to find the nearest
+point. The same 64 shots showed at most 7.84e-13 m centerline position
+error in native and Wasm. Browser serve 141 led to point 638. Next, check
+the wider band near the butt.
+
+### Grip cycle 3 · End band
+
+Ignoring the thicker band delayed a normal strike by up to 10.966 µs.
+Added the rendered 6 mm band as a second convex part and selected the
+earliest impact. All twelve facet tests passed in native and Wasm with
+at most 1.86e-12 s time error. Browser serve 141 led to point 639.
+Next, profile the extra tests during ordinary face contact.
+
+### Grip cycle 4 · Conservative rejection
+
+With both grip components, the median of seven local native 30,000-shot
+translation runs was 6,894 ns per call. Skipping components outside the
+swept bounds, including rotation and flight curvature, reduced this to
+2,090 ns. The grip now defaults on. Set Equipment.includeHandle to false
+for an isolated blade, as in the analytic rim test. Browser serve 161
+led to point 658. Next, check tighter bounds against rotating strikes.
+
+### Grip cycle 5 · Rotation and first contact
+
+The loose axis bounds still admitted unnecessary corner cases. Used
+squared distance to the grip box and capped the search at the time of
+any known earlier contact. Median translation cost fell to 376 ns per
+call. Across 512 rotating strikes with both endpoints clear, no native
+or Wasm strike was missed and worst time error was 1.55e-11 s. Browser
+serve 153 led to point 650. Next, test overlapping components on restore.
+
+### Grip cycle 6 · Restored overlap and mesh comparison
+
+Five of 20 deliberately overlapping starts chose the wrong component,
+leaving up to 22 mm of residual overlap. For centers inside the grip,
+trace backward along relative motion to recover a contact. Prefer the
+deeper correction among simultaneous closing contacts. All 20 cases
+now separate to within 6.94e-18 m. This corrects the tested invalid
+starts and does not attempt to reconstruct unknown history.
+
+Run `node native/paddle/tests/mesh.mjs` on Node with TypeScript support
+after installing the app dependencies. Across 1,024 oblique shots against
+the 96 Three.js grip triangles, maximum timing and contact point errors
+were 5.86e-11 s and 3.33e-9 m. The native/Wasm replay matched all 8,192
+queries, with 5,513 hits. Browser serve 161 led to point 658. In a separate
+isolated build with engine d27f091, opponent 84634f1 and the merged
+cf14115 dependencies, 256 seeded matches recorded 17 grip contacts
+among 8,602 paddle strikes. The native and Wasm totals agreed. Next,
+reduce the cost of queries far from the paddle.
+
+### Grip cycle 7 · Distant queries and game tick
+
+Most flight queries missed but still constructed the full rotational
+motion. Bound the entire assembly against the ball segment expanded by
+a per-axis cubic deviation limit before evaluating either quaternion.
+Median time over seven paired local native runs of 500,000 queries fell
+from 239.4 to 45.2 ns per query. The fixture also covers 128 curved
+entries with the initial tangent and both endpoints clear. No false
+hits or missed entries on either target.
+
+With the gameplay departments present, run
+`bash native/paddle/tests/engine_grip.sh`. On engine 5026727, opponent
+d25878e, match 08d2690 and app 1d85306 over the same base, 1,024
+mirrored shots through engine::tick produced one paddle event each.
+Maximum velocity difference from the direct curved sweep and residual
+flight was 3.96e-7 m/s on both targets.
+
+The integrated release matched 2,400 native and Wasm frames with 24 events
+and three points. Chromium Space served at tick 81, paddle contacts at
+176 and 381 led to a point at 605. Next, test grazing trajectories that
+start at rest on a surface and return during the same tick.

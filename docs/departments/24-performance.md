@@ -411,3 +411,85 @@ controls and UI. The test alternates keyboard and emulated gamepad, samples
 a dev-server window after each release, then measures retained memory after
 the restart. These timings exclude hardware and display latency. Next verify
 this path against the complete integrated build with all gameplay systems.
+
+## Cycle 22 | Serve release to submitted frame
+
+The prior keyboard probe read data-tick as displayed and stopped at an engine
+event even if a GPU fence blocked that draw. Observe data-presented mutations
+starting before keyup and record the first submission at or beyond the serve.
+Read just the latest local event, without sorting frame history during a trial.
+This measures an upper bound at mutation delivery, excluding GPU and scanout.
+
+Local same-repository preview on architecture 1d85306, engine a7753ba, controls
+37d820c and renderer eb72013, Chromium 156 SwiftShader, 640×360. A 150-sample
+mobile run reduced the buffer to 512×288. P95 submission was 149.7 ms, compared
+with 0.9 ms simulation. At least 1,479 ticks were lost to the catch-up limit.
+With the new probe, PERF_SAMPLES=20 PERF_TARGET=mobile PERF_SERVE=1
+REQUIRE_RALLY=1 node tests/perf/browser.mjs observed the engine accept Space
+at tick 1041 after 2.5 ms. Submission at tick 1060 arrived 21.9 ms later.
+These measurements require unmerged peers. Next compare repeated inputs.
+
+## Cycle 23 | Repeated serve delivery
+
+A successful engine event alone could hide a missed submission on rematch.
+Wrap each input with the same observer, tear it down before the endurance
+window and check timing order, elapsed components, count and tick lag per
+accepted release. PERF_ROUNDS=4 PERF_WARMUP=1 PERF_SAMPLES=30 on the same
+local integration accepted all four exactly once. Keyboard maximum measured
+5.1 ms engine and 28.2 ms submission. Synthetic pad reached 185.2 ms and
+188.3 ms respectively. Some rounds overlapped the baseline build so these
+are validation samples under load, unsuitable for device rankings. All
+29 performance tests passed, including mismatched timestamps and stale ticks.
+Next force the pacer to skip submissions and verify that updates alone cannot
+satisfy this test.
+
+## Cycle 24 | Delayed GPU fence regression
+
+The previous trials had no forced submission backlog. PERF_HELD_POLLS=6
+withholds six zero-timeout polls on the test page after Space release only.
+It verifies the engine actually served during the hold and refuses any
+submission older than that update. The real host still owns all simulation,
+presentation and stamps. The WebGL method is restored after the test.
+
+On main 0b0176b with #1 a7753ba and #18 32eb579 locally overlaid, the real
+browser entry passed PERF_TARGET=mobile PERF_SAMPLES=30 REQUIRE_RALLY=1
+PERF_HELD_POLLS=6 node tests/perf/browser.mjs. Simulation advanced 1376–1408
+while the submission stayed at 1360. The event at 1377 reached submission
+1424 after the hold. Exclude the injected 160.5 ms from benchmarks.
+Before injection p95 was 137.1 ms submitted, 1.2 ms simulation, 62 calls
+and 62,972 triangles on SwiftShader. Next test sustained stale frames that
+outlast the diagnostic window.
+
+## Cycle 25 | Unfinished submission stalls
+
+Completed intervals can stay at 16 ms while the last frame freezes for 160 ms.
+The dev browser check now pairs simulation and submitted ticks and tracks
+stale updates, maximum and terminal age and tick backlog. In strict mode,
+a picture held for longer than three target frame periods while simulation
+moves fails even if completed p95 is healthy. Ages are observed lower bounds.
+
+All 32 performance tests passed. With the same #1/#18 build, 12 ordinary
+updates yielded 12 marker changes and no stale samples. During six held
+polls the browser recorded five stale updates, zero changes and an unfinished
+52-tick backlog over 79.4 ms. Other browser tests overlapped this fault test.
+Next ensure bundled builds enforce progress through the same observation.
+
+## Cycle 26 | Production progress checks
+
+The bundle check previously accepted simulation ticks even if presentation
+never advanced. Sample a bounded trace in page context and validate it after
+the run with the same freshness tracker. A stationary marker now fails. Use
+PERF_GATE=1 to additionally enforce cadence and stale-age limits in release
+mode. The default release target follows the host width threshold.
+
+PERF_SAMPLES=35 node tests/perf/release.mjs on assembled main 0b0176b plus
+this department produced 35 fresh ticks, 154.5 ms p95, 512×288 buffer at
+640×360 CSS. With local #1 a7753ba and #18 32eb579 and PERF_WIDTH=960
+PERF_HEIGHT=540 the production bundle recorded 35 fresh ticks, 706 ms p95,
+768×432 buffer, 81,293 decoded WASM bytes. Both missed timing goals. They
+differ in viewport, lighting and engine, so no attribution to any one factor.
+
+Chromium 156.0.8078.79, ANGLE Vulkan SwiftShader Subzero, Linux KVM EPYC
+9V74, five visible cores, four-core quota, 16 GB memory limit. No hardware
+GPU, physical pad, mobile silicon or scanout validation. Next isolate the
+cost of shadow casters and direct lighting with identical profiles.

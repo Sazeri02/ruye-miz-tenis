@@ -46,6 +46,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
       const serving = state.phase === 'ready' && state.server === 0 && command.serve
       const returning = state.phase === 'rally' && state.tick >= serviceEnd && command.swing
       if (!serving && !returning) return
+      rigs[0].feet.plant(state.tick + 1, serving ? 134 : 56)
       const stroke = classify(state.players[0], 0, serving ? command : { ...command, serve: false })
       rigs[0].motion.cue(stroke, state.tick + (serving ? tossToStrike : commandToStrike), state.tick)
     },
@@ -64,6 +65,8 @@ export function createModule(ctx: StudioContext): AnimationModule {
         action.cue('serve', event.tick + tossToStrike, event.tick)
         return
       }
+      rig.feet.plant(event.tick, 38)
+      if (state.phase === 'rally') rigs[event.side === 0 ? 1 : 0].feet.split(event.tick)
       const stroke =
         Math.abs(action.impact - event.tick) < HZ * 0.24
           ? action.stroke

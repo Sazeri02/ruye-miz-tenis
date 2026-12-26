@@ -20,7 +20,7 @@ width. `top` and `bottom` use fractions of viewport height from the top.
 
 Both sides must taper toward the far edge. `far_width` estimates that
 edge separately. The default acceptance window allows 0.8–16% inward
-shift on either side, differing by no more than four percentage points.
+shift on either side, differing by no more than 5.5 percentage points.
 These are detector limits for the game's sideline camera. A valid overhead
 or heavily offset view can fail this check.
 
@@ -100,3 +100,65 @@ contact. Use [alternating live exchanges](comparison.md) for cadence.
 To assess recovery, check planted feet, hip rotation, paddle follow-through
 and return to ready across those later contacts. A root path alone cannot
 establish weight transfer.
+
+## Diagonal retreat regression
+
+Run the built-page capture with the optional `wide` argument. This version
+shares the keyboard route with [the movement check](movement.md) at
+20 ms increments. Capture times bracket the change in field of view.
+
+```sh
+node tools/reference/capture.mjs "$PRIVATE/diagonal" wide
+python -B tools/reference/screen.py --sequence "$PRIVATE/diagonal/frames.json"
+```
+
+In the second staging in [the exchange study](exchange.md), the browser
+showed a navy triangle across the right court, hiding the opponent's
+lower legs. The unmodified low-quality release showed it on three of ten
+captures at 800 × 450, at submitted ticks 374, 384 and 393. At 384 the
+vertical field of view was 24.39° with camera position (12, 7.2, 0) m.
+The issue was seen on Chromium with SwiftShader. Hardware GPU behaviour
+is unverified.
+
+In a separate instrumented development run we held the view at 384 and
+changed one instance in memory. Moving instance 0 of `vinyl-block`, the
+32 × 0.2 × 38 m slab beneath the playing surface, down by 100 m removed
+the triangle. Returning it to its original height with a 16 m X span
+gave an identical clean image. Restoring 32 m reproduced the identical
+bad image. This isolates the affected geometry without establishing a
+GPU implementation cause. Arena can test splitting this large surface
+into smaller tiles while preserving coverage. No scene changes are
+included here.
+
+`possible_floor_occlusion_ticks` lists samples requiring review. The
+check looks for a dark blue patch across at least 80% of a small region
+right of the table, plus a long descending diagonal boundary in the
+lower right. It flagged the three affected release samples and both
+bad instances during isolation. It did not flag the seven other samples
+or the two temporary clean controls. Use this only for the blue court
+on this route. A different palette, shadow or camera can invalidate it.
+The tabletop can still have the right dimensions during this defect.
+
+## Integrated candidate check
+
+On 0b0176b with engine a7753ba and opponent 32eb579, the slightly angled
+sideline view exceeded the previous four-point taper difference limit.
+The observed difference was roughly 4.1–4.3 percentage points. The new
+5.5-point limit admits it and still rejects the more skewed control.
+At 960 × 540, the ready edge measured 31.55% with vertical bounds
+53.0–66.9%. Projecting the authored near corners gave 31.50%.
+The 390 × 844 portrait view switched to the down-table camera as intended.
+
+The ten 800 × 450 low-quality diagonal captures went from 31.52% to
+27.02%. The earlier triangle did not appear in this sample. The new
+camera angle and renderer changed together. This does not establish a
+fix at the earlier exact pose. Native and WASM parity ran 2,400 ticks
+with 24 events, three points and zero peak difference. The same base
+without the engine and opponent produced zero events.
+
+The keyboard drive route served at 124, received at 335 and made a third
+contact at 442. That shot landed on the hitter's side at 505. Across 24
+seeded matches with this build, 6,273 paddle contacts yielded 2,517
+post-service gaps with median 112 ticks (467 ms). The best of 299
+four-contact windows still required 47.92 ms of symmetric expansion
+to include the reviewed phase intervals.

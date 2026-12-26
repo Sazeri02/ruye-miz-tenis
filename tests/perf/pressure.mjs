@@ -1,3 +1,4 @@
+import { freshness } from './freshness.mjs';
 import { beginCaptureWindow, FrameProfiler, tickProgress, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
 import { assess } from './verdict.ts';
 import { WebGLRenderer } from 'three';
@@ -8,7 +9,10 @@ export async function measureGame(canvas, samples, target) {
   for (let i = 0; i < Math.min(30, samples); i++) await raf();
   const firstMs = await raf();
   const first = Number(canvas.dataset.tick);
-  steady.sample(performance.now());
+  const stamps = freshness();
+  const start = performance.now();
+  steady.sample(start);
+  stamps.sample(start, first, Number(canvas.dataset.presented));
   let lastMs = firstMs;
   let last = first;
   let maxBatch = 0;
@@ -32,8 +36,10 @@ export async function measureGame(canvas, samples, target) {
   try {
     for (let i = 0; i < samples; i++) {
       lastMs = await raf();
-      steady.sample(performance.now());
+      const now = performance.now();
+      steady.sample(now);
       const current = Number(canvas.dataset.tick);
+      stamps.sample(now, current, Number(canvas.dataset.presented));
       if (current < last || canvas.dataset.paused === 'true') invalidated = true;
       maxBatch = Math.max(maxBatch, current - last);
       last = current;
@@ -48,7 +54,7 @@ export async function measureGame(canvas, samples, target) {
     const summary = steady.report();
     const observed = {
       first, last, maxBatch, progress: tickProgress(firstMs, first, lastMs, last), steady: summary.intervalMs,
-      submitted: window.submittedIntervalMs, late: window.lateFrames,
+      freshness: stamps.report(), submitted: window.submittedIntervalMs, late: window.lateFrames,
       callbackLate: summary.lateFrames, startupInclusive: capture.intervalMs, calls: window.calls,
       simulation: window.simulationMs, longTasks,
       triangles: window.triangles, resources: readMeshResources(canvas),

@@ -42,7 +42,9 @@ try {
   const history = [];
   for (let round = 0; round < rounds; round++) {
     const before = await court.evaluate(async canvas =>
-      (await import('/src/perf/index.ts')).readPerformance(canvas)?.localServe?.count ?? 0);
+      (await import('/src/perf/index.ts')).readLocalServe(canvas)?.count ?? 0);
+    const watch = await court.evaluateHandle(async canvas =>
+      (await import('/tests/perf/submission.mjs')).observeServe(canvas));
     const device = round % 2 ? 'synthetic gamepad' : 'keyboard';
     let released;
     if (round % 2) released = await pad.evaluate(p => p.serve());
@@ -60,13 +62,18 @@ try {
       await key.dispose();
     }
     assert.ok(Number.isFinite(released), 'Input was not released');
+    const submission = await watch.evaluate(async w => {
+      try { return await w.result(); }
+      finally { w.dispose(); }
+    });
+    await watch.dispose();
     const record = await court.evaluate(async (canvas, frames) => {
-      const { readPerformance } = await import('/src/perf/index.ts');
+      const { readLocalServe } = await import('/src/perf/index.ts');
       const { measureGame } = await import('/tests/perf/pressure.mjs');
       const g = await measureGame(canvas, frames, 'desktop');
       return {
-        serves: readPerformance(canvas)?.localServe?.count ?? 0,
-        servedAt: readPerformance(canvas)?.localServe?.timestampMs,
+        serves: readLocalServe(canvas)?.count ?? 0,
+        servedAt: readLocalServe(canvas)?.timestampMs,
         buffer: g.buffer, submitted: g.calls?.count, p95: g.submitted?.p95,
         maxBatch: g.maxBatch, missing: g.progress?.minMissing, longTasks: g.longTasks?.count,
         meshes: g.resources.meshes, bytes: g.resources.bytes, textures: g.textures?.max,
@@ -90,17 +97,23 @@ try {
       return c.dataset.paused !== 'true' && now > 0 && now < tick;
     }, frozen);
     const reset = await court.evaluate(async canvas => {
-      const { readPerformance } = await import('/src/perf/index.ts');
+      const { readLocalServe } = await import('/src/perf/index.ts');
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
       return {
-        count: readPerformance(canvas)?.localServe?.count ?? 0,
+        count: readLocalServe(canvas)?.count ?? 0,
         width: canvas.width, height: canvas.height,
       };
     });
     assert.equal(reset.count, record.serves, 'Unexpected serve after paused gamepad input');
     assert.deepEqual([reset.width, reset.height], record.buffer, 'Drawing buffer failed to recover after resize');
     const latencyMs = record.serves > before ? record.servedAt - released : null;
-    const row = { round: round + 1, device, latencyMs, ...record, delivered: record.serves - before, frozen, ...await memory() };
+    const row = {
+      round: round + 1, device, latencyMs, ...record, delivered: record.serves - before,
+      submissionMs: submission ? submission.submittedAt - released : null,
+      engineToSubmissionMs: submission?.engineToSubmissionMs ?? null,
+      extraTicks: submission ? submission.submittedTick - submission.event.tick : null,
+      frozen, ...await memory(),
+    };
     history.push(row);
     console.log(JSON.stringify(row));
   }
@@ -110,6 +123,9 @@ try {
     assert.equal(result.misses, 0, device + ' missed a release');
     assert.equal(result.duplicates, 0, device + ' produced a duplicate');
     assert.ok(Number.isFinite(result.maxMs) && result.maxMs >= 0, 'Missing or invalid release time');
+  }
+  for (const [device, result] of Object.entries(report.submissions)) {
+    assert.equal(result.invalid, 0, device + ' missing or inconsistent submitted serve');
   }
   assert.deepEqual(errors, []);
   await pad.evaluate(p => p.dispose());

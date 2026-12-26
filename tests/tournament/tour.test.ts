@@ -1,0 +1,141 @@
+import { expect, test } from 'vitest'
+import { Tour, tourSlot } from '../../src/tournament'
+import { field, result, spec } from './fixture'
+
+test('replay after every decision reseeds all three stops with identical scores and rankings', () => {
+  let tour = new Tour('p11', field(11), spec.startsAt)
+  expect(() => tour.nextEvent()).toThrow('incomplete')
+  const ids = new Set<string>()
+  for (let stop = 0; stop < 3; stop++) {
+    if (stop) {
+      const rankings = tour.current.rankings
+      const draw = tour.nextEvent()
+      expect(draw.seeds.map(p => p.id)).toEqual(rankings.map(p => p.id))
+      expect(draw.seeds.map(p => p.points)).toEqual(rankings.map(p => p.points))
+    }
+    while (tour.current.next.length) {
+      const match = tour.current.next[0]
+      ids.add(match.id)
+      tour.current.record(result(match, tour.current.event.bestOf, ids.size % 2))
+      const save = tour.save()
+      const loaded = Tour.load(save)
+      expect(loaded.save()).toBe(save)
+      expect(loaded.current.rankings).toEqual(tour.current.rankings)
+      expect(loaded.current.matches).toEqual(tour.current.matches)
+      tour = loaded
+    }
+  }
+  expect(ids.size).toBe(30)
+  expect(tour.complete).toBe(true)
+  expect(tour.events.map(e => e.event.bestOf)).toEqual([3, 5, 7])
+  expect(tour.leader.rank).toBe(1)
+  expect(() => tour.nextEvent()).toThrow('complete')
+  const invalid = JSON.parse(tour.save())
+  invalid.events[0].pop()
+  expect(() => Tour.load(JSON.stringify(invalid))).toThrow('incomplete')
+})
+
+test('quota failures, malformed saves and a second writer preserve existing data', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt)
+  let raw: string | null = null
+  let blocked = false
+  const storage = {
+    getItem() { return raw },
+    setItem(_key: string, value: string) {
+      if (blocked) throw Error('quota')
+      raw = value
+    },
+  }
+  const a = tourSlot(storage)
+  const b = tourSlot(storage)
+  expect(a.read().status).toBe('empty')
+  expect(b.read().status).toBe('empty')
+  expect(a.write(tour)).toBe('saved')
+  expect(b.write(tour)).toBe('conflict')
+  expect(b.read().status).toBe('loaded')
+  const saved = raw
+  tour.current.record(result(tour.current.next[0]))
+  blocked = true
+  expect(a.write(tour)).toBe('unavailable')
+  expect(raw).toBe(saved)
+  blocked = false
+  expect(a.write(tour)).toBe('saved')
+  expect(b.write(tour)).toBe('conflict')
+  raw = '{'
+  expect(a.read().status).toBe('invalid')
+  expect(a.write(tour)).toBe('conflict')
+  expect(raw).toBe('{')
+})
+
+test('128-player calendars keep every table in the daily window with time for rest', () => {
+  const tour = new Tour('p1', field(128), spec.startsAt)
+  for (const event of tour.schedule) {
+    if (tour.current.event.id !== event.id) tour.nextEvent()
+    const draw = tour.current
+    const rested = new Map<string, number>()
+    const bookings = new Set<string>()
+    while (draw.next.length) {
+      for (const match of draw.next) {
+        const start = match.start!
+        const elapsedMinutes = (start - event.startsAt) / 60_000
+        expect(elapsedMinutes % 1440 + event.slotMinutes).toBeLessThanOrEqual(600)
+        expect(elapsedMinutes + event.slotMinutes).toBeLessThan(7 * 1440)
+        const booking = start + '-' + match.table
+        expect(bookings.has(booking)).toBe(false)
+        bookings.add(booking)
+        for (const player of match.players) {
+          expect(start).toBeGreaterThanOrEqual(rested.get(player!.id) ?? event.startsAt)
+          rested.set(player!.id, start + (event.slotMinutes + event.restMinutes) * 60_000)
+        }
+        draw.record(result(match, event.bestOf))
+      }
+    }
+    expect(bookings.size).toBe(127)
+  }
+})
+
+test('a fixed-length native host can complete a circuit without changing the default format', () => {
+  let fixed = new Tour('p1', field(2), spec.startsAt, 5)
+  expect(fixed.schedule.map(e => e.bestOf)).toEqual([5, 5, 5])
+  for (let i = 0; i < 3; i++) {
+    if (i) fixed.nextEvent()
+    fixed.current.record(result(fixed.current.next[0], 5))
+    fixed = Tour.load(fixed.save())
+    expect(fixed.fixedBestOf).toBe(5)
+  }
+  expect(fixed.complete).toBe(true)
+  const invalid = JSON.parse(fixed.save())
+  invalid.fixedBestOf = 4
+  expect(() => Tour.load(JSON.stringify(invalid))).toThrow('length')
+  expect(() => new Tour('p1', field(2), 8_000_000_000_000_000)).toThrow('start time')
+})
+
+test('one slot cannot silently rewind, fork a score or replace a player after saving', () => {
+  let raw: string | null = null
+  let writes = 0
+  const storage = {
+    getItem() { return raw },
+    setItem(_key: string, value: string) { raw = value; writes++ },
+  }
+  const slot = tourSlot(storage)
+  const original = new Tour('p1', field(4), spec.startsAt)
+  const stale = Tour.load(original.save())
+  expect(slot.replace(original)).toBe('conflict')
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(original)).toBe('saved')
+  original.current.record(result(original.current.next[0]))
+  expect(slot.write(original)).toBe('saved')
+  expect(slot.write(stale)).toBe('conflict')
+  stale.current.record(result(stale.current.next[0], 3, 1))
+  expect(slot.write(stale)).toBe('conflict')
+  expect(raw).toBe(original.save())
+  expect(slot.write(Tour.load(original.save()))).toBe('saved')
+  expect(writes).toBe(2)
+  const replacement = new Tour('p2', field(4), spec.startsAt)
+  expect(slot.write(replacement)).toBe('conflict')
+  expect(slot.replace(replacement)).toBe('saved')
+  raw = '{'
+  expect(slot.replace(original)).toBe('conflict')
+  expect(slot.read().status).toBe('invalid')
+  expect(slot.replace(original)).toBe('conflict')
+})

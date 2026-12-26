@@ -115,6 +115,13 @@ export class FrameProfiler {
     this.serveTimestamp = now;
   }
 
+  /** O(1) diagnostic read without sorting or copying the frame history. */
+  localServe() {
+    return this.serveCount ? {
+      count: this.serveCount, tick: this.serveTick, timestampMs: this.serveTimestamp,
+    } : null;
+  }
+
   /** GPU completions are asynchronous and have their own sample count. */
   recordGpu(ms: number) { this.gpu.add(ms); }
 
@@ -168,9 +175,7 @@ export class FrameProfiler {
       series === null ? null : series.p95 <= limit;
     return {
       target: this.target, recommendedTier: this.recommendedTier, budget, intervalMs,
-      localServe: this.serveCount ? {
-        count: this.serveCount, tick: this.serveTick, timestampMs: this.serveTimestamp,
-      } : null,
+      localServe: this.localServe(),
       callbacksPerSecond: intervalMs ? 1000 / intervalMs.mean : null,
       submittedIntervalMs,
       fps: submittedIntervalMs ? 1000 / submittedIntervalMs.mean : null,
@@ -218,6 +223,10 @@ export function beginCaptureWindow(canvas: HTMLCanvasElement, target: Target, ca
     active.window = undefined;
     return windowProfiler.report();
   };
+}
+
+export function readLocalServe(canvas: HTMLCanvasElement) {
+  return captures.get(canvas)?.profiler.localServe() ?? null;
 }
 
 export function readMeshResources(canvas: HTMLCanvasElement) {

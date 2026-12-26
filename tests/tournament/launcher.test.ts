@@ -1,0 +1,241 @@
+import { expect, test } from 'vitest'
+import type { StudioContext } from '../../src/contracts'
+import { createModule, launchTournament, Tour, openTournament } from '../../src/tournament'
+import { field, spec } from './fixture'
+
+function setup() {
+  const root = new EventTarget() as HTMLElement
+  const observer = createModule({ root } as StudioContext)
+  const calls: string[] = []
+  const actions = {
+    restart() { calls.push('reset') },
+    setPaused(value: boolean) { calls.push(value ? 'pause' : 'resume') },
+  }
+  return { root, observer, actions, calls }
+}
+
+test('launch uses the live host observer and schedules reset before resume', async () => {
+  const { root, observer, actions, calls } = setup()
+  const tour = new Tour('p8', field(8), spec.startsAt, 5)
+  const match = await launchTournament(root, actions, tour)
+  expect(calls).toEqual(['reset', 'resume'])
+  expect(match!.ids).toEqual(['p8', 'p1'])
+  expect(match.eventTitle).toBe('Opal Quay Open · Quarterfinals')
+  expect(observer.activeMatchId).toBe(match.id)
+  await expect(launchTournament(root, actions, tour)).rejects.toThrow('unavailable')
+  expect(calls).toHaveLength(2)
+})
+
+test('format and reset failures leave the match available for retry', async () => {
+  const { root, observer, actions, calls } = setup()
+  await expect(launchTournament(root, actions, new Tour('p1', field(2), 0))).rejects.toThrow('best of five')
+  const tour = new Tour('p1', field(2), 0, 5)
+  await expect(launchTournament(root, {
+    ...actions, restart() { throw Error('reset failed') },
+  }, tour)).rejects.toThrow('reset failed')
+  expect(observer.activeMatchId).toBeNull()
+  expect(calls).toEqual([])
+  await expect(launchTournament(root, actions, tour)).resolves.toMatchObject({ bestOf: 5 })
+})
+
+
+function memory() {
+  const map = new Map<string, string>()
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v) } }
+}
+
+test('an abandoned invitation resumes exactly the same players and event', async () => {
+  const storage = memory()
+  const home = setup()
+  const session = openTournament(home.root, home.actions, { storage })
+  const match = await session.start('Hana', spec.startsAt)
+  expect(match!.names).toEqual(['Hana', 'Dara Veil'])
+  expect(match!.ids).toEqual(['local', 'guest-1'])
+  session.leave()
+  expect(home.calls).toEqual(['reset', 'resume', 'pause'])
+  expect(home.observer.activeMatchId).toBeNull()
+  expect(session.tour!.current.results).toHaveLength(0)
+  session.dispose()
+  await expect(session.resume()).rejects.toThrow('detached')
+  const next = setup()
+  const reload = openTournament(next.root, next.actions, { storage })
+  expect(next.calls).toHaveLength(0)
+  await expect(reload.start('Wrong')).rejects.toThrow('occupied')
+  expect(await reload.resume()).toEqual(match)
+})
+
+test('elimination settles the event, exposes standings and advances only on request', async () => {
+  const { root, actions, observer } = setup()
+  const storage = memory()
+  const phases: string[] = []
+  const session = openTournament(root, actions, { storage,
+    otherTable: () => [[11, 5], [11, 4], [11, 2]],
+  })
+  root.addEventListener('tournamentchange', () => phases.push(session.phase))
+  await session.start('Hana', spec.startsAt)
+  for (let game = 1; game <= 3; game++) {
+    const snapshot = { tick: game, games: [0, game], score: [7, 11], phase: game === 3 ? 'match' : 'game' }
+    observer.event!({ tick: game, side: 1, kind: 'game' } as never, snapshot as never)
+    if (game === 3) observer.event!({ tick: game, side: 1, kind: 'match' } as never, snapshot as never)
+  }
+  expect(session.phase).toBe('ready')
+  expect(session.tour!.current.results[0].games[0]).toEqual([11, 7])
+  expect(session.lastResult).toMatchObject({
+    names: ['Hana', 'Dara Veil'], winner: 'guest-1', games: [0, 3],
+    scores: [[7, 11], [7, 11], [7, 11]],
+  })
+  expect(await session.resume()).toBeNull()
+  expect(session.phase).toBe('results')
+  expect(session.tour!.current.results).toHaveLength(7)
+  expect(session.tour!.current.rankings.find(p => p.id === 'local')).toMatchObject({ place: 5, award: 31 })
+  expect(phases).toContain('playing')
+  expect(phases).toContain('preparing')
+  expect((await session.nextEvent())!.eventTitle).toContain('Cinder Arch Masters')
+  expect(session.tour!.events).toHaveLength(2)
+  expect(session.lastResult).toBeNull()
+})
+
+test('storage access failure and invalid saves leave the menu usable and block writes', async () => {
+  const { root, actions, calls } = setup()
+  const denied = openTournament(root, actions)
+  expect(denied.phase).toBe('blocked')
+  expect(denied.saveError).toBe('unavailable')
+  const invalid = openTournament(root, actions, {
+    storage: { getItem: () => 'broken', setItem() { throw Error('unexpected write') } },
+  })
+  expect(invalid.saveError).toBe('invalid')
+  await expect(invalid.start('Hana')).rejects.toThrow('unreadable')
+  expect(calls).toEqual([])
+})
+
+test('quota failure preserves the committed game and blocks all play until a durable retry', async () => {
+  const { root, actions, observer, calls } = setup()
+  const storage = memory()
+  const save = storage.setItem
+  const session = openTournament(root, actions, { storage, otherTable: () => [[11, 2], [11, 4], [12, 10]] })
+  await session.start('Hana', spec.startsAt)
+  storage.setItem = () => { throw new Error('QuotaExceededError') }
+  for (let game = 1; game <= 3; game++) {
+    const snapshot = { tick: game, games: [0, game], score: [7, 11], phase: game === 3 ? 'match' : 'game' }
+    observer.event!({ tick: game, side: 1, kind: 'game' } as never, snapshot as never)
+    if (game === 3) observer.event!({ tick: game, side: 1, kind: 'match' } as never, snapshot as never)
+  }
+  expect(session.phase).toBe('blocked')
+  expect(session.saveError).toBe('unavailable')
+  expect(session.tour!.current.results).toHaveLength(1)
+  await expect(session.resume()).rejects.toThrow('Retry')
+  expect(calls).toEqual(['reset', 'resume'])
+  storage.setItem = save
+  session.retrySave()
+  expect(session.saveError).toBeNull()
+  const home = setup()
+  const reload = openTournament(home.root, home.actions, { storage })
+  expect(reload.tour!.current.results).toEqual(session.tour!.current.results)
+  await session.resume()
+  expect(session.phase).toBe('results')
+  await expect(reload.resume()).rejects.toThrow('conflict')
+  expect(home.calls).toEqual([])
+})
+
+test('cancellation inside the host restart never resumes or leaves a scoring binding', async () => {
+  const { root, actions, calls, observer } = setup()
+  const session = openTournament(root, {
+    ...actions, restart() { actions.restart(); session.leave() },
+  }, { storage: memory() })
+  await expect(session.start('Hana', spec.startsAt)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(calls).toEqual(['reset'])
+  expect(observer.activeMatchId).toBeNull()
+  expect(session.phase).toBe('ready')
+  expect(session.tour!.current.results).toHaveLength(0)
+})
+
+test('a competing mode cannot write a new slot or lose an identically named binding', async () => {
+  const { root, actions, calls, observer } = setup()
+  const storage = memory()
+  const session = openTournament(root, actions, { storage })
+  const other = openTournament(root, actions, { storage: memory() })
+  const match = await session.start('Hana', spec.startsAt)
+  await expect(other.start('New')).rejects.toThrow('active')
+  expect(other.phase).toBe('empty')
+  observer.cancel()
+  const replacement = observer.bind(session.tour!.current, match!.id, 1)
+  session.leave()
+  expect(replacement.aborted).toBe(false)
+  expect(calls).toEqual(['reset', 'resume'])
+  observer.cancel()
+  await session.resume()
+  observer.cancel()
+  await Promise.resolve()
+  expect(session.phase).toBe('ready')
+  expect(session.active).toBeNull()
+})
+
+test('a new season requires a complete circuit and a successful replacement write', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const tour = new Tour('p1', field(2), spec.startsAt, 5)
+  const key = 'complete-test'
+  storage.setItem(key, tour.save())
+  const active = openTournament(root, actions, { storage, key })
+  await expect(active.newSeason('Nira')).rejects.toThrow('Finish')
+  active.dispose()
+  for (let i = 0; i < 3; i++) {
+    if (i) tour.nextEvent()
+    tour.current.record({ matchId: tour.current.next[0].id, games: [[11, 5], [11, 4], [11, 3]] })
+  }
+  storage.setItem(key, tour.save())
+  const session = openTournament(root, actions, { storage, key })
+  const save = storage.setItem
+  storage.setItem = () => { throw Error('quota') }
+  await expect(session.newSeason('Nira')).rejects.toThrow('unavailable')
+  expect(session.phase).toBe('complete')
+  expect(session.tour!.save()).toBe(tour.save())
+  expect(calls).toEqual([])
+  storage.setItem = save
+  const fixture = await session.newSeason('Nira', spec.startsAt + 100000)
+  expect(fixture!.names[0]).toBe('Nira')
+  expect(session.tour!.events).toHaveLength(1)
+  expect(storage.getItem(key)).toBe(session.tour!.save())
+})
+
+test('immediate retry after cancelling a background job does not race the old operation', async () => {
+  const { root, actions } = setup()
+  const storage = memory()
+  const tour = new Tour('p1', field(6), spec.startsAt, 5)
+  const key = 'in-flight'
+  storage.setItem(key, tour.save())
+  let calls = 0
+  const session = openTournament(root, actions, {
+    storage, key, otherTable: async () => {
+      if (++calls === 1) return new Promise(() => {})
+      return [[11, 5], [11, 2], [11, 4]]
+    },
+  })
+  const first = session.resume()
+  await Promise.resolve()
+  session.leave()
+  const second = session.resume()
+  await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(second).resolves.toMatchObject({ ids: ['p1', 'p4'] })
+  expect(session.tour!.current.results).toHaveLength(2)
+  expect(calls).toBe(3)
+})
+
+test('native reset seed depends on the fixture and survives abandonment and reload', async () => {
+  const storage = memory()
+  const { root, actions } = setup()
+  const resets: number[] = []
+  const host = { ...actions, restart(engineSeed?: number) { resets.push(engineSeed!) } }
+  const initial = openTournament(root, host, { storage })
+  const first = await initial.start('Hana', spec.startsAt)
+  initial.dispose()
+  const second = openTournament(root, host, { storage })
+  const retry = await second.resume()
+  second.dispose()
+  const third = openTournament(root, host, { storage, key: 'other' })
+  const next = await third.start('Hana', spec.startsAt + 1)
+  expect(resets).toEqual([first!.engineSeed, retry!.engineSeed, next!.engineSeed])
+  expect(resets[0]).toBe(resets[1])
+  expect(resets[0]).not.toBe(resets[2])
+  expect(resets.every(s => (s >>> 0) === s)).toBe(true)
+})

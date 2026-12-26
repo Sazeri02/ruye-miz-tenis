@@ -235,3 +235,61 @@ e8f04a3c6 f4153aa73 48e0af828 5e974cc01 0f5034cae
 ```
 
 With the new probe applied to this build, zero of 18,032 projected shoe vertices overlapped the score in six samples. At 640×360 tick 244, the ankle centre cleared by 9.78 px while the closest shoe vertex cleared by only 2.02 px. The minimum shoe gaps at 960×540 and 390×844 were 15.56 and 242.23 px. The combined candidate passed 348 default tests with the opt-in release test skipped, 18 C++17 header checks, native executable, release, both entry sizes, pause/restart, strict replay and history rollover. The explicit view check still measured the same 102.1 mm hand error at tick 260. Next, retest that defect on the integrated main line and sample motion between pose endpoints.
+
+## Grip regression · 1 · Late swing coverage
+
+Main `cf14115fc4fc636b2d9da6bb7256909ea226d661` passed 154 default tests, native, release and real browser pause/restart. It lacked the production engine, characters, animation and broadcast required for the opt-in check. The next checks use this base plus the following pinned candidates, in PR order 26, 24, 22, 21, 18, 15, 12, 8, 5, 4, 2, 1. Apply the QA changes on top.
+
+```
+f9ccbb516f b2f63551bd 9667abddcd f27b800800 84634f1516 c8d7fb2e22
+2d269897eb 8448c52701 881bf30f1a b6a56c53af 78b2554f12 e7eff58f54
+```
+
+The previous 78 mm miss at tick 568 disappeared when the rally ended at 403. Earlier, at 568, the ball was already at Z −3.11 m while the near grip target dropped to Y 0.263 m. A 1,200-input search across two seeds, five powers, five depths, three lateral aims and eight swing offsets found 37 runs with blade centre below 0.43 m, 35 while the ball was past the far end. Added three low-target cases. Run `QA_RELEASE=1 npm test -- tests/qa/view.test.ts --reporter=verbose` after release. The original case passed. All three additions failed the unchanged 20 mm gate, reaching 74.19 and 91.12 mm at 564 and 138.28 mm at 580. The deepest miss had target Y 0.228 m and hand Y 0.358 m. The ball was under the table, so ignoring only shots past the far end would be insufficient.
+
+The unmodified combined candidate passed 381 default tests, native and release. The browser entry timed out once at 12 s. Direct inspection at 960×540 on the production root showed the game running, both players on screen, a visible ball and the official behind the net. Next, sample every simulation tick and quantify the duration of each failure.
+
+### 2 · Continuous miss windows
+
+The 60 Hz samples missed the largest displacement. Added separate 240 Hz animation passes using every production packet, plus contiguous per-side miss windows. This measures simulation-tick exposure. Browser presentations can occur less often. Two default tests verify the exact 20 mm threshold, peak selection, gaps and invalid values.
+
+On the cycle 1 candidate the opening case and both window tests passed. The new cases still failed. Near-side windows were 563–565 (93.02 mm peak), 563–566 (134.25 mm), and 572–583 (139.55 mm). The last spans 12 failing samples, 50 ms at 240 Hz. The 60 Hz wide swing peak had been 43.14 mm smaller. No far-side misses. The unmodified entry rerun passed at both screen sizes including pause/restart, frozen tick 608 and reset 132. Next, verify the late swing in the actual browser application using the real WASM and bound character rig.
+
+### 3 · Live browser replay
+
+The simulation harness alone did not verify that the released pose reached the browser. With WASM built, run `npm run dev`, then `node tests/qa/contact.cjs http://127.0.0.1:5173/` with the same browser setup as the other QA checks. The script drives deterministic commands in place of device sampling, seed 2 and synthetic frame timestamps through the real app loop. It preserves all engine outputs and waits for the target presentation, including GPU backpressure. Use the separate controls tests for device coverage.
+
+On the cycle 1 candidate the deep return failed in Chromium twice at displayed tick 581. The bound hand missed the handle by 139.553 mm, 8.204 CSS px in the 640×360 view. The image showed the left athlete reaching down beside the table with the ball beneath it. The numeric metric uses the palm joint and handle anchor, not the visible outline. Next, compare source IK with retargeted palm and confirm the newer animation on exactly the same inputs.
+
+### 4 · Isolate animation and retargeting
+
+Changed module order to match application startup and independently measured source RightHand to grip, source to bound palm and bound palm to grip. At tick 581 on the cycle 1 candidate the source missed by 139.553 mm with less than 0.001 mm of transfer error. This isolates the miss upstream of mesh retargeting. Replacing only animation `f27b800` with `bd9e90e387f202fda99897007704f9b25aed0594` on the original 25-head checkpoint (engine `9d2f01a`, same WASM bytes) fixed the earlier 78.05 mm failure at tick 568 on all three screen sizes.
+
+On main `cf14115` with PRs 30, 29, 28, 27, 26, 24, 22, 21, 18, 15, 12, 8, 5, 4, 2, 1 in order:
+
+```
+7f57b6347c 4bb2915193 f819f45e6c 190e7f9ae3 496c648d28 1dc9a72e24 9667abddcd bd9e90e387
+dba684e631 8894352bac 2d269897eb 6124c9ecb5 881bf30f1a 8bcf6153de 78b2554f12 e7eff58f54
+```
+
+The base candidate passed 396 default tests, native, release and browser pause/restart. With this QA revision all six focused tests passed. The deep return still reached the same low blade at 581 with the ball under the table, before floor contact at 584. The rendered 640×360 view showed the athlete leaning farther forward and the hand at the paddle. All three errors measured below 0.001 mm at tick 581. Next, retain this case when an engine change alters the rally and verify both sides independently.
+
+### 5 · Retain the pose when physics evolves
+
+Captured the original game's numeric ABI packet from cycle 4 tick 581. The default test decodes the packet and checks the bound palm after a seek, then repeats with a half turn and exchanged sides. Both passes switch 1280→640→1280 widths, compare the visible paddle with the authoritative state, and reject any snapshot mutation. This static case contains no command history. Its displacement differs from the moving test. It runs automatically when both character and animation modules exist. The explicit release mode still requires them.
+
+The earlier cycle 1 overlay failed on both sides at 163.46 mm. On the cycle 4 overlay both sides passed. The full default suite passed 400 and skipped five, and `QA_RELEASE=1 npm test -- tests/qa` passed 12 with no skips. The live browser test also passed at 581. On the QA branch based on `cf14115`, 156 default tests passed and six required missing departments or explicit opt-in. Release and both entry sizes passed with pause at 429 and restart at 96. Next, exercise complete matches, service alternation and independent score reconstruction on integrated release builds.
+
+### 6 · Reject post-point false positives
+
+The next game build had already awarded a point at 581. Chromium showed an upright pose with palm Y 0.853 m. A fixed tick could no longer measure a low live swing. The browser probe now uses a separate instance of the same WASM release to search four command sequences for the lowest active blade centre after service. It then drives the selected sequence through the real application, checks the exact presentation tick and blade height, requires rally phase, and keeps all three 20 mm limits. The numeric seek case still preserves the specific low return at 581.
+
+On main `cf14115` plus the following PR heads (39 through 1 in descending order, open PRs only), the unmodified integration passed 502 default tests, 12 explicit QA tests, browser entry, restart, WebGL recovery, native GCC and Clang builds, and 2,400 parity frames at zero peak difference.
+
+```
+a53acd519f 1d85306866 98e8d45935 a62e4cfb3c 9c121067d1 b5eae94146 333b168d45 6d426f457f 7c77a6b080
+0dbbb40229 4bb2915193 08d26904b9 190e7f9ae3 6f626ee580 ed29ced561 72f90010da da1f829e4f
+d25878e01c 491050ed23 0035ae8168 5d4a3b8f48 8e5ff51d2f 71b050d5ab abd97ab87e 017e181e05
+```
+
+With this new probe the candidate passed in Chromium at tick 703, seed 0, blade Y 0.47909 m and less than 0.001 mm displacement. The cycle 1 overlay still failed at 575 with a 129.76 mm gap. Next, validate this on merged main and complete the scoring workflow.

@@ -38,6 +38,12 @@ struct TickResult {
     bool ok() const { return status == Status::Ok; }
 };
 
+// Commit an umpire interruption after physics, or an observed unready
+// receiver if supplied. On success the caller must cancel its active toss
+// and stroke animations. The score, server and unused service turn remain.
+TickResult interruptPlay(Match&, Snapshot&, Events&,
+                         Player unready = Player::None) noexcept;
+
 // A pre-bounce contact outside the footprint but short of the end line
 // needs incoming motion to tell obstruction from an already missed return.
 enum class Flight { Unknown, TowardsSurface, AwayFromSurface };
