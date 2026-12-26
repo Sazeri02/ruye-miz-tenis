@@ -26,7 +26,24 @@ if (params.get('key') === 'side') key.position.set(5, 1, 0.3);
 const rim = new DirectionalLight(0xc0e3ff, 3.5);
 rim.position.set(2, 3, -4);
 scene.add(key, rim, new HemisphereLight(0xe6f1ff, 0xd6aea0, 1.17));
-const module = createModule({ canvas, root, scene, camera, renderer }, { quality });
+const context = { canvas, root, scene, camera, renderer };
+if (params.has('remount')) {
+  const counts = [];
+  const shape = new SphereGeometry(1, 16, 8);
+  for (const tier of ['high', 'medium', 'low'] as const) {
+    const temporary = createModule(context, { quality: tier });
+    const batch = surfaces.map(kind => new Mesh(shape, temporary.get(kind)));
+    scene.add(...batch);
+    renderer.render(scene, camera);
+    const loaded = renderer.info.memory.textures;
+    scene.remove(...batch);
+    temporary.dispose();
+    counts.push([loaded, renderer.info.memory.textures, renderer.info.programs?.length]);
+  }
+  shape.dispose();
+  canvas.dataset.remount = JSON.stringify(counts);
+}
+const module = createModule(context, { quality });
 if (params.has('prepare')) {
   const costs: number[] = [];
   let ready = false;

@@ -323,3 +323,17 @@ it('supplies skinning-ready unit hair tangents even at growth-axis poles', async
   lib.dispose();
   geom.dispose();
 });
+
+it('makes progress when the host clock advances more than the requested budget', () => {
+  const lib = createMaterialLibrary({ quality: 'low' });
+  let time = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => time += 10);
+  try {
+    let completed = false;
+    for (let i = 0; i < 20 && !completed; i++) completed = lib.prepare(['eye'], 0.1);
+    expect(completed).toBe(true);
+  } finally {
+    clock.mockRestore();
+    lib.dispose();
+  }
+});

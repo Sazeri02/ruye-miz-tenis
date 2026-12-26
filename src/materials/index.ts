@@ -115,9 +115,13 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     if (disposed) throw new Error('Material library disposed');
     if (!Number.isFinite(budgetMs) || budgetMs <= 0) throw new RangeError('Expected a positive finite budget');
     const deadline = performance.now() + budgetMs;
+    // Even a budget below the clock's resolution must advance one row group.
+    let started = false;
     for (const kind of requested) {
       if (!textured(kind) || textures.has(kind)) continue;
-      if (performance.now() >= deadline || !advance(kind, deadline)) return false;
+      if (started && performance.now() >= deadline) return false;
+      if (!advance(kind, deadline)) return false;
+      started = true;
     }
     return true;
   }
@@ -188,7 +192,6 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
 }
 
 export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;
-
 
 const byScene = new WeakMap<Scene, MaterialLibrary>();
 

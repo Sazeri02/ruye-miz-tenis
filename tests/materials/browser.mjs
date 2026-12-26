@@ -61,7 +61,9 @@ try {
     assert.ok(result.summary.includes('10 draws'));
     assert.ok(result.summary.endsWith(quality === 'low' ? ' 1 textures' : ' 17 textures'));
     if (quality === 'high') {
-      const prepared = await inspect('quality=high&prepare');
+      const prepared = await inspect('quality=high&prepare&remount');
+      const history = JSON.parse(await page.locator('canvas').getAttribute('data-remount'));
+      assert.deepEqual(history, [[17, 0, 0], [17, 0, 0], [1, 0, 0]]);
       assert.deepEqual(prepared.centres, result.centres);
     }
   }
