@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../../.."
 mkdir -p build/paddle
 flags=(-Wall -Wextra -Werror -std=c++17 -O2 -ffp-contract=off -Inative native/paddle/src/paddle.cpp)
-for suite in contact translation rim; do
+for suite in contact translation rim rotation; do
     source_file="native/paddle/tests/$suite.cpp"
     output="build/paddle/$suite"
     "${CXX:-c++}" "${flags[@]}" "$source_file" -o "$output"

@@ -187,11 +187,19 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds) {
         }
     }
     auto sample = path.sample(0);
+    double start = 0;
     if (sample.gap<=1e-12) {
         if (sample.rate < -1e-8) return resolve(path,sample);
-        return {};
+        // A translating convex body cannot re-enter after separating.
+        // For rotation, move to the peak of the supporting plane's lower
+        // bound g(0) + g'(0)t - A t²/2. The gap has to be positive here
+        // before we search for another closing contact.
+        if (sample.rate<=0 || path.accelerationBound<=0) return {};
+        start = sample.rate/path.accelerationBound;
+        if (start>=seconds || sample.gap+0.5*sample.rate*start<=1e-12)
+            return {};
     }
-    if (path.search(0,seconds,32,sample))
+    if (path.search(start,seconds,32,sample))
         return resolve(path,sample);
     return {};
 }

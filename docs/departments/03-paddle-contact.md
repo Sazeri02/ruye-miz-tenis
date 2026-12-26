@@ -54,3 +54,13 @@ contact for downstream use. Across 364 cases the maximum adjacent jump was
 0.02443 m/s with no misses or incorrect edge labels in native and Wasm tests.
 Earlier suites, CMake smoke and release passed. Next, check rotating re-entry
 after a ball starts exactly touching but moving away.
+
+### Cycle 4 · Re-entry during rotation
+
+A separating ball exactly touching at the start could be caught again by a
+turning face in the same tick. All 512 constructed returns went undetected.
+The solver now skips the guaranteed separating interval using its projected
+acceleration bound and continues the search. Against explicit trigonometric
+roots the maximum error was 3.79e-10 s, with zero missed returns and zero
+false events on 512 shortened swings, native and Wasm. Prior suites and
+release passed. Next, exercise gameplay input boundaries and invalid states.
