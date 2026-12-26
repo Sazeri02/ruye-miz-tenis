@@ -695,3 +695,8 @@ Broad stationary commands missed 97/6150 serves. Open the neutral blade and comp
 
 495/10000 misses all started wide and aimed farther outward. Reduce the outward turn smoothly as sideline room decreases.
 10000/10000 landed, 12 wrong signs on very gentle brushes. Inspect yaw and impact timing.
+
+## Analog cycle 7 — Project neutral slip onto the tilted blade at contact
+
+Very light trigger inputs still changed sign on angled serves. Use the vertical plane of the full blade normal and estimate time to contact.
+10000/10000 deliveries with the expected spin sign or neutral, residual under 0.00717 rad/s. Test aerodynamic acceleration at contact.

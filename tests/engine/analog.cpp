@@ -52,6 +52,6 @@ int main() {
         }
     }
     std::printf("analog: %d ordered signed serves, neutral peak %.4f rad/s\n", trials, residual);
-    assert(trials == 6150 && residual < .16);
+    assert(trials == 6150 && residual < .01);
 #endif
 }

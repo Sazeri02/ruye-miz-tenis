@@ -74,14 +74,14 @@ constexpr int strikeTick = 95;
 // A vertical toss has the same free-flight speed at the planned
 // contact tick for every stationary release. Measure that once with
 // the production drag model. Never feed this probe back to the ball.
-double descending_speed() {
-    static const double speed = [] {
+const BallState& falling_toss() {
+    static const BallState sample = [] {
         BallState toss{{0, 1.02, 1.54}, {0, tossSpeed, 0}, {}};
         for (int i = 0; i < 2*strikeTick; ++i)
             toss = ball::flight(toss, Dt*.5);
-        return toss.velocity.y;
+        return toss;
     }();
-    return speed;
+    return sample;
 }
 
 bool release(Components& c, Snapshot& s, Events& out) {
@@ -129,9 +129,18 @@ void service_pose(const Components& c, Snapshot& s) {
     const double speed = drive + touch*(soft - drive + soft*turn*turn*reserve);
     const double face = -.14 + .08*faceCut;
     const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);
-    // Relative velocity along the up-axis vanishes at this brush speed.
-    const double vertical = descending_speed();
-    const double natural = vertical + speed*(2*pitch0*std::sqrt(1-pitch0*pitch0))/(1-2*pitch0*pitch0);
+    // The blade normal projected onto the vertical plane determines
+    // the brush speed that removes topspin without cancelling sidespin.
+    const auto& toss = falling_toss();
+    const double tilt2 = pitch0*pitch0 + turn*turn;
+    const double ny = 2*pitch0*std::sqrt(1-tilt2), nz = 1-2*tilt2;
+    const double slope = speed*ny/nz;
+    // A tilted face makes contact slightly before or after the
+    // planned instant. Project the gap and relative closing speed
+    // onto the normal to estimate the change in vertical velocity.
+    const double gap = ny*(toss.position.y-1.105) + .026*(nz-1);
+    const double delay = gap/(speed*nz + slope*ny);
+    const double natural = toss.velocity.y + slope - 9.81*delay;
     const double brush = natural + cut*(-3-natural) + top*(1-natural);
     const double t = std::clamp((static_cast<double>(age) - strikeTick)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
