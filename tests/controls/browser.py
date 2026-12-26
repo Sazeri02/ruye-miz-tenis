@@ -71,9 +71,12 @@ with sync_playwright() as pw:
     first = {"x": move["x"] + 6, "y": move["y"] + move["height"] / 2, "id": 1}
     second = {"x": shot["x"] + 27, "y": shot["y"] + 24, "id": 2}
     touch("Start", [first])
+    expect(page.locator(".tt-touch-move-label")).to_be_hidden()
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX < -0.5")
     touch("Start", [first, second])
     touch("Move", [first, {"x": 318, "y": 566, "id": 2}])
     touch("End", [])
+    expect(page.locator(".tt-touch-move-label")).to_be_visible()
     expect(out).to_have_text("4 strokes")
     last = json.loads(out.get_attribute("data-last"))
     print("Two-finger release", last)

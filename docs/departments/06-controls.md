@@ -79,3 +79,7 @@ Local review overlay used architecture 09a1d75, UI 21611aa, engine 5343ce6 and t
 ### Iteration 12
 
 At 29147e0 the spin and shot rows were distinguished mainly by position and a dark fill. Added directional vector symbols, grouped accessibility labels, a bright selected state and focus outlines. Inspected the real 568×320 and 390×844 WebGL views. Spin direction and the selected base setting were visible above the pad or shot group without expanding it. 33 tests, build, 24 layout checks and isolated Chromium passed including exactly one selected spin before and after tapping Topspin. Running two browser jobs together again missed a timing-sensitive release. Next verify active drag feedback and cancellation with isolated browser tests.
+
+### Iteration 13
+
+The previous movement text obscured small deflections. Show cardinal ticks and replace the idle label with a high-contrast thumb marker while held. In the 568×320 assembled WebGL view, an upper-right deflection showed the marker at that heading and the blue player displaced from ready. The browser fixture confirmed negative X below -0.5 for left thumb input, restored the label on release, and preserved a simultaneous shot. All 24 layouts, 33 tests and build passed. Next expose placement on the held shot surface.

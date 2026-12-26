@@ -15,7 +15,10 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const movePad = doc.createElement('div');
   movePad.setAttribute('role', 'img');
   movePad.setAttribute('aria-label', 'Drag to move');
-  movePad.textContent = 'Move';
+  const moveLabel = doc.createElement('span');
+  moveLabel.textContent = 'Move';
+  moveLabel.className = 'tt-touch-move-label';
+  movePad.append(moveLabel);
   movePad.className = 'tt-touch-move';
   const marker = doc.createElement('span');
   marker.className = 'tt-touch-marker';
@@ -83,6 +86,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   }
 
   function sync() {
+    movePad.classList.toggle('tt-touch-moving', moving !== null);
     marker.style.transform = 'translate(' + move.x * 110 + '%, ' + -move.y * 110 + '%)';
     if (tap) {
       const x = 50 + aim.x * 45, y = 50 - aim.y * 45;
