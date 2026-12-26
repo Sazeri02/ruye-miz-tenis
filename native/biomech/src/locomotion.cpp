@@ -40,6 +40,30 @@ double approach(double distance) {
 double constrain(double speed, double pos, double lo, double hi) {
   return std::clamp(speed, approach(lo - pos), approach(hi - pos));
 }
+
+// Clip a reach ray at the first overlap with the space under the tabletop.
+// The origin is above the surface and behind the end line on the player's
+// side. Blade extent and rotation remain the paddle solver's responsibility.
+double tableLimit(Vec3 origin, Vec3 delta, double s, double limit) {
+  constexpr double halfWidth = .7625;
+  constexpr double halfLength = 1.37;
+  constexpr double surface = .76;
+  if (delta.y >= 0 || s * delta.z >= 0) return limit;
+  double entry = std::max((surface - origin.y) / delta.y,
+                          (s * halfLength - origin.z) / delta.z);
+  double exit = limit;
+  if (delta.x == 0) {
+    if (std::abs(origin.x) >= halfWidth) return limit;
+  } else {
+    const double a = (-halfWidth - origin.x) / delta.x;
+    const double b = (halfWidth - origin.x) / delta.x;
+    entry = std::max(entry, std::min(a, b));
+    exit = std::min(exit, std::max(a, b));
+  }
+  // Leave a roundoff margin on the approach side of the limiting plane.
+  return entry + 1e-12 < exit ? entry * (1 - 1e-12) : limit;
+}
+
 // Resolve weight transfer in the athlete frame. A contact can span
 // changes of gait. Only the cadence changes at the crossover threshold.
 double supportBias(Motion& m, double s) {
@@ -180,7 +204,10 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
                                   + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
   if (!std::isfinite(effort)) return {center, 2., false};
-  const double k = 1 / std::max(1., effort);
-  return {{center.x + dx * k, center.y + dy * k, center.z + dz * k}, effort, effort <= 1};
+  const double limit = 1 / std::max(1., effort);
+  const double k = tableLimit(center, {dx, dy, dz}, s, limit);
+  const bool obstructed = k < limit;
+  return {{center.x + dx * k, center.y + dy * k, center.z + dz * k},
+          effort, !obstructed && effort <= 1 + 1e-12, obstructed};
 }
 } // namespace tt::biomech

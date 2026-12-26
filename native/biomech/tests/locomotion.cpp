@@ -168,6 +168,35 @@ void splitFlight() {
   }
 }
 
+void reachGrid() {
+  const Motion m{};
+  const auto p = athlete(1.61);
+  int samples = 0, blocked = 0;
+  for (int i = -10; i <= 10; ++i) {
+    for (int j = 2; j <= 20; ++j) {
+      for (int k = 5; k <= 20; ++k) {
+        const Vec3 v{i * .1, j * .1, k * .1};
+        const auto r = reach(m, p, 0, v);
+        const auto far = reach(m, athlete(-1.61), 1, {-v.x, v.y, -v.z});
+        assert(r.reachable == far.reachable && r.obstructed == far.obstructed);
+        assert(r.closest.x == -far.closest.x && r.closest.z == -far.closest.z);
+        assert(r.closest.y >= .76 || std::abs(r.closest.x) >= .7625 || r.closest.z >= 1.37);
+        assert(reach(m, p, 0, r.closest).reachable);
+        if (r.obstructed) ++blocked;
+        ++samples;
+      }
+    }
+  }
+  assert(reach(m, p, 0, {0, .76, 1}).reachable);
+  assert(reach(m, p, 0, {0, .6, 1.38}).reachable);
+  assert(reach(m, p, 0, {0, .6, 1.36}).obstructed);
+  auto wide = p;
+  wide.position.x = .9;
+  assert(reach(m, wide, 0, {.85, .6, 1.2}).reachable);
+  assert(reach(m, wide, 0, {.55, .6, 1.2}).obstructed);
+  std::printf("reach grid %d mirrored pairs, %d clipped per side\n", samples, blocked);
+}
+
 void cuesAndReach() {
   PlayerState p = athlete();
   Motion m{};
@@ -197,5 +226,6 @@ int main() {
   boundarySteering();
   weightTransfer();
   splitFlight();
+  reachGrid();
   cuesAndReach();
 }

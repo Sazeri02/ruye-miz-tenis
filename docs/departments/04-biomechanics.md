@@ -93,3 +93,15 @@ in 120 ticks. After key release X settled at 1.935688 m in that run.
 This is a local compatibility test with unmerged dependencies. The shared
 wire packet exposes root positions only for movement. Next, check reach
 projection against table clearance and out-of-range inputs.
+
+### 6 · Reach limits at the table
+
+At 1d54c76 a grid of 6,384 targets from Z = 1.61 returned 1,027 projected
+paddle centres inside the space below the tabletop, and 696 projections
+failed a second reach check due to roundoff. Clip the ray at the first
+obstructed segment, report obstruction separately from effort and include
+a boundary tolerance. The same grid and its far-side mirror now have zero
+interior or rejected projections, with 1,041 clipped rays per side. Blade
+shape is outside this centre-only test. Native, Node WASM, Chromium WASM,
+the combined release replay and the keyboard drive/stop check passed.
+Next, quantify gait chatter with noisy analog input.
