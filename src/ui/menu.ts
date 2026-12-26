@@ -69,10 +69,10 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   function addReview(buttons: HTMLButtonElement[]) {
     if (!stats.hasPoints) return
     statsIndex = buttons.length
-    buttons.push(button('Match stats', review))
+    buttons.push(button('Match stats', () => review()))
   }
 
-  function review() {
+  function review(offset = 0) {
     page = 'stats'
     const report = stats.read()
     label(kicker, 'Match report')
@@ -99,14 +99,27 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     content.append(table, element('p', 'tt-legend', 'Points won, points won on serve and fastest shot.'))
     if (report.longest) content.append(element('p', 'tt-longest',
       'Longest rally · ' + report.longest + (report.longest === 1 ? ' shot' : ' shots')))
-    screen('Match stats', content, [button('Back', back, 'tt-primary')])
+    const pageSize = 3
+    const pages = Math.ceil(report.games.length / pageSize)
+    const controls = [button('Back', back, 'tt-primary')]
+    if (pages > 1) {
+      const next = offset + pageSize < report.games.length ? offset + pageSize : 0
+      controls.push(button(next ? 'More games' : 'First games', () => {
+        review(next)
+        list.querySelectorAll('button')[1].focus()
+      }))
+    }
+    screen('Match stats', content, controls)
     if (report.games.length) {
       const games = element('div', 'tt-games-report')
-      games.append(element('h3', '', 'Completed games'))
-      report.games.forEach(([a, b], index) => {
+      const end = Math.min(report.games.length, offset + pageSize)
+      const range = end === offset + 1 ? 'Game ' + end : 'Games ' + (offset + 1) + '–' + end
+      const heading = pages > 1 ? range + ' of ' + report.games.length : 'Completed games'
+      games.append(element('h3', '', heading))
+      report.games.slice(offset, offset + pageSize).forEach(([a, b], index) => {
         const row = element('div', 'tt-result-row')
         const winner = a > b ? names[0] : names[1]
-        row.append(element('span', '', 'G' + (index + 1)),
+        row.append(element('span', '', 'G' + (offset + index + 1)),
           element('bdi', '', winner), element('strong', '', Math.max(a, b) + '–' + Math.min(a, b)))
         games.append(row)
       })

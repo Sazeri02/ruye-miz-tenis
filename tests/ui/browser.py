@@ -154,5 +154,15 @@ with sync_playwright() as api:
     assert page.locator('.tt-result-row strong').all_text_contents() == ['12–10','11–7']
     assert page.locator('.tt-result-row bdi').all_text_contents() == ['سمیرا رضایی','Alexandria Nakashimura']
     assert page.locator('.tt-longest').text_content().endswith('4 shots')
+    press('Escape')
+    press('Escape')
+    page.evaluate('for(let i=0; i<5; i++) fixture.game([11,i])')
+    press('Escape')
+    page.get_by_role('button', name='Match stats').click()
+    for title in ['Games 1–3 of 7','Games 4–6 of 7','Game 7 of 7']:
+        assert page.locator('.tt-games-report h3').text_content() == title
+        assert dialog.evaluate('el=>el.scrollWidth===el.clientWidth && el.scrollHeight===el.clientHeight')
+        page.locator('.tt-actions button').last.click()
+    assert page.locator('.tt-games-report h3').text_content() == 'Games 1–3 of 7'
     assert not errors, errors
     browser.close()

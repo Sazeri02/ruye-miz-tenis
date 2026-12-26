@@ -322,3 +322,11 @@
 .tt-result-row > span { color: #bad2e8; }
 .tt-result-row bdi { overflow-wrap: anywhere; }
 .tt-result-row strong { color: var(--signal); }
+@media (max-height: 620px) {
+  .tt-menu[data-page=stats] .tt-body { margin-block: .5em; }
+  .tt-menu[data-page=stats] .tt-actions { gap: .45em; }
+  .tt-report :is(th,td) { padding-block: .35em; }
+  .tt-menu .tt-longest { margin-top: .4em; }
+  .tt-games-report { margin-bottom: .15em; }
+  .tt-result-row { padding-block: .28em; }
+}
