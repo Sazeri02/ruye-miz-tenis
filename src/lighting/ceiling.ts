@@ -8,7 +8,8 @@ import { TABLE } from '../contracts'
 // The probe, spotlights and physical housings share the same hanging grid (metres).
 export const height = 7
 export const railX = 1.65
-const stations = [-3.8, -1.9, 0, 1.9, 3.8]
+const pitch = 1.9
+const stations = [-2, -1, 0, 1, 2].map(i => i * pitch)
 const bankColors = [0xe1f0ff, 0xfff3e4]
 const width = 0.62
 const length = 1.54
@@ -79,6 +80,12 @@ export function hangCeiling(parent: Group) {
   }
 }
 
+// Approximate screen-space box filtering over a texel footprint projected
+// onto a horizontal plane. Keeps thin lines and panel boundaries continuous.
+function coverage(inside: number, footprint: number) {
+  return Math.max(0, Math.min(1, 0.5 + inside / footprint))
+}
+
 // Analytic radiance at a ball-height sample above the net. Static radiance
 // captures the table and floor without a per-frame cube camera or background.
 export function ceilingProbe(size: number) {
@@ -92,25 +99,41 @@ export function ceilingProbe(size: number) {
   const table = new Color(0x154b70)
   const chalk = new Color(0xafbfcb)
   const color = new Color()
+  const stripe = new Color()
   let p = 0
   for (let row = 0; row < size; row++) {
     const latitude = Math.PI * ((row + 0.5) / size - 0.5)
     const cotangent = 1 / Math.tan(latitude)
-    const radius = latitude > 0 ? (height - sampleHeight) * cotangent : -0.32 * cotangent
+    const rise = latitude > 0 ? height - sampleHeight : TABLE.height - sampleHeight
+    const radius = rise * cotangent
+    const radialStep = Math.abs(rise) * (1 + cotangent * cotangent) * Math.PI / size
+    const angularStep = radius * Math.PI / size
     for (let col = 0; col < 2 * size; col++) {
       const longitude = Math.PI * ((col + 0.5) / size - 1)
-      const x = radius * Math.cos(longitude)
-      const z = radius * Math.sin(longitude)
+      const dx = Math.cos(longitude)
+      const dz = Math.sin(longitude)
+      const x = radius * dx
+      const z = radius * dz
+      // A PMREM cube face covers fewer pixels than the equirectangular source.
+      const footprintX = 1.65 * (Math.abs(dx) * radialStep + Math.abs(dz) * angularStep)
+      const footprintZ = 1.65 * (Math.abs(dz) * radialStep + Math.abs(dx) * angularStep)
       if (latitude > 0) {
         color.copy(dimRoof).lerp(litRoof, Math.sin(latitude))
-        if (Math.abs(Math.abs(x) - railX) < width / 2 &&
-            stations.some(center => Math.abs(z - center) < length / 2)) {
-          color.copy(lenses[x < 0 ? 0 : 1])
+        if (radius < 6) {
+          const station = Math.min(2, Math.round(Math.abs(z) / pitch))
+          const along = coverage(length / 2 - Math.abs(Math.abs(z) - station * pitch), footprintZ)
+          const across = coverage(width / 2 - Math.abs(Math.abs(x) - railX), footprintX)
+          color.lerp(lenses[x < 0 ? 0 : 1], along * across)
         }
       } else {
-        const edge = Math.min(TABLE.width / 2 - Math.abs(x), TABLE.length / 2 - Math.abs(z))
-        if (edge >= 0) color.copy(edge < 0.02 ? chalk : table)
-        else color.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
+        color.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
+        if (radius < 2.5) {
+          const ex = TABLE.width / 2 - Math.abs(x)
+          const ez = TABLE.length / 2 - Math.abs(z)
+          const outer = coverage(ex, footprintX) * coverage(ez, footprintZ)
+          const inner = coverage(ex - 0.02, footprintX) * coverage(ez - 0.02, footprintZ)
+          if (outer > 0) color.lerp(stripe.copy(chalk).lerp(table, inner / outer), outer)
+        }
       }
       pixels[p++] = DataUtils.toHalfFloat(color.r)
       pixels[p++] = DataUtils.toHalfFloat(color.g)

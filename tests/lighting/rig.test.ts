@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Mesh, Scene, SpotLight, Texture } from 'three'
+import { DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { createModule } from '../../src/lighting'
 
@@ -58,7 +58,7 @@ it('uses a matched diffuse fill only when the mobile tier has no venue probe', (
   lit.scene.environment = new Texture()
   const rigs = [createModule(mobile.ctx), createModule(lit.ctx)]
   const intensity = (scene: Scene) =>
-    Reflect.get(scene.getObjectByProperty('type', 'HemisphereLight')!, 'intensity')
+    (scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity
   expect(intensity(mobile.scene)).toBeGreaterThan(intensity(lit.scene))
   expect(mobile.renderer.toneMappingExposure).toBe(lit.renderer.toneMappingExposure)
   rigs.forEach(rig => rig.dispose!())
@@ -80,7 +80,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
 it('instances forty recessed lenses into two colour banks in a single batch', () => {
   const { scene, ctx } = fixture()
   const rig = createModule(ctx)
-  const lamps = scene.getObjectByName('Strip diffusers') as import('three').InstancedMesh
+  const lamps = scene.getObjectByName('Strip diffusers') as InstancedMesh
   expect(lamps.count).toBe(40)
   expect(lamps.instanceColor!.getZ(0)).toBeGreaterThan(lamps.instanceColor!.getX(0))
   expect(lamps.instanceColor!.getZ(39)).toBeLessThan(lamps.instanceColor!.getX(39))
@@ -93,17 +93,41 @@ it('preserves HDR energy, correct left/right bank tints and a blue table below',
   const rig = createModule(ctx)
   const map = scene.environment!.image as { data: Uint16Array, width: number, height: number }
   const { data, width, height } = map
-  // Half-float values with positive sign order monotonically. 0x3c00 is 1.
-  const cool = { count: 0 }, warm = { count: 0 }
-  for (let i = 0; i < width * height; i++) {
-    if (data[4 * i] <= 0x3c00) continue
-    const x = Math.cos(2 * Math.PI * ((i % width + 0.5) / width - 0.5))
-    if (x < 0 && data[4 * i] < data[4 * i + 2]) cool.count++
-    if (x > 0 && data[4 * i] > data[4 * i + 2]) warm.count++
+  // Compare the peak channel of the two tinted banks. Filtering blends
+  // in the bluish roof, which contributes a small difference at the edges.
+  let count = 0
+  let maxError = 0
+  for (let row = height / 2; row < height; row++) {
+    for (let x = 0; x < width / 4; x++) {
+      const left = 4 * (row * width + x)
+      const right = 4 * (row * width + width / 2 - 1 - x)
+      const cool = DataUtils.fromHalfFloat(data[left + 2])
+      const warm = DataUtils.fromHalfFloat(data[right])
+      if (Math.max(cool, warm) <= 1) continue
+      expect(cool).toBeGreaterThan(DataUtils.fromHalfFloat(data[left]))
+      expect(warm).toBeGreaterThan(DataUtils.fromHalfFloat(data[right + 2]))
+      maxError = Math.max(maxError, Math.abs(cool - warm))
+      count++
+    }
   }
-  expect(cool.count).toBeGreaterThan(0)
-  expect(warm.count).toEqual(cool.count)
+  expect(count).toBeGreaterThan(0)
+  expect(maxError).toBeLessThan(0.09)
   expect(data[2]).toBeGreaterThan(data[0])
   rig.dispose!()
   expect(scene.environment).toBeNull()
+})
+
+it('filters the table sideline across more than one texel before PMREM', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const { data, width, height } = scene.environment!.image as {
+    data: Uint16Array, width: number, height: number
+  }
+  const green = new Set<number>()
+  for (let row = 0; row < height / 2; row++) {
+    green.add(data[(row * width + width / 2) * 4 + 1])
+  }
+  // More than the four flat fill values (floor, table, white and stands).
+  expect(green.size).toBeGreaterThan(4)
+  rig.dispose!()
 })

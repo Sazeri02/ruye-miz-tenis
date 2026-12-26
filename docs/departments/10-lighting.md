@@ -18,6 +18,8 @@ Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lightin
 
 5. In ?view=probe, the polished sphere reflected a flat brown lower hemisphere and both overhead strips as cool white. Added direction-dependent table, line, floor and surround radiance, matching each bank colour. Chromium 960×540 and 1280×720 showed a blue table and red floor in both polished and rough spheres, with consistent warm and cool highlights. The meter spread across tiers fell to 1.55 codes or less. Build and 6 tests passed. A thin reflected line breaks up at grazing angles. Next filter the analytic radiance at pixel scale.
 
+6. The unfiltered table stripe appeared dotted on the polished test sphere. Projected texel footprints now weight partial coverage of panels and both edges of the stripe. The 1280×720 reflection showed a continuous line through the middle with some residual aliasing near the rim at 960×540. Mean gray spread was 1.47 codes or less. Updated the bank test to compare mirrored peak channels after filtering, since equal red thresholds bias the cool side. Build and 7 tests passed. Next test the shadow as the ball crosses the edge.
+
 ## Limits and integration
 
 The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, supplied venue materials, physical mobile devices, and source-footage matching remain unverified. The static probe assumes a central viewpoint above a blue table on a red court. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Both other tiers require floating-point render target support. The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
