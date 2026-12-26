@@ -32,7 +32,8 @@ function newPoint(server?: Side): Point {
 }
 
 /** Read-only match review. Report the last 32 point events, not a shadow scoreboard. */
-export function createMatchReview() {
+export function createMatchReview(previous: readonly { played: number, wins: number }[] = []) {
+  const history = previous.slice(-2)
   const points: Point[] = []
   let current = newPoint()
   const observer = createReturnObserver()
@@ -71,7 +72,17 @@ export function createMatchReview() {
     }
   }
 
+  function forRematch() {
+    if (!complete || played < minimumSample) return history
+    return [...history, { played, wins: winsTotal }].slice(-2)
+  }
+
   function read(level: Difficulty) {
+    const difficultySample = complete && played >= minimumSample ? {
+      matches: history.length + 1,
+      played: history.reduce((sum, item) => sum + item.played, played),
+      wins: history.reduce((sum, item) => sum + item.wins, winsTotal),
+    } : null
     const wins = points.filter(p => p.won).length
     const misses = points.filter(p => p.missed).length
     const returns = points.reduce((sum, p) => sum + p.returns, 0)
@@ -95,8 +106,10 @@ export function createMatchReview() {
       played: points.length, wins, serving: split(0), receiving: split(1),
       returns, misses, shortFeeds, practice, complete,
       fullMatch: { played, wins: winsTotal },
-      suggestedDifficulty: complete ? recommend(level, winsTotal, played) : null,
+      difficultySample,
+      suggestedDifficulty: difficultySample
+        ? recommend(level, difficultySample.wins, difficultySample.played) : null,
     }
   }
-  return { observe, read, finished: () => complete }
+  return { observe, read, forRematch, finished: () => complete }
 }

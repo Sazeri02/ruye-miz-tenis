@@ -13,7 +13,7 @@ try {
   for (const sample of samples) {
     const [header, ...contacts] = sample.trim().split('\n')
     const [near, far, seed, latency, spread, attack] = header.split(' ').map(Number)
-    session.configure({ difficulty: difficulties[far] })
+    if (seed === 0 || !process.argv.includes('--rematch')) session.configure({ difficulty: difficulties[far] })
     const profile = session.read().opponent
     assert.equal(profile.reactionMs, 1000 * latency / HZ)
     assert.equal(profile.aimSpreadM, spread)

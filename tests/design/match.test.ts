@@ -164,3 +164,35 @@ test('pause retains the current review, restart clears it before the next serve'
   frame(0)
   expect(read().played).toBe(0)
 })
+
+test('pool complete rematches, keep the single match result and reset on configure', () => {
+  const { send, api, read } = match()
+  for (let game = 0; game < 4; game++) {
+    send('serve', 0)
+    for (let i = 0; i < 50; i++) send('point', i < 30 ? 0 : 1)
+    expect(read().suggestedDifficulty).toBeNull()
+    send('match', 0)
+    expect(read().fullMatch).toEqual({ played: 50, wins: 30 })
+    const matches = Math.min(3, game + 1)
+    expect(read().difficultySample).toEqual({ matches, played: 50 * matches, wins: 30 * matches })
+    expect(read().suggestedDifficulty).toBe(game >= 2 ? 'elite' : null)
+  }
+  api.configure({ difficulty: 'advanced' })
+  expect(read().difficultySample).toBeNull()
+  for (let i = 0; i < 50; i++) send('point', i < 30 ? 0 : 1)
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+})
+
+test('a rewound rematch retains only completed samples and excludes an abandoned game', () => {
+  const { send, api, read } = match()
+  for (let i = 0; i < 50; i++) send('point', i < 30 ? 0 : 1)
+  send('match', 0)
+  api.frame({ tick: 0 } as Parameters<typeof api.frame>[0])
+  for (let i = 0; i < 100; i++) send('point', 1)
+  api.frame({ tick: 0 } as Parameters<typeof api.frame>[0])
+  for (let i = 0; i < 50; i++) send('point', i < 30 ? 0 : 1)
+  send('match', 0)
+  expect(read().difficultySample).toEqual({ matches: 2, played: 100, wins: 60 })
+  expect(read().suggestedDifficulty).toBeNull()
+})

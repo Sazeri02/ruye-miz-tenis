@@ -31,12 +31,12 @@ export function createModule(ctx: StudioContext) {
   let phase: Phase = 'ready'
   let server: Side | undefined
 
-  function restart() {
+  function restart(newSeries = false) {
     lastTick = -1
     phase = 'ready'
     server = undefined
     review = null
-    match = createMatchReview()
+    match = createMatchReview(newSeries ? [] : match.forRematch())
     practice = activeDrill && createPractice(
       activeDrill, settings.handedness, progression.challenge(settings.difficulty, activeDrill),
     )
@@ -47,14 +47,14 @@ export function createModule(ctx: StudioContext) {
     restoreProgress(text: string) {
       if (!progression.restore(text)) return false
       activeDrill = undefined
-      restart()
+      restart(true)
       return true
     },
     configure(raw: unknown, drill?: Drill) {
       if (drill !== undefined && !drills.includes(drill)) throw new RangeError('Unknown practice drill')
       settings = resolveSettings(raw, drill !== undefined)
       activeDrill = drill
-      restart()
+      restart(true)
     },
     frame(state: Snapshot) {
       // A menu restart renders the reset frame before any new serve is emitted.

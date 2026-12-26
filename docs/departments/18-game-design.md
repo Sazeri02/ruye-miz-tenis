@@ -306,3 +306,13 @@ Across 72 native matches, 49,045 events included 5,272 official points.
 All totals agreed. There were 10 changes across 48 unequal matches, zero
 reversed and zero across 24 equal matches. Next, test whether repeated
 complete matches can reveal persistent imbalances without mid-match changes.
+
+## Difficulty calibration 2 · Retain completed rematches
+
+A steady 30/50 point advantage could never prompt a change after three
+identical matches. Pool at most two previous complete matches with the
+current result, excluding incomplete restarts. A fresh configuration
+breaks the series. 70 tests and build passed. On the same 72 native traces
+with `--rematch`, 22 of 48 unequal matches prompted a change, up from ten,
+with no reversed suggestions and none on equal levels. Next, test what
+happens when a player turns a losing run around.
