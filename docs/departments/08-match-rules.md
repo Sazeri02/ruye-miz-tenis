@@ -596,3 +596,13 @@ practice mode and supply targets before players can access it through UI.
    markers through the camera planner. Native and Wasm produced identical
    output. Both standalone builds passed 2,183,605 checks. Next, automate
    the integrated officiating regressions as dependencies reach main.
+
+## Match integration regression coverage
+
+1. The standard test command only ran the standalone rule oracle.
+   rules.test.mjs now compiles the ball-feed and paddle-service fixtures
+   when those modules are present. All three cases passed via npm test
+   on GCC and Emscripten, including 700 feeds, no invalid trainee wins,
+   submillimetre placement checks and 242 mirrored serves. Next, make
+   keyboard scoring tests diagnose timing and missing point transitions
+   separately under software-rendered full-court load.

@@ -9,17 +9,17 @@ const compiler = process.env.CXX || 'c++'
 const unavailable = spawnSync(compiler, ['--version']).error?.code === 'ENOENT'
 const flags = [
   '-std=c++17', '-ffp-contract=off', '-Wall', '-Wextra', '-Werror', '-pedantic',
-  '-Inative', 'native/match/src/studio.cpp', 'native/match/tests/match_test.cpp'
+  '-Inative', 'native/match/src/studio.cpp'
 ]
 
-function runSuite(cxx, wasm = false) {
+function runSuite(cxx, wasm = false, name = 'match_test', peers = []) {
   const parent = join(root, 'build')
   mkdirSync(parent, { recursive: true })
   const dir = mkdtempSync(join(parent, 'match-test-'))
   const file = join(dir, wasm ? 'rules.cjs' : process.platform === 'win32' ? 'rules.exe' : 'rules')
   const options = { cwd: root, encoding: 'utf8', timeout: 60000 }
   try {
-    execFileSync(cxx, [...flags, '-O1', '-o', file], options)
+    execFileSync(cxx, [...flags, 'native/match/tests/' + name + '.cpp', ...peers, '-O1', '-o', file], options)
     return wasm ? execFileSync(process.execPath, [file], options) : execFileSync(file, [], options)
   } finally {
     for (const path of [file, join(dir, 'rules.wasm')]) {
@@ -36,4 +36,31 @@ test.skipIf(unavailable)('C++17 singles rulings and complete-match oracle', () =
   expect(native).toContain('1024 matches, 64310 points')
   expect(native).toMatch(/match: [0-9]+ checks passed/)
   if (process.env.EMSDK) expect(runSuite('em++', true)).toBe(native)
+}, 150000)
+
+const ball = 'native/ball/src/ball.cpp'
+const paddle = 'native/paddle/src/paddle.cpp'
+function available(paths) {
+  return !unavailable && paths.every(path => existsSync(join(root, path)))
+}
+function compare(name, peers) {
+  const native = runSuite(compiler, false, name, peers)
+  if (process.env.EMSDK) expect(runSuite('em++', true, name, peers)).toBe(native)
+  return native
+}
+
+test.skipIf(!available([ball]))('700 ball feeds exclude bad feeds from trainee results', () => {
+  const result = compare('feeds', [ball])
+  const counts = result.match(/(\d+) valid feeds, (\d+) missed feeds, 0 invalid trainee wins/)
+  expect(counts).not.toBeNull()
+  expect(Number(counts[1]) + Number(counts[2])).toBe(700)
+  expect(Number(result.match(/max placement error ([\d.]+) mm/)[1])).toBeLessThanOrEqual(.5)
+}, 150000)
+
+test.skipIf(!available([ball, paddle]))('242 paddle serves mirror placement across ends', () => {
+  const result = compare('serves', [ball, paddle])
+  const ends = [...result.matchAll(/server (\d): (\d+) on target, (\d+) outside/g)]
+  expect(ends.map(row => Number(row[1]))).toEqual([0, 1])
+  expect(ends[0].slice(2)).toEqual(ends[1].slice(2))
+  expect(Number(ends[0][2]) + Number(ends[0][3])).toBe(121)
 }, 150000)
