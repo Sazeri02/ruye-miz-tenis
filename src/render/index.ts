@@ -1,11 +1,13 @@
 import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2 } from 'three';
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
-import { Optics } from './optics';
+import { IncompleteTarget, Optics } from './optics';
 import { commonSamples, settings, targetBytes, viewport, type RenderOptions } from './settings';
 
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
+
+export type RenderFallback = 'no-hdr' | 'canvas-aa' | 'incomplete-target' | null;
 
 export interface RenderModule extends StudioModule {
   resize(width: number, height: number, pixelRatio: number): void;
@@ -14,7 +16,7 @@ export interface RenderModule extends StudioModule {
   present(stillId?: StillId): void;
   stats(): {
     width: number; height: number; hdr: boolean; samples: number;
-    accumulated: number; targetBytes: number; calls: number; triangles: number;
+    fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
   };
   dispose(): void;
 }
@@ -32,6 +34,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   let profile = settings(options);
   let optics: Optics | undefined;
   let disposed = false;
+  let fallback: RenderFallback = null;
   let calls = 0, triangles = 0;
   function capabilities() {
     const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -87,8 +90,12 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const { colorSamples, depthSamples, canvasSamples, hasHDR } = device;
     const samples = commonSamples(profile.samples, colorSamples, depthSamples);
     const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
-    const needsHDR = hasHDR && !preserveCanvasAA &&
-      (profile.glare > 0 || profile.smoothing > 0 || samples > canvasSamples || profile.temporal);
+    const requested = profile.glare > 0 || profile.smoothing > 0 ||
+      profile.samples > canvasSamples || profile.temporal;
+    if (fallback !== 'incomplete-target') {
+      fallback = !requested ? null : !hasHDR ? 'no-hdr' : preserveCanvasAA ? 'canvas-aa' : null;
+    }
+    const needsHDR = !fallback && requested;
     if (!needsHDR || optics?.samples !== samples || optics.temporal !== profile.temporal) {
       optics?.dispose();
       optics = needsHDR ? new Optics(samples, profile.temporal) : undefined;
@@ -105,8 +112,17 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const beforeCalls = info.render.calls, beforeTriangles = info.render.triangles;
     info.autoReset = false;
     try {
-      if (optics) optics.render(renderer, scene, camera, profile.glare, profile.smoothing, stillId);
-      else renderer.render(scene, camera);
+      if (optics) {
+        try {
+          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, stillId);
+        } catch (error) {
+          if (!(error instanceof IncompleteTarget)) throw error;
+          optics.dispose();
+          optics = undefined;
+          fallback = 'incomplete-target';
+        }
+      }
+      if (!optics && !device.gl.isContextLost()) renderer.render(scene, camera);
       calls = info.render.calls - beforeCalls;
       triangles = info.render.triangles - beforeTriangles;
     } finally {
@@ -116,7 +132,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function stats() {
     return {
-      width: canvas.width, height: canvas.height, hdr: Boolean(optics),
+      fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
       targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,
@@ -136,6 +152,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   }
 
   function restore() {
+    fallback = null;
     device = capabilities();
     renderer.setClearColor(savedClear, savedAlpha);
     configure({});

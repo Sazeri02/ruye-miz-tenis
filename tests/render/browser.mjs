@@ -19,6 +19,24 @@ try {
     if (m.type() === 'error' || m.text().includes('INVALID_OPERATION')) errors.push(m.text());
   });
 
+  // Fault injection only overrides capability answers. Rendering remains real WebGL.
+  await page.addInitScript(() => {
+    const mode = new URLSearchParams(location.search).get('fault');
+    const api = WebGL2RenderingContext.prototype;
+    if (mode === 'no-hdr') {
+      const extension = api.getExtension;
+      api.getExtension = function(name) {
+        return name === 'EXT_color_buffer_float' ? null : extension.call(this, name);
+      };
+    }
+    if (mode === 'incomplete-target') {
+      const check = api.checkFramebufferStatus;
+      api.checkFramebufferStatus = function(target) {
+        if (this.getParameter(this.FRAMEBUFFER_BINDING)) return this.FRAMEBUFFER_UNSUPPORTED;
+        return check.call(this, target);
+      };
+    }
+  });
   const comparisons = [];
   for (const [tier, width, height, params] of [
     ['medium', 960, 540, ''], ['low', 390, 844, 'shot=end'],
@@ -26,6 +44,8 @@ try {
     ['high', 640, 360, 'shot=end&switch'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'shot=broadside'],
+    ['high', 640, 360, 'shot=broadside&fault=no-hdr'],
+    ['high', 640, 360, 'shot=broadside&fault=incomplete-target'],
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto(server.resolvedUrls.local[0] + 'tests/render/?tier=' + tier + '&' + params);
@@ -37,7 +57,13 @@ try {
     assert.deepEqual(report.active, report.calibration);
     assert.ok(report.extent <= .89001);
     assert.ok(report.targetBytes <= 128 * 1024 * 1024);
-    if (params === 'shot=broadside') {
+    const fault = new URLSearchParams(params).get('fault');
+    if (fault) {
+      if (comparisons.length === 3 || fault === 'no-hdr') assert.equal(report.fallback, fault);
+      assert.equal(report.hdr, false);
+      assert.equal(report.targetBytes, 0);
+    }
+    if (params.includes('shot=broadside')) {
       const { width, top, bottom, ballDiameterPx } = report.court;
       assert.ok(width >= .31 && width <= .32);
       assert.ok(Math.abs(top - .53) < .005 && Math.abs(bottom - .67) < .005);

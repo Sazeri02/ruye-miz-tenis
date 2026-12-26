@@ -93,8 +93,12 @@ function pass(fragmentShader: string, final = false) {
   });
 }
 
+/** Catch only an explicit completeness failure. Shader and scene errors must surface. */
+export class IncompleteTarget extends Error {}
+
 // All intermediate textures are scene-linear. Only the display pass applies the transfer function.
 export class Optics {
+  private readonly validated = new WeakMap<WebGLRenderTarget, { width: number; height: number }>();
   private readonly image: WebGLRenderTarget;
   private readonly a = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
   private readonly b = this.a.clone();
@@ -119,6 +123,8 @@ export class Optics {
   releaseGlare() {
     this.a.dispose();
     this.b.dispose();
+    this.validated.delete(this.a);
+    this.validated.delete(this.b);
     this.blur.uniforms.source!.value = null;
     this.display.uniforms.halo!.value = null;
   }
@@ -131,11 +137,23 @@ export class Optics {
     this.blend.uniforms.history!.value = null;
   }
 
+  private bind(renderer: WebGLRenderer, target: WebGLRenderTarget | null) {
+    renderer.setRenderTarget(target);
+    if (!target) return;
+    const previous = this.validated.get(target);
+    if (previous?.width === target.width && previous.height === target.height) return;
+    // This synchronous check runs only on allocation and reallocation.
+    const gl = renderer.getContext();
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new IncompleteTarget('Incomplete offscreen framebuffer');
+    this.validated.set(target, { width: target.width, height: target.height });
+  }
+
   private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
     const { width, height } = this.image;
     if (!this.temporal || stillId === undefined) {
       if (this.history) this.releaseHistory();
-      renderer.setRenderTarget(this.image);
+      this.bind(renderer, this.image);
       renderer.render(scene, camera);
       return this.image;
     }
@@ -144,7 +162,7 @@ export class Optics {
     this.history.setSize(width, height);
     this.next.setSize(width, height);
     this.sequence.sample(camera, stillId, width, height, () => {
-      renderer.setRenderTarget(this.image);
+      this.bind(renderer, this.image);
       renderer.render(scene, camera);
       const count = this.sequence.count;
       // On a cut sample the new image twice, never stale or uninitialized history.
@@ -186,7 +204,7 @@ export class Optics {
   private draw(renderer: WebGLRenderer, shader: ShaderMaterial, source: WebGLRenderTarget, target: WebGLRenderTarget | null) {
     this.quad.material = shader;
     shader.uniforms.source!.value = source.texture;
-    renderer.setRenderTarget(target);
+    this.bind(renderer, target);
     renderer.render(this.quad, this.lens);
   }
 
