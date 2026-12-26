@@ -196,3 +196,16 @@ from 1,040 redundant calls over 16 callbacks to zero. 65 first-frame draws
 became 120 after a 390×844 rotation at tick zero, with the desk still visible.
 The full court resumed from tick 64 to 276. The menu still offered a match
 restart without a career seed. Next enforce career-only result ownership.
+
+### 24 · A restart could open an untracked match under career names
+
+The exhibition menu offered Restart match and would have offered Play again
+after the career controller had already recorded a result. Supply pause only
+to the fixture HUD. Reset from the tournament module's stable fixture seed.
+Extract the tournament test clock for a complete, accelerated Chromium match.
+The real WASM received seeds 0 and 2247997162 exactly once apiece.
+At 680×478 neither restart action appeared. River Open finished 0–3 against
+Ines Valo, 1–11, 1–11, 9–11. Continue career and a full page reload showed
+one matching result and rank 99. The dimmed summary still showed behind
+the result dialog on the old UI. Next bind the registered career host in
+the pending desk and test the new UI with the seeded draw.

@@ -19,7 +19,8 @@ interface Actions {
 type Install = (ctx: StudioContext, options?: object) => StudioModule
 
 /** The desk owns the pause before launch. A fixture gets a fresh, named HUD. */
-export function attachCareer(ctx: StudioContext, career: Career, actions: Actions, install: Install): StudioModule {
+export function attachCareer(ctx: StudioContext, career: Career, actions: Actions, install: Install,
+  fixtureSeed?: (id: string) => number): StudioModule {
   const { root } = ctx
   actions.setPaused(true)
   let hud: StudioModule | undefined
@@ -29,9 +30,11 @@ export function attachCareer(ctx: StudioContext, career: Career, actions: Action
     hud = install(ctx, {
       names: [match.player.name, match.opponent],
       eventTitle: match.event.name + ' · ' + match.round,
-      bestOf: match.bestOf, round: match.round, competition: false, actions
+      bestOf: match.bestOf, round: match.round, competition: false,
+      // Never let a career result open an untracked exhibition rematch.
+      actions: { setPaused: actions.setPaused }
     })
-    actions.restart()
+    actions.restart(fixtureSeed?.(match.id))
     actions.setPaused(false)
   }
   root.addEventListener('careerchange', launch)

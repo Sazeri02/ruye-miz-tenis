@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { observeFixture } from './fixtureClock.mjs'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 4291 } })
 let browser
@@ -21,6 +22,7 @@ try {
   const read = () => page.locator('canvas[data-tick]').evaluate(el => ({
     tick: Number(el.dataset.tick), paused: el.dataset.paused === 'true'
   }))
+  await observeFixture(page)
   await page.addInitScript(() => {
     window.drawCount = 0
     for (const name of ['drawArrays', 'drawElements', 'drawElementsInstanced', 'drawArraysInstanced']) {
@@ -69,11 +71,35 @@ try {
   assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Ari Nouri', 'Ines Valo'])
   assert.equal(await page.locator('.tt-kicker').textContent(), 'River Open · Quarterfinal')
   assert.equal(await button('Tournament').count(), 0)
+  assert.equal(await button('Restart match').count(), 0)
+  const seeds = await page.evaluate(() => window.resets.map(reset => reset.seed))
+  const initial = [...'career-1-1-1'].reduce((n, char) => (Math.imul(31, n) + char.charCodeAt(0)) >>> 0, 0)
+  assert.deepEqual(seeds, [0, initial])
   await capture('pause')
   await button('Resume').click()
   await page.waitForFunction(tick => Number(document.querySelector('canvas').dataset.presented) > tick, fixture.tick)
   await capture('court')
   console.log({ fixture, resumed: await read() })
+  await page.evaluate(() => { window.playFixture = true })
+  await page.getByRole('dialog', { name: /wins/ }).waitFor({ timeout: 240000 })
+  const games = (await page.locator('.tt-games').allTextContents()).map(Number)
+  assert.equal(Math.max(...games), 3)
+  assert.equal(await button('Play again').count(), 0)
+  await capture('result')
+  await button('View court').click()
+  const summary = page.getByRole('complementary', { name: 'Career result' })
+  assert.ok((await summary.innerText()).includes(games.join('–') + ' · Ines Valo'))
+  await capture('summary')
+  await button('Continue career').click()
+  await button('Record').click()
+  const record = page.locator('.tt-career .result').filter({ hasText: 'Ines Valo' })
+  assert.ok((await record.innerText()).includes(games.join('–')))
+  await page.reload()
+  await button('Record').click()
+  assert.equal(await record.count(), 1)
+  assert.ok((await record.innerText()).includes(games.join('–')))
+  await capture('record')
+  console.log({ seeds, games, record: await record.innerText() })
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

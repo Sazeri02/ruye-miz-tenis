@@ -67,7 +67,7 @@ async function boot() {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
         if (name === 'ui') {
           if (career && root.querySelector('dialog.tt-career[open]')) {
-            modules.push(attachCareer(ctx, career, actions, install))
+            modules.push(attachCareer(ctx, career, actions, install, tournament?.fixtureSeed))
             continue
           }
           // A single controller owns the slot. Leave it dormant in the career desk.
