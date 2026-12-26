@@ -13,13 +13,13 @@ For hosts dispatching both input streams in TypeScript, bind the studio WASM
 instance to `createModule(ctx).bind(wasm, seed, 'advanced', 1)` and call that
 module’s `command(snapshot)`. This optional bridge supports one browser CPU per
 WASM instance. Use a single dispatcher to avoid issuing duplicate commands.
-The v1 frontend input hook is reserved for the human player. Engine 5343ce6
+The v1 frontend input hook is reserved for the human player. Engine d27f091
 steps its own CPU in the far-side command slot and rotates the court for
 changes of ends, so no extra dispatcher or changeEnds call is needed there.
 Its shared stroke action uses a fixed contact target for either player's swing.
-The AI cannot inspect that target or future ball state. That revision consumes
-power, spin and lateral aim during a return. The generated depth command is
-available to the host but that stroke action does not consume it yet.
+The AI cannot inspect that target or future ball state. Its stroke action consumes
+power, spin and both aim axes. For a return, aimX is a blade control.
+Call returnLane() for the tactical lateral target in world metres.
 
 ## Reproduction
 
@@ -362,3 +362,19 @@ runs settled, 24 physical matches finished and Chromium showed a strike
 at 385 and landing at 465. In a separate 20-match probe, 741 of 793
 near-player serve receptions landed, but only 46.2% of those landed in
 the intended half. Next account for lateral contact offset in return aim.
+
+### Cycle 20 · Cross-court return placement
+
+On the cycle 18 peers, using a normalized target coordinate as the blade
+control ignored the predicted X offset at contact. A linear fit over 1,359
+landed returns in 20 simulated matches suggested roughly 640 mm of travel
+per full yaw command. Compensate for the offset, cap the request, then
+apply the player's motor error. The new angles fixture excludes requested
+targets within 100 mm of the centre. Among 197 directed receptions per
+skill, correct-side landings increased from 55/86/115 to 122/154/168.
+Mean error on landed directed shots fell from 541/561/578 mm to
+378/436/468 mm. Many wide targets still exceed the available yaw. Total
+receptions landed decreased from 199/244/252 to 195/242/249 per 256.
+The 24 production matches had a median 109 ticks between alternating
+rally contacts for each level. Chromium showed CPU contact at 376 and
+landing at 455. Next assess why later counter strokes go long or hit net.

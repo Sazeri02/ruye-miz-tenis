@@ -33,6 +33,8 @@ public:
     Stroke stroke() const { return shot; }
     float rallyLoad() const { return load; }
     float placementBias() const;
+    // Intended ground target in world metres for the last return this point.
+    float returnLane() const { return laneX; }
 
 private:
     void clearPoint();
@@ -48,7 +50,7 @@ private:
     std::uint32_t rng{}, lastTick{};
     int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
     float load{}, learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
-    float lastSide{}, repetition{}, spread{};
+    float laneX{}, lastSide{}, repetition{}, spread{};
     Stroke shot{};
     Phase phase = Phase::match;
     bool active{}, committed{}, sampled{}, served{};

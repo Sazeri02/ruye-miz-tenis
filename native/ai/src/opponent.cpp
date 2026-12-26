@@ -64,7 +64,7 @@ void Opponent::clearPoint() {
     load = 0;
     shot = Stroke::none;
     sampled = committed = served = false;
-    targetX = targetZ = error = jitter = targetError = choice = 0;
+    laneX = targetX = targetZ = error = jitter = targetError = choice = 0;
 }
 
 float Opponent::noise() {
@@ -138,7 +138,12 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float wide = std::copysign(.57f + .26f * attack, line);
     const float lane = choice < -.57f ? rivalX / .76f + .1f : wide;
     const float direction = side ? 1.f : -1.f;
-    output.aimX = axis(lane + targetError);
+    laneX = .76f * axis(lane);
+    // The blade turns about the contact point. From observed return
+    // landings, a unit of yaw control gives about .64 m of lateral
+    // travel. A diagonal return must also cancel the contact offset.
+    const float yaw = axis((laneX - 1.05f * hit.ball.x) / .64f);
+    output.aimX = axis(yaw + targetError);
     // Give a braking bounce more depth margin and keep short-ball touches short.
     const float depth = shortBall ? .32f : .80f + .09f * choice + .06f * hit.spinCue;
     output.aimZ = direction * depth;
