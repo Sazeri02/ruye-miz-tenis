@@ -106,7 +106,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
           lastLeft.distanceToSquared(drive.arms.left) > 1e-10 ||
           lastRight.distanceToSquared(drive.arms.right) > 1e-10) {
         settle()
-      } else if (drive.rotated) fabric.shade()
+      } else if (drive.poseChanged) fabric.shade()
       // A sleeping garment still shares the simulation phase, so an
       // impulse on the next display frame lands in the correct tick.
       remainder = (remainder + dt) % stepSize
@@ -140,7 +140,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
       available -= slice
     }
     if (steps) fabric.publish(drive.bend, drive.arms)
-    else if (drive.rotated) {
+    else if (drive.poseChanged) {
       // A faster display still skins the mesh every frame. Reorient
       // the visible normals without advancing inertia or uploading positions.
       fabric.shade()

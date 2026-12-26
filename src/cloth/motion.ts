@@ -12,6 +12,7 @@ function tracker(mesh: Mesh, joint: number) {
   const velocity = new Float64Array(12)
   const field = new Float64Array(12)
   const acceleration = new Vector3()
+  const shift = new Vector3()
   const toLocal = new Matrix4()
   const world = new Matrix4()
   function sample() {
@@ -36,6 +37,7 @@ function tracker(mesh: Mesh, joint: number) {
   function advance(dt: number, interval: number) {
     sample()
     const m = pose.elements, p = last.elements
+    shift.set(m[12]-p[12], m[13]-p[13], m[14]-p[14])
     toLocal.copy(pose).setPosition(0, 0, 0).transpose()
     let moving = false
     rotated = false
@@ -56,7 +58,7 @@ function tracker(mesh: Mesh, joint: number) {
     last.copy(pose)
     return moving
   }
-  return { advance, reset, field, pose, get rotated() { return rotated } }
+  return { advance, reset, field, pose, shift, get rotated() { return rotated } }
 }
 
 export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mobility: Float32Array) {
@@ -123,13 +125,17 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mo
   }
   measureBend()
 
-  let rotated = false
+  let poseChanged = false
   function advance(dt: number, interval: number) {
     let moving = false
-    rotated = false
+    poseChanged = false
+    // A shared translation leaves normals unchanged. Relative joint
+    // translations alter the slope of every row spanning both bones.
+    let shift: Vector3 | undefined
     for (const driver of trackers.values()) {
       moving = driver.advance(dt, interval) || moving
-      rotated ||= driver.rotated
+      shift ??= driver.shift
+      poseChanged ||= driver.rotated || shift.distanceToSquared(driver.shift) > 1e-20
     }
     measureBend()
     accelerations.fill(0)
@@ -147,5 +153,5 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mo
     for (const driver of trackers.values()) driver.reset()
     measureBend()
   }
-  return { advance, reset, accelerations, bend, arms, get rotated() { return rotated } }
+  return { advance, reset, accelerations, bend, arms, get poseChanged() { return poseChanged } }
 }

@@ -144,3 +144,19 @@ it.each(['match','compact'] as const)('lights the seated %s torso in a low retur
   cloth.dispose()
   actor.dispose()
 })
+
+it.each(['match','compact'] as const)('updates the %s blend under a translated joint before the next step', detail => {
+  const actor = createAthlete(0,detail)
+  const mesh = actor.meshes.jersey
+  const cloth = bindGarment(mesh,'jersey')
+  const p = mesh.geometry.attributes.position
+  const before = p.array.slice()
+  actor.bones.spine.position.z += 0.014
+  actor.root.updateMatrixWorld(true)
+  cloth.update(1/240)
+  expect(p.array).toEqual(before)
+  const stride = detail === 'match' ? 25 : 17
+  expect(normalError(mesh, stride, 20*stride, stride)).toBeLessThan(0.001)
+  cloth.dispose()
+  actor.dispose()
+})

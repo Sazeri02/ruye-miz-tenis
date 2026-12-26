@@ -843,3 +843,14 @@ are required by the waist fit. The probe runs on the test page only.
     normals matched exactly but match median time was 0.242 ms
     versus 0.233 previously, so no speedup established. Next, profile
     the separate point objects and triangle corner references.
+
+73. Two alternatives for storing face corners made the match
+    median slower (0.328 to 0.494 ms and 0.347 to 0.519 ms).
+    Neither is included. A separate partial-frame check found a
+    0.079 and 0.077 radian error after a 14 mm spine translation.
+    Compare shifts among joints so relative translations update
+    the normals and a common translation alone does not. Both cases
+    passed within 0.001 radians without changing positions. All 79
+    tests and build passed. All four native views were byte-identical
+    to cycle 72. Next, verify the combined work at the production
+    entry and measure the added cost of correcting all three panels.
