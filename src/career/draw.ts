@@ -2,7 +2,7 @@ import { calendar, nextMatch, opponents, rankingPoints } from './progression'
 import type { Career, Games, MatchResult } from './progression'
 
 /** Structural slice of department 20's API. Keeps either branch independently buildable. */
-interface Competitor { readonly id: string, readonly name: string }
+interface Competitor { readonly id: string, readonly name: string, readonly points?: number }
 interface Encounter {
   readonly id: string
   readonly players: readonly [Competitor | null, Competitor | null]
@@ -11,6 +11,7 @@ interface Encounter {
   readonly winner: Competitor | null
 }
 export interface CareerDraw {
+  save?(): string
   readonly event: { readonly id: string, readonly championPoints: number, readonly bestOf: number }
   readonly next: readonly Encounter[]
   readonly matches: readonly Encounter[]
@@ -40,8 +41,20 @@ export function drawFixture(state: Career, draw: CareerDraw) {
   const { event, field } = drawSetup(state, 0)
   if (!fixture || draw.event.id !== event.id || draw.event.championPoints !== event.championPoints ||
     draw.event.bestOf !== event.bestOf || draw.seeds.length !== field.length ||
-    !field.every(f => draw.seeds.some(s => s.id === f.id && s.name === f.name))) {
+    !field.every(f => draw.seeds.some(s => s.id === f.id && s.name === f.name && (s.points === undefined || s.points === f.points)))) {
     throw new Error('Wrong draw or preparation incomplete')
+  }
+  const played = draw.matches.filter(m => m.winner && m.players.some(p => p?.id === playerId))
+  if (played.length !== state.round) throw new Error('Bracket and career rounds differ')
+  for (let i = 0; i < state.round; i++) {
+    const previous = state.results[state.results.length - state.round + i]!
+    const encounter = played.find(m => m.roundSize === (8 >> i))
+    const near = encounter?.players[0]?.id === playerId ? 0 : 1
+    if (encounter?.winner?.id !== playerId || encounter.players[1 - near]?.name !== previous.opponent ||
+        previous.card?.length !== encounter.games.length || !encounter.games.every((score, game) =>
+          score[near] === previous.card![game]![0] && score[1 - near] === previous.card![game]![1])) {
+      throw new Error('Bracket and career records differ')
+    }
   }
   const match = draw.next.find(m => m.roundSize === (8 >> state.round) && m.players.some(p => p?.id === playerId))
   if (!match) return null

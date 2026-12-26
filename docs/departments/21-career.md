@@ -21,7 +21,7 @@ Baseline `103eb869d8fc86d2c5a7467fe76f40621295b475`. Node 24.22.3. `npm test` pa
 
 Cycle 1 commit `0a55ee2fd99efcd335e9c9967aa1fcddafd1a3f8`. The quarterfinal and final loser payouts differed from tournament standings. Aligned both with department 20 and added a callback path that preserves bracket opponent and side through reload. `npm test` passed 7/7 and `npm run build` passed. A local compatibility run against the actual Tournament class from `b8ec94c3bbb018ee2374eddbf9da3d52b663546a` played scripted match scores for 32 draws (four finishes × eight stops). All 32 player awards matched tournament standings and each reload reproduced the same career. Next, measure and reduce autosave latency after long careers.
 
-For a full draw, call `drawSetup(state, startsAtUtcMs)`, then construct `new Tournament(event, field)` once per stop. Resolve other matches through the tournament system. When `drawFixture(state, draw)` returns a fixture, call `const b = career.beginDrawMatch(draw)` and `tournament.bind(draw, b.matchId, b.nearIndex, b.onRecorded)`. A draw-bound career ignores raw terminal events. Persist the tournament separately via its save API. On abandonment call both `tournament.cancel()` and `career.leaveMatch()`.
+For a full draw, call `drawSetup(state, startsAtUtcMs)`, then construct `new Tournament(event, field)` once per stop. Resolve other matches through the tournament system. When `drawFixture(state, draw)` returns a fixture, call `const b = career.beginDrawMatch(draw)` and `tournament.bind(draw, b.matchId, b.nearIndex, b.onRecorded)`. A draw-bound career ignores raw terminal events. Use the bracket checkpoint described in cycle 12. Persist other-table results separately if needed. On abandonment call both `tournament.cancel()` and `career.leaveMatch()`.
 
 ## Cycle 3 · Long-career saves
 
@@ -87,3 +87,9 @@ Cycle 10 commit `21a7168eaf197477030d02a78f8c31c7975b04d1`. Previous browser tes
 Combined Emscripten 4.0.10 build and 36 tests passed. Desktop and portrait WebGL entry checks passed separately at 960×540 and 390×844. Three native decisions, all 0–3 for a player who never returned a ball, completed after 26,591, 26,846 and 26,460 ticks. All nine game scores, three fixture IDs, native winners, match totals and serialized histories matched after reloads with zero page errors. This does not verify UI navigation, manual rallies or AI difficulty selection.
 
 Peer revisions used in a disposable overlay only: architecture cd4afab, engine 01166a0, ball 239aa0c, paddle 8a59597, biomechanics 1201df6, AI b71a4e4, match 5fd4213, tournament 416bc3f and controls 0dfea3a. Next, verify joint career and bracket recovery at the end of a round.
+
+## Cycle 12 · Mid-event checkpoint consistency
+
+Cycle 11 commit `656fafc108319f452790c7de32c5d586f412c272`. Career and tournament previously needed separate writes even on a human win, allowing one half to go missing after interruption. A draw exposing `save()` now supplies its checkpoint to the same career journal write for quarterfinal and semifinal wins. Use `career.restoreDraw(Tournament.load)` on reload. It validates the edition, field, points, expected round, earlier winners, opponents and player-first game scores. The next stop automatically clears the old bracket. If unrelated matches advance after the player's last win, use tournament's save path for those additional results.
+
+30/30 standalone tests and 37/37 combined tests passed. Both builds passed. The 32-draw check against Tournament 416bc3f restored all 40 mid-event checkpoints byte for byte. Mismatched scorecards were rejected. The three-match WASM regression still passed after these changes. Next, check fixture scheduling and launch with actual controls and pending host changes.

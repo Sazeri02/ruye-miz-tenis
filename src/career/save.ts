@@ -4,6 +4,7 @@ import type { Career, MatchResult, Player, Practice } from './progression'
 export interface CareerSave {
   readonly state: Career
   readonly actions: readonly (Practice | MatchResult)[]
+  readonly draw?: string
 }
 export function startCareer(player: Player): CareerSave {
   return { state: createCareer(player), actions: [] }
@@ -24,8 +25,12 @@ function checksum(data: string): string {
   return (value >>> 0).toString(16)
 }
 
+function payload(save: CareerSave) {
+  return JSON.stringify({ player: save.state.player, actions: save.actions, draw: save.draw })
+}
+
 export function exportCareer(save: CareerSave): string {
-  const data = JSON.stringify({ player: save.state.player, actions: save.actions })
+  const data = payload(save)
   return JSON.stringify({ version: 1, data, checksum: checksum(data) })
 }
 
@@ -37,7 +42,7 @@ export function importCareer(encoded: string): CareerSave {
   if (envelope?.version !== 1 || Object.keys(envelope).length !== 3 || typeof envelope.data !== 'string' || checksum(envelope.data) !== envelope.checksum) {
     throw new Error('Damaged or unsupported career')
   }
-  const { player, actions } = JSON.parse(envelope.data)
+  const { player, actions, draw } = JSON.parse(envelope.data)
   if (!Array.isArray(actions)) throw new Error('Invalid career history')
   let state = createCareer(player)
   for (const action of actions) {
@@ -50,8 +55,11 @@ export function importCareer(encoded: string): CareerSave {
       state = recordResult(state, action)
     }
   }
-  const save = { state, actions }
-  if (JSON.stringify({ player: state.player, actions }) !== envelope.data) throw new Error('Unexpected career data')
+  if (draw !== undefined && (!state.round || typeof draw !== 'string' || !draw)) {
+    throw new Error('Invalid bracket checkpoint')
+  }
+  const save = { state, actions, ...(draw && { draw }) }
+  if (payload(save) !== envelope.data) throw new Error('Unexpected career data')
   return save
 }
 
@@ -103,7 +111,8 @@ export function saveCareer(storage: SaveStorage, save: CareerSave): 'saved' | 'c
       const canonical = exportCareer(current.save)
       if (canonical === encoded) return 'saved'
       const prefix = verified.actions.slice(0, current.save.actions.length)
-      if (canonical !== exportCareer({ state: verified.state, actions: prefix })) return 'conflict'
+      if (verified.actions.length <= current.save.actions.length ||
+          canonical !== exportCareer({ state: verified.state, actions: prefix, draw: current.save.draw })) return 'conflict'
     }
     const target = entries[1]!.slot
     storage.setItem(target, encoded)

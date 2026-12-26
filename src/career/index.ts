@@ -26,6 +26,7 @@ export interface CareerModule extends StudioModule {
   start(player: Player): void
   train(practice: Practice): void
   beginMatch(): Fixture
+  restoreDraw<T extends CareerDraw>(load: (encoded: string) => T): T | null
   beginDrawMatch(draw: CareerDraw): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
   leaveMatch(): void
 }
@@ -151,6 +152,13 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       notify()
       return fixture
     },
+    restoreDraw(load) {
+      ensureMounted()
+      if (!save?.draw) return null
+      const draw = load(save.draw)
+      drawFixture(save.state, draw)
+      return draw
+    },
     beginDrawMatch(draw) {
       ensureMounted()
       if (active || !save) throw new Error('Fixture unavailable')
@@ -165,8 +173,10 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
         onRecorded() {
           if (!save || active !== binding.fixture) return
           const next = advance(save, drawResult(draw, binding))
+          // A single journal write preserves both sides of a mid-event win.
+          const bracket = next.state.round > 0 ? draw.save?.() : undefined
           active = null
-          update(next)
+          update(bracket ? { ...next, draw: bracket } : next)
         }
       }
     },

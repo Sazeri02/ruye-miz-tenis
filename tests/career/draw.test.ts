@@ -36,3 +36,37 @@ it('binds player in second draw position and waits for the tournament callback',
   expect(career.state?.wins).toBe(1)
   expect(createModule(ctx, store).state?.results[0]).toMatchObject({ games: [3, 1], opponent: field[3]!.name })
 })
+
+it('restores a winning round and its bracket together and refuses a divergent result', () => {
+  const ctx = {} as StudioContext
+  const slots = new Map<string, string>()
+  const storage = { getItem: (k: string) => slots.get(k) ?? null, setItem: (k: string, v: string) => slots.set(k, v) }
+  const career = createModule(ctx, storage)
+  career.start({ name: 'Jo', style: 'attack', hand: 'left' })
+  career.train('rest')
+  career.train('rest')
+  const { event, field } = drawSetup(career.state!, 0)
+  const quarter = { id: 'Q1', players: [field[0]!, field[1]!] as const, roundSize: 8, games: [], winner: null }
+  const draw: CareerDraw = { event, seeds: field, next: [quarter], matches: [quarter], save() { return JSON.stringify(this) } }
+  const binding = career.beginDrawMatch(draw)
+  Object.assign(quarter, { games: [[11, 1], [11, 2], [11, 3]], winner: field[0] })
+  Object.assign(draw, { next: [] })
+  binding.onRecorded()
+  const restored = createModule(ctx, storage)
+  const bracket = restored.restoreDraw(JSON.parse)
+  expect(bracket.matches[0].games).toEqual(quarter.games)
+  expect(drawFixture(restored.state!, bracket)).toBeNull()
+  expect(() => restored.restoreDraw(encoded => {
+    const other = JSON.parse(encoded)
+    other.matches[0].games[0][1]++
+    return other
+  })).toThrow('records differ')
+  const semi = { id: 'S1', players: [field[2], field[0]], roundSize: 4, games: [], winner: null }
+  bracket.next.push(semi)
+  bracket.matches.push(semi)
+  const second = restored.beginDrawMatch(bracket)
+  Object.assign(semi, { games: [[11, 6], [11, 7], [11, 8]], winner: field[2] })
+  second.onRecorded()
+  expect(restored.state?.week).toBe(2)
+  expect(createModule(ctx, storage).restoreDraw(JSON.parse)).toBeNull()
+})
