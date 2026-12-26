@@ -172,6 +172,22 @@ inline bool supported(const State& b, const Rectangle& rect) {
     return std::abs(dot(b.velocity,d)) < radius*1e-10;
 }
 
+// Near rolling, drag and spin decay can reverse local slip during a
+// support step. Applying all friction at its end then uses the wrong
+// tangent. Refine only if the estimated slip change is appreciable.
+inline bool changingSlip(const State& b, const Rectangle& rect, double friction,
+                         const Air& air, double dt) {
+    const Vector n = (b.position-rect.nearest(b.position))*(1/radius);
+    const Vector rim = cross(b.spin,n)*(-radius);
+    const Vector slip = b.velocity + rim;
+    const Vector a = acceleration(b.velocity,b.spin,air);
+    const double normal = dot(a,n);
+    if (normal>=0 || friction<=0) return false;
+    const double drift = norm(a-n*normal-rim*air.spinDecay);
+    const double change = (drift-2.5*friction*normal)*dt;
+    return drift*dt>1e-4 && change*4>norm(slip);
+}
+
 // Resolve support up to the edge of a flat face. Otherwise a substep
 // whose endpoint is beyond the rim drops the entire normal impulse.
 // Ignore the normal coordinate of each zero-thickness rectangle.
@@ -216,6 +232,11 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         const bool rolling = detail::supported(b,detail::table);
         const bool onNet = detail::supported(b,detail::net);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
+        constexpr double slipStep = fixedStep/64;
+        if (step>slipStep &&
+            ((rolling && detail::changingSlip(b,detail::table,m.table.friction,m.air,step)) ||
+             (onNet && detail::changingSlip(b,detail::net,netFriction,m.air,step))))
+            step = slipStep;
         auto constrain = [&](State& at) {
             if (rolling) detail::support(at,detail::table,m.table.friction);
             if (onNet) detail::support(at,detail::net,netFriction);

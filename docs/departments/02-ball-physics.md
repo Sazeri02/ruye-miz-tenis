@@ -515,3 +515,22 @@ native/Wasm ticks matched exactly, three serve tracks passed and a
 Chromium Space serve led to a point at tick 686.
 
 Next, examine the remaining discrepancy when sliding changes to rolling.
+
+## Contact 2 · slip reversal
+
+In a high-spin roll the coarse support impulse used the slip direction
+after drag had reversed it. Against 1,024 equal subdivisions the
+velocity error was 0.00747 m/s and spin error was 0.5751 rad/s.
+Use the normal load, tangential acceleration and spin decay to identify
+rapid changes relative to the current slip. Limit such support advances
+to 1/64 tick. Both test builds now measure 0.0002452 m/s and
+0.01888 rad/s on the same seed, with no net energy gain.
+
+A local 30,000-step GCC timing sample averaged 20.8 microseconds per
+deliberately difficult transition and 0.375 microseconds for free flight
+(previously 0.534 and 0.381 respectively). These host timings give the
+cost of the refinement, not a browser budget. The integrated candidate
+still matched 2,400 native and Wasm ticks exactly. All three release
+tracks passed and Space led to a point at tick 653.
+
+Next, account for brief lift-off and re-contact within a single substep.

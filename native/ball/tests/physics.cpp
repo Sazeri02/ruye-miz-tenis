@@ -312,6 +312,27 @@ void rimRelease() {
     assert(worst<1e-9 && split<1e-9);
 }
 
+void changingSlip() {
+    // Near rolling, the travel component of slip reverses within one tick.
+    const State start{{0,.78,.45},{5.485264843,0,13.81534050},
+                      {684.710895,301.338572,-276.766970}};
+    auto run = [&](int divisions) {
+        State b = start;
+        for (int i=0; i<divisions; ++i) {
+            const auto before = mechanicalEnergy(b);
+            const auto r = advance(b,{},fixedStep/divisions);
+            assert(!r.exhausted && !r.count);
+            assert(mechanicalEnergy(b)<=before+1e-12);
+        }
+        return b;
+    };
+    const auto regular = run(1), reference = run(1024);
+    const double speed = norm(regular.velocity-reference.velocity);
+    const double spin = norm(regular.spin-reference.spin);
+    std::printf("Rolling transition speed %.4g m/s spin %.4g rad/s\n",speed,spin);
+    assert(speed<3e-4 && spin<.025);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -363,6 +384,7 @@ int main() {
     sustainedPressure();
     splitPressure();
     rimRelease();
+    changingSlip();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
