@@ -1,0 +1,51 @@
+// Isolate a human return in the full release, with the original neutral
+// command from tests/engine/rally.cpp. Every attempt starts with a fresh reset.
+import assert from 'node:assert/strict'
+import { pathToFileURL } from 'node:url'
+
+const { default: init } = await import(pathToFileURL('dist/wasm/studio.mjs'))
+const game = await init()
+assert.equal(game._tt_hz(), 240)
+assert.equal(game._tt_engine_features() & 31, 31)
+
+function probe(seed, edge) {
+  const trial = { seed, edge, serve: null, reply: null, bounce: null, hit: null, result: null }
+  const message = JSON.stringify({ seed, edge })
+  const reset = game._tt_reset(seed) / 8
+  assert.equal(game.HEAPF64[reset + 2], 0)
+  assert.equal(game.HEAPF64[reset + 4], 0)
+  for (let t = 1; t <= 1200; ++t) {
+    const i = game._tt_step(0, 0, 0, 0, .55, 0, +(t === edge), +(t === 1)) / 8
+    const data = game.HEAPF64
+    assert.equal(data[i + 2], t, message)
+    const count = data[i + 38]
+    assert.ok(Number.isInteger(count) && count >= 0 && count <= 16, message)
+    for (let j = 0; j < count; ++j) {
+      const at = i + 39 + 7 * j
+      assert.equal(data[at], t, message)
+      const kind = data[at + 1], side = data[at + 2]
+      if (kind === 0) {
+        if (side === 1) {
+          if (trial.hit) return trial
+          trial.reply = t
+        } else if (!trial.serve) trial.serve = t
+        else {
+          assert.ok(trial.reply && t >= edge && !trial.hit, message)
+          trial.hit = t
+        }
+      }
+      if (trial.reply && !trial.hit && !trial.bounce && kind === 1 && side === 0) {
+        trial.bounce = { tick: t, z: data[at + 5] }
+      }
+      if (trial.hit && !trial.result && kind >= 1 && kind <= 3) {
+        trial.result = kind === 1 ? (side === 1 ? 'clean' : 'own') : kind === 2 ? 'net' : 'floor'
+      }
+      if (kind === 5 || kind === 6) return trial
+    }
+  }
+  assert.fail('Unresolved return ' + message)
+}
+
+const trial = probe(0, 395)
+console.log(JSON.stringify(trial))
+assert.ok(trial.hit && trial.hit <= 650, 'No human contact from tick 395 by tick 650')

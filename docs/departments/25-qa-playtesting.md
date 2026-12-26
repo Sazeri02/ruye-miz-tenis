@@ -363,3 +363,9 @@ The eight regression seeds at `79310f2` cannot detect new failing matches. Add `
 ### 6 · Reject invalid numbers and truncated records
 
 A deliberate infinity at pilot field 24 slipped through `b6f0d0b`. Its relative tolerance was also infinite and the JSON peak became null. Check every transported double for finiteness and reject nonfinite WASM observations. Split the reader into a tested module. The altered full match now fails at tick 1. Tests cover the 775 interior byte splits in a two-row sample, truncated fields, three invalid counts and nine nonfinite cases. Release QA passed 15/15 and the eight real matches retained zero peak difference. Next keep the regression seeds and search each revised opponent candidate for new rejections.
+
+## Return timing · base 8c8f392c8615820b6a5d287d050f3a0baa2f2ac6
+
+### 1 · Replay the neutral human return through the release ABI
+
+The native assertion at tests/engine/rally.cpp:64 could identify a missed stroke without exposing which side moved. Run `node tests/qa/timing.mjs` after `npm run release`. On this main, the serve struck at tick 96, CPU replied at 286, bounce at 368 and a human swing at 395 contacted at 412 with a clean first surface. The held combination with opponent 3ec29360 had bounce 391 and no contact. Next measure the whole range of reachable releases.
