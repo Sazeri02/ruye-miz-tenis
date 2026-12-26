@@ -50,3 +50,21 @@ test('presentation changes are capped, coalesced and never overwrite visual rend
     [{ maxPixels: 1440000, resolutionScale: 1 }],
   ]);
 });
+
+test('eight consecutive severe misses limit pixels but short bursts and the pause do not', () => {
+  const q = new QualityController('high', 60);
+  for (let i = 0; i < 7; i++) q.observe(600);
+  q.observe(16);
+  for (let i = 0; i < 7; i++) q.observe(600);
+  expect(q.tier).toBe('high');
+  expect(q.observe(600)).toBe('economy');
+  for (let i = 0; i < 480; i++) q.observe(1000 / 60);
+  expect(q.tier).toBe('balanced');
+  const p = new FrameProfiler('desktop');
+  for (let i = 0; i < 100; ++i) p.sample(i * 600, undefined, true, false);
+  for (let i = 100; i < 108; ++i) p.sample(i * 600);
+  expect(p.recommendedTier).toBe('high');
+  p.sample(108 * 600);
+  expect(p.recommendedTier).toBe('economy');
+  expect(p.report().submittedIntervalMs?.count).toBe(108);
+});

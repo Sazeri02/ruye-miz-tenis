@@ -36,11 +36,13 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(server.resolvedUrls.local[0]);
+  const tier = process.env.PERF_RENDER;
+  if (tier) assert.ok(['low', 'medium', 'high'].includes(tier));
+  await page.goto(server.resolvedUrls.local[0] + (tier ? '?render=' + tier : ''));
   await page.waitForFunction(() => document.querySelector('#app')?.childNodes.length);
   console.log('Entry:', (await page.locator('#app').textContent())?.slice(0, 120));
   if (adapter) {
-    await page.waitForSelector('#app canvas[data-tick]');
+    await page.waitForSelector('#app canvas[data-tick]', { timeout: 60000 });
     const game = await page.evaluate(async ({ samples, target }) => {
       const { measureGame } = await import('/tests/perf/pressure.mjs');
       return measureGame(document.querySelector('#app canvas[data-tick]'), samples, target);

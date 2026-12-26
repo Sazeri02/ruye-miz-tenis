@@ -1,7 +1,10 @@
+import { contactFallback } from './overload';
+import { pausedShadows } from './pause';
+import { capturePasses } from './passes';
 import { meshResources } from './resource';
 import { QualityController, presentationAdapter, type PresentationPort, type QualityTier } from './quality';
 export * from './quality';
-import type { StudioContext, StudioModule, StudioEvent } from '../contracts';
+import type { Phase, StudioContext, StudioModule, StudioEvent } from '../contracts';
 
 /** Presentation-only budgets. Never change simulation step size or skip engine inputs. */
 export const budgets = {
@@ -68,6 +71,7 @@ export class FrameProfiler {
   private readonly intervals: Samples;
   private readonly submissions: Samples;
   private lastSubmission = NaN;
+  private adapting = true;
   private readonly cpu: Samples;
   private readonly simulation: Samples;
   private readonly gpu: Samples;
@@ -136,16 +140,21 @@ export class FrameProfiler {
   }
 
   /** Set submitted=false on update-only callbacks. Submission is not scanout. */
-  sample(now: number, info?: RenderCounters, submitted = true) {
+  sample(now: number, info?: RenderCounters, submitted = true, adapt = true) {
     if (now > this.previous) this.intervals.add(now - this.previous);
     this.previous = now;
+    if (!adapt && this.adapting) {
+      this.quality.interrupt();
+      this.adapting = false;
+    }
     if (!submitted) return;
     if (now > this.lastSubmission) {
       const delta = now - this.lastSubmission;
       this.submissions.add(delta);
-      this.quality.observe(delta);
+      if (adapt && this.adapting) this.quality.observe(delta);
     }
     this.lastSubmission = now;
+    this.adapting = adapt;
     if (info) {
       this.calls.add(info.render.calls);
       this.triangles.add(info.render.triangles);
@@ -154,6 +163,7 @@ export class FrameProfiler {
     }
   }
 
+  get preferContacts() { return this.quality.preferContacts; }
   get recommendedTier(): QualityTier { return this.quality.tier; }
 
   interrupt() {
@@ -174,7 +184,7 @@ export class FrameProfiler {
     const meets = (series: Distribution | null, limit: number) =>
       series === null ? null : series.p95 <= limit;
     return {
-      target: this.target, recommendedTier: this.recommendedTier, budget, intervalMs,
+      target: this.target, preferContacts: this.preferContacts, recommendedTier: this.recommendedTier, budget, intervalMs,
       localServe: this.localServe(),
       callbacksPerSecond: intervalMs ? 1000 / intervalMs.mean : null,
       submittedIntervalMs,
@@ -202,6 +212,10 @@ export interface PerformanceModule extends StudioModule {
 interface ActiveCapture {
   profiler: FrameProfiler;
   scene: StudioContext['scene'];
+  renderer: StudioContext['renderer'];
+  passes?: ReturnType<typeof capturePasses>;
+  invalidateShadows(): void;
+  phase?: Phase;
   manual: boolean;
   window?: FrameProfiler;
 }
@@ -222,6 +236,33 @@ export function beginCaptureWindow(canvas: HTMLCanvasElement, target: Target, ca
     if (active.window !== windowProfiler) return null;
     active.window = undefined;
     return windowProfiler.report();
+  };
+}
+
+/** Read only the current presentation policy, without sorting timing histories. */
+export function readPresentationStatus(canvas: HTMLCanvasElement) {
+  const active = captures.get(canvas);
+  if (!active) return null;
+  return {
+    phase: active.phase, tier: active.profiler.recommendedTier,
+    preferContacts: active.profiler.preferContacts, mapped: active.renderer.shadowMap.enabled,
+  };
+}
+
+/** Call after editing a light or moving a caster while the simulation is paused. */
+export function invalidatePausedShadows(canvas: HTMLCanvasElement) {
+  captures.get(canvas)?.invalidateShadows();
+}
+
+/** Start an opt-in pass census. Stop before taking timing measurements. */
+export function beginPassCapture(canvas: HTMLCanvasElement) {
+  const active = captures.get(canvas);
+  if (!active || active.passes) throw Error('Unregistered canvas or pass capture already active');
+  const stop = active.passes = capturePasses(active.renderer);
+  return () => {
+    if (active.passes !== stop) return null;
+    active.passes = undefined;
+    return stop();
   };
 }
 
@@ -246,7 +287,16 @@ export function createModule(ctx: StudioContext, options: {
   target?: Target; manual?: boolean; capacity?: number;
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
-  const active: ActiveCapture = { profiler, scene: ctx.scene, manual: options.manual ?? false };
+  const shadows = pausedShadows(ctx);
+  const contacts = contactFallback(ctx);
+  function releasePresentation() {
+    shadows.clear();
+    contacts.restore();
+  }
+  const active: ActiveCapture = {
+    profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false,
+    invalidateShadows: shadows.clear,
+  };
   captures.set(ctx.canvas, active);
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
@@ -254,8 +304,11 @@ export function createModule(ctx: StudioContext, options: {
   let applyTier: ReturnType<typeof presentationAdapter> | undefined;
   let batchStart = NaN;
   function interrupt() {
+    releasePresentation();
     batchStart = NaN;
     active.window = undefined;
+    active.passes?.();
+    active.passes = undefined;
     profiler.interrupt();
     lastRender = ctx.renderer.info.render.frame;
   }
@@ -267,6 +320,7 @@ export function createModule(ctx: StudioContext, options: {
     report: () => profiler.report(),
     bindPresentation(port, ceiling = profiler.target === 'mobile' ? 'balanced' : 'high') {
       if (disposed) return;
+      releasePresentation();
       applyTier = port ? presentationAdapter(port, ceiling) : undefined;
     },
     event(event) {
@@ -278,7 +332,8 @@ export function createModule(ctx: StudioContext, options: {
         batchStart = performance.now();
       }
     },
-    frame() {
+    resize: releasePresentation,
+    frame(state, dt) {
       if (disposed || options.manual || doc.hidden) return;
       const now = performance.now();
       if (Number.isFinite(batchStart)) {
@@ -286,12 +341,19 @@ export function createModule(ctx: StudioContext, options: {
         active.window?.recordSimulation(now - batchStart);
       }
       batchStart = NaN;
+      active.phase = state.phase;
       const info = ctx.renderer.info;
       const completed = info.render.frame !== lastRender ? info : undefined;
-      profiler.sample(now, completed, completed !== undefined);
+      // Still frames have a different cost profile and should not change the
+      // live budget. In particular do not resize the suspended picture.
+      profiler.sample(now, completed, completed !== undefined, ctx.canvas.dataset?.paused !== 'true');
       active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
-      applyTier?.(profiler.recommendedTier);
+      if (applyTier) {
+        contacts.frame(profiler.preferContacts, state.phase);
+        shadows.frame(state.tick, dt);
+        applyTier(profiler.recommendedTier);
+      }
     },
     dispose() {
       disposed = true;
