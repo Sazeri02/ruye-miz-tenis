@@ -373,3 +373,9 @@ Measured the matrix ranges requested by 120 fixed-camera rally updates and 120 s
 Even with range detection, stationary sleeves sat between waving and clapping neighbours. Partition opaque large-batch render indices into contiguous stationary and articulated runs. Preserve order within each run and leave all source pose indices and independent instance colours intact.
 
 Measured the same 120+120 fixed-camera update sequence. Rally 761,088 → 549,120 bytes requested, point 1,861,376 → 801,344. The interval count stayed at 624 and the combined reduction versus the original 4,280,768 bytes was 68.5%. Inspected compact entry. All 12 graphite comparisons matched within one channel level, with unchanged triangle counts, 34 tests and typecheck passing. Next, verify the actual WebGL submission sizes and the no-change pause case.
+
+## Arena visibility 06 · Browser transfer guard
+
+The previous measurements counted requested Three.js ranges. Added a browser fixture that intercepts the isolated context’s bufferSubData calls only after initial allocation and counts only instance matrix arrays. A finally block restores the original function. The test also rejects unnecessary traffic on held frames.
+
+Inspected 640×360 blue and graphite games, both upload probes and the blue camera comparisons. In both presets the API received 192 bytes over two calls on the gaze-only step, 11,136 over three during tracking, 17,984 over six on celebration and zero on both held frames. This measures API submissions, not device bandwidth or hardware GPU time. Typecheck, 34 tests and twelve blue comparisons passed. Next, run both full WebGL sequences against the integrated release and investigate the official’s angular fingers in close-up.

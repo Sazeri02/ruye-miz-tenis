@@ -1,4 +1,4 @@
-import { printCoverage, compareCuts, stripeCoverage, apronOcclusion } from './probe'
+import { matrixUploads, printCoverage, compareCuts, stripeCoverage, apronOcclusion } from './probe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -29,6 +29,9 @@ scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 if (location.hash.startsWith('#gallery')) canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#uploads':
+    canvas.dataset.uploads = JSON.stringify(matrixUploads(scene, camera, renderer, arena))
+    break
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
     break

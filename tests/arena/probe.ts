@@ -195,3 +195,62 @@ export function printCoverage(scene: Scene, camera: PerspectiveCamera, renderer:
   }
   return { samples, worst }
 }
+
+// Count matrix bytes passed to the WebGL API after initial allocation.
+// Instrument only the isolated fixture context and restore its methods
+// before any following frame, including on a failed render.
+export function matrixUploads(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  renderer: WebGLRenderer,
+  arena: StudioModule,
+) {
+  broadside(camera)
+  renderer.setSize(640, 360, false)
+  function draw(tick: number, phase: 'rally' | 'point') {
+    arena.frame?.(
+      { tick, phase, score: [0, 0], ball: { position: { x: 0.12, y: 1, z: 0.79 } } } as Snapshot,
+      1 / 60,
+      0,
+    )
+    renderer.render(scene, camera)
+  }
+  draw(0, 'rally')
+  const matrices = new Set<unknown>()
+  for (const child of scene.getObjectByName('Arena')!.children)
+    matrices.add((child as import('three').InstancedMesh).instanceMatrix.array)
+  const gl = renderer.getContext()
+  const original = gl.bufferSubData
+  let calls = 0,
+    bytes = 0
+  gl.bufferSubData = new Proxy(original, {
+    apply(fn, ctx, args) {
+      const data = args[2]
+      if (matrices.has(data)) {
+        calls++
+        bytes += (args[4] ?? data.length) * data.BYTES_PER_ELEMENT
+      }
+      return Reflect.apply(fn, ctx, args)
+    },
+  })
+  function sample(tick: number, phase: 'rally' | 'point') {
+    calls = 0
+    bytes = 0
+    draw(tick, phase)
+    return { calls, bytes }
+  }
+  try {
+    const gaze = sample(8, 'rally'),
+      track = sample(10, 'rally'),
+      held = sample(10, 'rally')
+    arena.event?.(
+      { kind: 'point', side: 1, tick: 120 } as import('../../src/contracts').StudioEvent,
+      {} as Snapshot,
+    )
+    const celebrate = sample(324, 'point'),
+      paused = sample(324, 'point')
+    return { gaze, track, held, celebrate, paused }
+  } finally {
+    gl.bufferSubData = original
+  }
+}
