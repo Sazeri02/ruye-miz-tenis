@@ -107,7 +107,7 @@ export class PlayerInput {
   metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
 
   private active: Stroke | null = null;
-  private pending: Strike | null = null;
+  private pending: (Strike & { expires: number }) | null = null;
   private releasedAim: { source: Source; time: number; aim: Stick } | null = null;
   private axes: (Target & { move: Stick }) | null = null;
 
@@ -137,7 +137,7 @@ export class PlayerInput {
   }
 
   /** IDs identify physical buttons, so multiple bindings can share one action. */
-  button(source: Source, id: string, action: Action, down: boolean, time: number) {
+  button(source: Source, id: string, action: Action, down: boolean, time: number, received = time) {
     if (!Number.isFinite(time)) return;
     this.axes = null;
     const keys = this.devices[source].keys;
@@ -153,7 +153,7 @@ export class PlayerInput {
       if (directions.includes(action)) this.releasedAim = null;
       if (!isShot(action)) return;
       const stroke = { source, id, shot: action, start: time };
-      if (this.tuning.trigger === 'press') this.commit(stroke, time);
+      if (this.tuning.trigger === 'press') this.commit(stroke, time, received);
       else this.active = stroke;
     } else {
       // Preserve the full chord on its first release, including diagonals.
@@ -165,7 +165,7 @@ export class PlayerInput {
       keys.delete(id);
       this.axes = null;
       if (this.active?.source === source && this.active.id === id) {
-        this.commit(this.active, time);
+        this.commit(this.active, time, received);
         this.active = null;
       }
     }
@@ -217,11 +217,7 @@ export class PlayerInput {
     return base + trim * (trim > 0 ? 1 - base : base);
   }
 
-  private deadline(strike: Strike) {
-    return strike.shot === 'serve' ? this.tuning.serveBufferMs : this.tuning.bufferMs;
-  }
-
-  private commit(stroke: Stroke, time: number) {
+  private commit(stroke: Stroke, time: number, received: number) {
     const live = this.controls();
     const recent = this.releasedAim;
     const aim = recent && recent.source === stroke.source && time >= recent.time &&
@@ -232,10 +228,15 @@ export class PlayerInput {
         this.counters.superseded++;
         return;
       }
-      if (time - this.pending.time > this.deadline(this.pending)) this.counters.expired++;
+      if (time > this.pending.expires) this.counters.expired++;
       else this.counters.superseded++;
     }
-    this.pending = { shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim: live.trim,
+    // A stationary toss can tolerate bounded main-thread dispatch delay.
+    // Keep physical edge timestamps for charge, ordering, latency and all returns.
+    const { bufferMs, serveBufferMs } = this.tuning;
+    const queued = serveBufferMs ? clamp(received - time, 0, 600) : 0;
+    const ttl = stroke.shot === 'serve' ? serveBufferMs + queued : bufferMs;
+    this.pending = { expires: time + ttl, shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim: live.trim,
       time, power: this.charge(stroke, time, aim.y) };
   }
 
@@ -243,7 +244,7 @@ export class PlayerInput {
     let strike = null;
     if (this.pending && time >= this.pending.time) {
       const age = time - this.pending.time;
-      if (age <= this.deadline(this.pending)) {
+      if (time <= this.pending.expires) {
         strike = this.pending;
         this.counters.delivered++;
         this.counters.lastAgeMs = age;

@@ -36,7 +36,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (event.repeat) return;
     if (down) held.add(event.code);
     else held.delete(event.code);
-    input.button('keyboard', event.code, action, down, event.timeStamp);
+    input.button('keyboard', event.code, action, down, event.timeStamp, target.performance.now());
   }
   function cancel() {
     input.cancel('keyboard');

@@ -137,3 +137,24 @@ it('aborts a backswing or queued shot while allowing footwork', () => {
     expect(p.sample(20)).toMatchObject({ preparing: null, strike: null, move: { y: 1 } });
   }
 });
+
+it('keeps a queued stationary toss without inflating its physical charge', () => {
+  const p = new PlayerInput({ serveBufferMs: 400 });
+  p.button('touch', 'serve', 'serve', true, 1, 545);
+  p.button('touch', 'serve', 'serve', false, 3, 549);
+  const strike = p.sample(563).strike;
+  expect(strike).toMatchObject({ shot: 'serve', time: 3 });
+  expect(strike?.power).toBeCloseTo(0.284);
+  expect(p.metrics().lastAgeMs).toBe(560);
+  expect(p.sample(564).strike).toBeNull();
+});
+
+it('bounds dispatch allowance and never applies it to rally shots or strict mode', () => {
+  for (const [action, ttl, queued] of [
+    ['serve', 400, 1001], ['serve', 0, 1], ['drive', 400, 80],
+  ] as const) {
+    const p = new PlayerInput({ trigger: 'press', serveBufferMs: ttl });
+    p.button('keyboard', 'K', action, true, 10, 10 + queued);
+    expect(p.sample(10 + queued).strike).toBeNull();
+  }
+});

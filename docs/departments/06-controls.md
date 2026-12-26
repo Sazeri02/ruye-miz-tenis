@@ -91,3 +91,9 @@ A held button previously indicated only selection. It now displays a marker for 
 ### Iteration 15
 
 A committed thumb could not deliberately abort a backswing. In release mode slide inward beyond 2.5 times aim travel until Cancel appears and lift, or slide back to resume aiming. Inspected the red Cancel state on the 568×320 WebGL court. Chromium confirmed no extra strike on abort, then exactly one subsequent two-finger Smash. 33 tests, build, 24 layouts and browser checks passed. Next verify the integrated main build after review, including touch placement and native depth behavior.
+
+### Iteration 16
+
+In the full release composite, Chromium delivered a Serve tap 546 ms after the physical edge. It exceeded the host's 400 ms service buffer before the input handler could run. Allow up to 600 ms of extra dispatch delay for a stationary keyboard or touch toss, disabled with zero service buffer. Original edge times still determine charge, priority and reported latency. Rally expiry and gamepad timing remain unchanged. With this change a 522.6 ms delayed touch produced exactly one service at 0.213 power with -1 spin and entered rally. A simulated gamepad also served once with -0.88 aimX. 35 tests, build, isolated browser and all 24 layouts passed.
+
+The 25-branch overlay at da9f0bd used architecture 48e0af8, engine 9d2f01a and UI 0738c5b. Standard suite passed 363 with one skipped and release built. The separate release-only QA fixture bypassed player controls and reported a 0.07805 m near-side grip error at tick 568 with animation f27b800 and characters f4901b0. Next retest merged main and monitor native aimZ support.

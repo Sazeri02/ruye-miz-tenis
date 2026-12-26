@@ -4,6 +4,7 @@ import type { PlayerInput, Shot, Stick } from './input';
 /** First thumb positions the player. Drag a shot with the second to place it, then lift. */
 export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = false) {
   const doc = host.ownerDocument;
+  const clock = doc.defaultView!.performance;
   const panel = doc.createElement('div');
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', 'Table tennis controls');
@@ -178,20 +179,20 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       sync();
       origin = { x: e.clientX, y: e.clientY };
       radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
-      input.button('touch', shot, shot, true, e.timeStamp);
+      input.button('touch', shot, shot, true, e.timeStamp, clock.now());
     };
     button.onpointerup = e => {
       if (pressing !== e.pointerId) return;
       position(e);
       if (aborting) return abort(e);
-      input.button('touch', shot, shot, false, e.timeStamp);
+      input.button('touch', shot, shot, false, e.timeStamp, clock.now());
       resetShot();
     };
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
       if (e.detail || pressing !== null) return;
-      input.button('touch', shot, shot, true, e.timeStamp);
-      input.button('touch', shot, shot, false, e.timeStamp);
+      input.button('touch', shot, shot, true, e.timeStamp, clock.now());
+      input.button('touch', shot, shot, false, e.timeStamp, clock.now());
     };
     shots.append(button);
   }
