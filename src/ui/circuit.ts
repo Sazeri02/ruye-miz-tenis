@@ -14,6 +14,7 @@ interface Tour {
   playerId: string
   events: readonly Draw[]
   complete: boolean
+  leader: Entrant
 }
 type Step =
   | {kind: 'play'; appearance: { opponent: Entrant; match: { round: string; table: number } }}
@@ -22,6 +23,12 @@ type Step =
 
 /** Department 20 owns storage, worker fixtures and native result binding. */
 interface Session {
+  readonly lastResult?: {
+    names: Pair<string>
+    scores: readonly Pair<number>[]
+    games: Pair<number>
+    winner: string
+  } | null
   readonly active: Appearance | null
   readonly phase: string
   readonly saveError: 'unavailable' | 'invalid' | 'conflict' | null
@@ -63,7 +70,9 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       const preview = tour ?? (invitation ??= api.invitation('You', Date.now()))
       const { current, playerId } = preview
       return {
-        issue, retry: !!tour && saveError === 'unavailable', fresh: !tour, step: api.playerStep(current, playerId), complete: preview.complete,
+        issue, retry: !!tour && saveError === 'unavailable', fresh: !tour,
+        step: api.playerStep(current, playerId), complete: preview.complete,
+        last: session.lastResult, leader: preview.leader,
         event: current.event.name, number: preview.events.length, results: current.results.length,
         player: current.seeds.find(p => p.id === playerId)!,
         size: current.seeds.length,
@@ -72,15 +81,24 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
     retry() {
       session.retrySave()
     },
-    async advance() {
-      const { tour } = session
-      const match = !tour ? await session.start('You') : tour.current.champion
-        ? await session.nextEvent() : await session.resume()
-      if (!match) return false
-      participating = true
-      eventTitle = match.eventTitle
-      apply(match)
-      return true
+    async advance(progress: (count: number, total: number) => void) {
+      const update = () => {
+        const draw = session.tour?.current
+        if (session.phase === 'preparing' && draw) progress(draw.results.length, draw.seeds.length - 1)
+      }
+      root.addEventListener('tournamentchange', update)
+      try {
+        const { tour } = session
+        const match = !tour ? await session.start('You') : tour.current.champion
+          ? await session.nextEvent() : await session.resume()
+        if (!match) return false
+        participating = true
+        eventTitle = match.eventTitle
+        apply(match)
+        return true
+      } finally {
+        root.removeEventListener('tournamentchange', update)
+      }
     },
     cancel() {
       if (session.phase === 'preparing') session.leave()

@@ -27,13 +27,32 @@ export function fixturePreview(view: View) {
     return { content, label: view.fresh ? 'Start circuit' : 'Resume circuit' }
   }
 
+  if (view.last) {
+    const { names, games, scores } = view.last
+    const card = element('div', 'tt-fixture')
+    card.append(element('strong', '', 'Last result · Games'))
+    for (const [i, player] of names.entries()) {
+      const line = element('div')
+      line.append(element('bdi', '', player), element('b', '', String(games[i])))
+      card.append(line)
+    }
+    const sets = element('section', 'tt-sets')
+    sets.setAttribute('aria-label', 'Game scores, ' + names[0] + ' first')
+    for (const [near, far] of scores) sets.append(element('span', '', near + '–' + far))
+    card.append(sets)
+    content.append(card)
+  }
+
   if (view.step.kind === 'otherTables') {
-    content.append(element('p', '', view.results + ' of ' + (view.size - 1) +
-      ' matches complete. Resolve other tables and play your next fixture if you advance.'))
+    const eliminated = view.last && view.last.winner !== view.player.id
+    const status = eliminated ? 'Your event is over. Finish the other tables to see the champion.'
+      : 'Finish the other tables and play your next fixture.'
+    content.append(element('p', '', view.results + ' of ' + (view.size - 1) + ' complete. ' + status))
     return { content, label: 'Continue draw' }
   }
 
   content.append(element('strong', '', view.step.champion.name + ' wins the event'),
-    element('p', '', view.complete ? 'Circuit complete.' : 'Play the opening match of your next event.'))
+    element('p', '', view.complete ? view.leader.name + ' leads the final circuit standings.'
+      : 'Play the opening match of your next event.'))
   return { content, label: view.complete ? undefined : 'Next event' }
 }

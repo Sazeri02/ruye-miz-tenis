@@ -366,3 +366,13 @@
 .tt-fixture div + div { border-color: #ff9766; border-top: 1px solid var(--line); }
 .tt-fixture span { font-size: .85em; color: #b8cada; white-space: nowrap; font-weight: 500; }
 .tt-kicker { overflow-wrap: anywhere; }
+.tt-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55em;
+  padding-top: .55em;
+  border-top: 1px solid var(--line);
+}
+.tt-fixture .tt-sets span { color: var(--ice); font-weight: 700; }
+.tt-fixture b { color: var(--signal); }
+.tt-progress { width: 100%; accent-color: var(--signal); }

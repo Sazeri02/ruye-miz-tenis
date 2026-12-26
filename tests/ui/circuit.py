@@ -45,5 +45,68 @@ with sync_playwright() as api:
     click('Resume circuit')
     page.wait_for_selector('canvas[data-paused=false]')
     assert page.locator('.tt-name').all_text_contents() == names
+    if os.getenv('RUN_MATCH') == '1':
+        # Drive the integrated controls. The opponent, scoring and table worker use real WASM.
+        page.evaluate("""() => {
+          let frame = 0
+          function serve() {
+            if (document.querySelector('dialog[open]')) return
+            const edge = ++frame % 5
+            if (edge < 2) {
+              const type = edge ? 'keyup' : 'keydown'
+              window.dispatchEvent(new KeyboardEvent(type, {code:'Space', key:' ', bubbles:true}))
+            }
+            requestAnimationFrame(serve)
+          }
+          requestAnimationFrame(serve)
+        }""")
+        page.wait_for_selector('dialog[open]', timeout=1200000)
+        snap('result')
+        print('Result', page.locator('dialog').inner_text())
+        scores = page.locator('.tt-games').all_text_contents()
+        assert '3' in scores, scores
+
+        def stored():
+            return page.evaluate("JSON.parse(localStorage.getItem('rmt.tournament.v1')).events")
+
+        results = stored()
+        assert len(results) == 1 and len(results[0]) == 1, results
+        print('First fixture', results[0][0])
+        click('Tournament')
+        snap('recorded')
+        assert page.locator('.tt-fixture b').all_text_contents() == scores
+        page.evaluate("""() => {
+          window.recorded = []
+          document.querySelector('#app').addEventListener('tournamentchange', () => {
+            queueMicrotask(() => {
+              const meter = document.querySelector('.tt-progress')
+              if (meter) window.recorded.push(meter.value)
+            })
+          })
+        }""")
+        click('Continue draw')
+        page.get_by_role('button', name='Next event').wait_for()
+        snap('champion')
+        counts = page.evaluate('window.recorded')
+        assert set(range(1, 8)).issubset(counts), counts
+        print('Table progress', counts)
+        print('Final', page.locator('dialog').inner_text())
+        assert len(stored()[0]) == 7
+        click('Next event')
+        page.wait_for_selector('canvas[data-paused=false]')
+        page.wait_for_selector('dialog[open]', state='hidden')
+        next_names = page.locator('.tt-name').all_text_contents()
+        assert stored()[1] == []
+        page.wait_for_function('Array.from(document.querySelectorAll(".tt-games")).every(cell => cell.textContent === "0")')
+        snap('next')
+        page.reload()
+        open_draw()
+        snap('restored')
+        assert 'STOP 2 OF 3' in page.locator('dialog').inner_text().upper()
+        assert next_names[1] in page.locator('dialog').inner_text()
+        click('Resume circuit')
+        page.wait_for_selector('canvas[data-paused=false]')
+        assert page.locator('.tt-name').all_text_contents() == next_names
+        print('Reload', next_names)
     assert not errors, errors
     browser.close()

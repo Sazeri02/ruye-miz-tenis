@@ -159,11 +159,20 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     }, 'tt-primary'))
     if (start) buttons.push(button(start, async () => {
       const ticket = ++request
-      screen('Preparing tables', element('p', '', 'Recording completed matches on this device.'), [
-        button('Cancel', back),
-      ])
+      const pending = element('div', 'tt-guide')
+      const status = element('p', '', 'Preparing your match')
+      status.setAttribute('role', 'status')
+      const meter = element('progress', 'tt-progress')
+      meter.setAttribute('aria-label', 'Completed matches')
+      pending.append(status, meter)
+      screen('Preparing tables', pending, [button('Cancel', back)])
       try {
-        const started = await season.advance()
+        const started = await season.advance((count, total) => {
+          if (request !== ticket) return
+          meter.max = total
+          meter.value = count
+          label(status, count + ' of ' + total + ' matches recorded')
+        })
         if (request !== ticket) return
         if (started) {
           paused = false
