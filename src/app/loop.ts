@@ -9,13 +9,28 @@ export function createLoop(engine: Engine, modules: StudioModule[], seed: number
   let state = engine.reset(seed)
   let fraction = 0
   let last: number | undefined
+  let paused = false
+  let restarting = false
   return {
     pause() { last = undefined },
+    setPaused(value: boolean) {
+      paused = value
+      last = undefined
+    },
+    // UI may request a rematch while iterating frame hooks. Reset only
+    // between frames, so every module observes the same match boundary.
+    restart() { restarting = true },
     advance(ms: number) {
+      if (restarting) {
+        state = engine.reset(seed)
+        last = undefined
+        fraction = 0
+        restarting = false
+      }
       // Work in absolute microseconds to avoid rounding each frame separately.
       const now = Math.round(ms * 1000)
-      const elapsed = Math.max(0, now - (last ?? now))
-      last = now
+      const elapsed = paused ? 0 : Math.max(0, now - (last ?? now))
+      last = paused ? undefined : now
       fraction += elapsed * HZ
       const due = Math.floor(fraction / 1e6)
       fraction %= 1e6

@@ -44,3 +44,28 @@ test('each tick samples input before events, frames run once and pauses never ac
   loop.pause()
   expect(loop.advance(3010)).toEqual({ tick: 18, dropped: 0 })
 })
+
+test('menu remains responsive without ticks and rematch resets between frames', () => {
+  const frames: number[] = []
+  let calls = 0
+  const loop = createLoop({
+    reset: () => { calls = 0; return decode(packet()).state },
+    step() {
+      const p = packet()
+      p[2] = ++calls
+      return decode(p)
+    }
+  }, [{ frame: s => { if (s.tick === 8) loop.restart() } },
+    { frame: s => frames.push(s.tick) }], 0)
+  loop.advance(0)
+  loop.advance(20)
+  loop.setPaused(true)
+  loop.advance(12000)
+  loop.advance(22000)
+  loop.setPaused(false)
+  loop.advance(23000)
+  loop.advance(23015)
+  loop.advance(24000)
+  expect(frames).toEqual([0, 4, 4, 4, 4, 8, 0])
+  expect(calls).toBe(0)
+})

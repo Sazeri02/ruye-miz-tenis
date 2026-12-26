@@ -32,6 +32,14 @@ async function boot() {
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
   let presenter: Presenter | undefined
+  const loop = createLoop(engine, modules, 0)
+  const actions = {
+    setPaused(paused: boolean) {
+      loop.setPaused(paused)
+      canvas.dataset.paused = String(paused)
+    },
+    restart() { loop.restart() }
+  }
   let raf = 0
   const controller = new AbortController()
   const options = { signal: controller.signal }
@@ -46,7 +54,8 @@ async function boot() {
     for (const name of order) {
       const create = factories['../' + name + '/index.ts']?.createModule
       if (create) {
-        const module = create(ctx)
+        const installUI: (ctx: StudioContext, options: { actions: typeof actions }) => StudioModule = create
+        const module = name === 'ui' ? installUI(ctx, { actions }) : create(ctx)
         modules.push(module)
         if (name === 'render') presenter = module
       }
@@ -55,7 +64,6 @@ async function boot() {
       if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
     modules.push(paddles(ctx))
-    const loop = createLoop(engine, modules, 0)
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
     let lost = false
     function resume() {

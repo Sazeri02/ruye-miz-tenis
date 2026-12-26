@@ -50,6 +50,23 @@ try {
     last = result.tick
     if (process.env.CAPTURE) (await import('node:fs')).writeFileSync(process.env.CAPTURE + width + '.png', png)
   }
+  if (await page.getByRole('button', { name: 'Pause match' }).count()) {
+    const readTick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
+    await page.keyboard.press('Escape')
+    const menu = page.getByRole('dialog', { name: 'Match paused' })
+    await menu.waitFor()
+    const frozen = await readTick()
+    await menu.getByRole('button', { name: 'Restart match' }).click()
+    await page.getByRole('button', { name: 'Keep playing' }).click()
+    assert.equal(await readTick(), frozen)
+    await menu.getByRole('button', { name: 'Resume' }).click()
+    await page.waitForFunction(prev => Number(document.querySelector('canvas[data-tick]').dataset.tick) > prev, frozen)
+    await page.keyboard.press('Escape')
+    await menu.getByRole('button', { name: 'Restart match' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Restart match' }).click()
+    await page.waitForFunction(prev => Number(document.querySelector('canvas[data-tick]').dataset.tick) < prev, frozen)
+    console.log({ frozen, reset: await readTick() })
+  }
   assert.deepEqual(downloads, [200])
   assert.deepEqual(errors, [])
 } finally {
