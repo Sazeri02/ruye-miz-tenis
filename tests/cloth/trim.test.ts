@@ -100,3 +100,16 @@ it('retains a curved six-millimetre hem without pinning the jersey', () => {
   expect(slip).toBeLessThan(1e-6)
   kit.dispose()
 })
+
+it('does not weld distinct points in the same spatial bucket', () => {
+  const a = [0.009115,0.13158,0]
+  const b = [0.019024,0.105285,0]
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute([
+    ...a,...b,0.02,0.15,0,
+    ...b,...a,0,0.07,0,
+  ], 3))
+  const kit = bindGarment(new Mesh(geometry), 'sleeve')
+  expect(kit.particles).toBe(4)
+  kit.dispose()
+})
