@@ -91,3 +91,49 @@ it('never replays a pending serve after a phase change or focus loss', () => {
     expect(p.sample(111.4).strike).toBeNull();
   }
 });
+
+it('keeps a diagonal when the two aim keys lift just before the shot', () => {
+  const p = new PlayerInput();
+  for (const key of ['drive', 'aimLeft', 'deep'] as const) p.button('keyboard', key, key, true, 0);
+  p.button('keyboard', 'aimLeft', 'aimLeft', false, 180);
+  p.button('keyboard', 'deep', 'deep', false, 186);
+  p.button('keyboard', 'drive', 'drive', false, 190);
+  const shot = p.sample(191);
+  expect(shot.strike?.aim).toEqual({ x: -0.88, y: 0.88 });
+  expect(shot.aim).toEqual({ x: 0, y: 0 });
+  expect(p.sample(192).strike).toBeNull();
+});
+
+it('supports one-handed sequential aim, then clears the target after a single stroke', () => {
+  const p = new PlayerInput({ trigger: 'press', aimHoldMs: 1000 });
+  p.button('keyboard', 'Left', 'aimLeft', true, 0);
+  p.button('keyboard', 'Left', 'aimLeft', false, 5);
+  p.button('keyboard', 'K', 'loop', true, 760);
+  expect(p.sample(761).strike?.aim.x).toBe(-0.88);
+  p.button('keyboard', 'J', 'drive', true, 840);
+  expect(p.sample(842).strike?.aim.x).toBe(0);
+});
+
+it('supports strict zero grace, expiry and deliberate direction changes', () => {
+  for (const [grace, duration, reverse, expected] of [
+    [0, 0, false, 0], [32, 33, false, 0], [32, 10, true, 0.88],
+  ] as const) {
+    const p = new PlayerInput({ aimHoldMs: grace, trigger: 'press' });
+    p.button('keyboard', 'Left', 'aimLeft', true, 0);
+    p.button('keyboard', 'Left', 'aimLeft', false, 5);
+    if (reverse) p.button('keyboard', 'Right', 'aimRight', true, 6);
+    p.button('keyboard', 'K', 'loop', true, 5 + duration);
+    expect(p.sample(5 + duration).strike?.aim.x).toBe(expected);
+  }
+});
+
+it('aborts a backswing or queued shot while allowing footwork', () => {
+  for (const trigger of ['press', 'release'] as const) {
+    const p = new PlayerInput({ trigger });
+    p.button('keyboard', 'W', 'forward', true, 0);
+    p.button('keyboard', 'K', 'loop', true, 1);
+    p.button('keyboard', 'R', 'cancel', true, 10);
+    p.button('keyboard', 'K', 'loop', false, 15);
+    expect(p.sample(20)).toMatchObject({ preparing: null, strike: null, move: { y: 1 } });
+  }
+});

@@ -3,13 +3,15 @@ export type Stick = { x: number; y: number };
 export type Source = 'keyboard' | 'gamepad' | 'touch';
 export type Shot = 'drive' | 'loop' | 'push' | 'block' | 'smash' | 'serve';
 export type Action = Shot | 'left' | 'right' | 'forward' | 'back' |
-  'aimLeft' | 'aimRight' | 'deep' | 'short' | 'backspin' | 'topspin' | 'precision';
+  'aimLeft' | 'aimRight' | 'deep' | 'short' | 'backspin' | 'topspin' | 'precision' | 'cancel';
 
 export interface Tuning {
   /** Aim compression towards centre, never automatic ball tracking. */
   margin: number;
   /** Proportion of available charge range controlled by forward/back aim. */
   depthPower: number;
+  /** Retain a released digital direction for one stroke, never for movement. */
+  aimHoldMs: number;
   deadZone: number;
   response: number;
   /** Maximum age of a strike while waiting for the next simulation step. */
@@ -22,7 +24,7 @@ export interface Tuning {
 }
 
 export const defaults: Readonly<Tuning> = Object.freeze({
-  margin: 0.12, depthPower: 0.25, deadZone: 0.14, response: 1.35,
+  margin: 0.12, depthPower: 0.25, aimHoldMs: 32, deadZone: 0.14, response: 1.35,
   bufferMs: 75, serveBufferMs: 250, chargeMs: 360, trigger: 'release', tapPower: 0.6,
 });
 
@@ -33,6 +35,7 @@ export function settings(options: Partial<Tuning> = {}): Tuning {
   const t = { ...defaults, ...options };
   return {
     margin: clamp(t.margin, 0, 0.5),
+    aimHoldMs: clamp(t.aimHoldMs, 0, 1500),
     depthPower: clamp(t.depthPower, 0, 0.5),
     deadZone: clamp(t.deadZone, 0, 0.6),
     response: clamp(t.response, 0.5, 3),
@@ -67,6 +70,7 @@ const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
   mx: 0, my: 0, ax: 0, ay: 0,
 });
+const directions: readonly Action[] = ['deep', 'short', 'aimLeft', 'aimRight'];
 const shots: readonly Action[] = ['drive', 'loop', 'push', 'block', 'smash', 'serve'];
 export function isShot(action: Action): action is Shot {
   return shots.includes(action);
@@ -104,6 +108,7 @@ export class PlayerInput {
 
   private active: Stroke | null = null;
   private pending: Strike | null = null;
+  private releasedAim: { source: Source; time: number; aim: Stick } | null = null;
   private axes: (Target & { move: Stick }) | null = null;
 
   constructor(options?: Partial<Tuning>) {
@@ -139,12 +144,26 @@ export class PlayerInput {
     if (down) {
       if (keys.has(id)) return;
       keys.set(id, action);
+      if (action === 'cancel') {
+        this.active = null;
+        this.pending = null;
+        this.releasedAim = null;
+        return;
+      }
+      if (directions.includes(action)) this.releasedAim = null;
       if (!isShot(action)) return;
       const stroke = { source, id, shot: action, start: time };
       if (this.tuning.trigger === 'press') this.commit(stroke, time);
       else this.active = stroke;
     } else {
+      // Preserve the full chord on its first release, including diagonals.
+      if (keys.has(id) && directions.includes(action) && this.tuning.aimHoldMs &&
+          (!this.releasedAim || this.releasedAim.source !== source ||
+            time - this.releasedAim.time > this.tuning.aimHoldMs)) {
+        this.releasedAim = { source, time, aim: this.controls().aim };
+      }
       keys.delete(id);
+      this.axes = null;
       if (this.active?.source === source && this.active.id === id) {
         this.commit(this.active, time);
         this.active = null;
@@ -157,6 +176,7 @@ export class PlayerInput {
     this.axes = null;
     if (source) this.devices[source] = channel();
     else this.devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
+    if (!source || this.releasedAim?.source === source) this.releasedAim = null;
     if (!source || this.active?.source === source) this.active = null;
     if (!source || this.pending?.source === source) this.pending = null;
   }
@@ -202,7 +222,11 @@ export class PlayerInput {
   }
 
   private commit(stroke: Stroke, time: number) {
-    const { aim, trim } = this.controls();
+    const live = this.controls();
+    const recent = this.releasedAim;
+    const aim = recent && recent.source === stroke.source && time >= recent.time &&
+      time - recent.time <= this.tuning.aimHoldMs ? recent.aim : live.aim;
+    this.releasedAim = null;
     if (this.pending) {
       if (time < this.pending.time) {
         this.counters.superseded++;
@@ -211,7 +235,7 @@ export class PlayerInput {
       if (time - this.pending.time > this.deadline(this.pending)) this.counters.expired++;
       else this.counters.superseded++;
     }
-    this.pending = { shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim,
+    this.pending = { shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim: live.trim,
       time, power: this.charge(stroke, time, aim.y) };
   }
 

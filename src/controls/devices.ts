@@ -4,13 +4,13 @@ export type Bindings = Readonly<Record<string, Action>>;
 export const keyboardLayout: Bindings = Object.freeze({
   KeyW: 'forward', KeyA: 'left', KeyS: 'back', KeyD: 'right',
   ArrowUp: 'deep', ArrowDown: 'short', ArrowLeft: 'aimLeft', ArrowRight: 'aimRight',
-  KeyQ: 'backspin', KeyE: 'topspin', ShiftLeft: 'precision',
+  KeyQ: 'backspin', KeyE: 'topspin', ShiftLeft: 'precision', KeyR: 'cancel',
   KeyJ: 'drive', KeyK: 'loop', KeyL: 'push', KeyU: 'block', KeyI: 'smash', Space: 'serve',
 });
 
 export const gamepadLayout: Bindings = Object.freeze({
   0: 'drive', 1: 'push', 2: 'loop', 3: 'smash', 4: 'block', 5: 'serve',
-  10: 'precision', 12: 'deep', 13: 'short', 14: 'aimLeft', 15: 'aimRight',
+  10: 'precision', 11: 'cancel', 12: 'deep', 13: 'short', 14: 'aimLeft', 15: 'aimRight',
 });
 
 function interactive(event: Event) {
@@ -114,7 +114,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);
-      if (!connected || !isShot(action)) input.button('gamepad', id, action, down, observed);
+      if (!connected || (!isShot(action) && action !== 'cancel')) input.button('gamepad', id, action, down, observed);
     }
   }
   return { poll, cancel };

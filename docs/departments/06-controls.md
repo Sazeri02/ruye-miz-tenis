@@ -10,11 +10,13 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Block / Smash / Serve | U / I / Space | LB / north / RB | labelled keys |
 | Spin trim | Q / E | LT / RT | Back, Base, Top |
 | Precision | left Shift | left stick click | small drag |
+| Cancel backswing | R | right stick click | pointer cancellation |
 
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
+Digital placement is retained for 32 ms after key or d-pad release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
 
 ## Verification
 
@@ -63,3 +65,7 @@ At ea9db28 changing a sampled movement vector altered the next tick. Cache uncha
 With engine 5343ce6 and UI 5a2ee3a, the same signed aimZ inputs still left serve depth unchanged. Added bounded manual effort adjustment alongside aimZ. Neutral aim preserves existing behavior and depthPower 0 opts out. No changes to contact, ball trajectory, authority or timing. Run `node tests/controls/depth.mjs` after an integrated release. Across three lateral aims, three spin settings and five hold lengths, deep placement moved the far-side bounce farther from the net in 45 of 45 paired serves, previously zero. Median separation 0.0473 m. These measurements use seed 0 and the starting stance. Review this coefficient again if native aimZ handling changes.
 
 29 controls tests, 35 isolated composite tests, both builds, Chromium fixture and integrated movement, pause and serve checks passed. Next assess one-handed aiming and cancellation when keys change near release.
+
+### Iteration 10
+
+Lifting the two diagonal aim buttons 10 and 4 ms before Drive at 0dfea3a produced centre placement. Remember the released chord for one stroke with configurable hold time. Preserve live movement, allow immediate reversal and add an explicit cancel action. Verified (-0.88, 0.88) at the same timing, one-handed aim at 755 ms with 1,000 ms configured, strict mode and a cancelled Push in Chromium. 33 controls and 39 composite tests passed, both builds passed, 45/45 depth pairs still ordered, integrated Chromium paused and resumed before one legal service command. Next examine touch cancellation and interference with the HUD in landscape.
