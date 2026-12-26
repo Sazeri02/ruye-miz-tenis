@@ -36,8 +36,8 @@ test('one active job, immediate cancellation, isolation from late replies and di
   await expect(early).rejects.toMatchObject({ name: 'AbortError' })
   expect(workers[0].terminate).toHaveBeenCalledOnce()
   const next = table.run(match, draw.event)
-  workers[0].reply({ games: result(match, 3, 1).games })
-  workers[1].reply({ games: result(match).games })
+  workers[0].reply({ matchId: match.id, games: result(match, 3, 1).games })
+  workers[1].reply({ matchId: match.id, games: result(match).games })
   await expect(next).resolves.toEqual(result(match).games)
   const pending = table.run(match, draw.event)
   table.dispose()
@@ -62,7 +62,7 @@ test('malformed replies reject and release the worker for a clean retry', async 
   workers[0].reply(null as unknown as TableReply)
   await expect(attempt).rejects.toThrow('Invalid worker response')
   const retry = table.run(match, draw.event)
-  workers[1].reply({ games: result(match).games })
+  workers[1].reply({ matchId: match.id, games: result(match).games })
   await expect(retry).resolves.toEqual(result(match).games)
 })
 
@@ -79,7 +79,7 @@ test('a silent worker expires and its queued callbacks cannot detach the next jo
     const retry = table.run(match, draw.event)
     late({ data: { error: 'late' } } as MessageEvent<TableReply>)
     expect(workers[1].terminate).not.toHaveBeenCalled()
-    workers[1].reply({ games: result(match).games })
+    workers[1].reply({ matchId: match.id, games: result(match).games })
     await expect(retry).resolves.toEqual(result(match).games)
     expect(vi.getTimerCount()).toBe(0)
   } finally { vi.useRealTimers() }
@@ -107,8 +107,46 @@ test('leaving a warmed table releases its engine and allows the next session to 
   table.release()
   expect(workers[0].terminate).toHaveBeenCalledOnce()
   const after = table.run(match, draw.event)
-  workers[1].reply({ games: result(match).games })
+  workers[1].reply({ matchId: match.id, games: result(match).games })
   await expect(after).resolves.toEqual(result(match).games)
   table.dispose()
   expect(workers[1].terminate).toHaveBeenCalledOnce()
+})
+
+test('a late result on the warm worker cannot count for a different pairing', async () => {
+  const { workers, table, draw, match } = setup()
+  const first = table.run(match, draw.event)
+  const worker = workers[0]
+  const earlier = { games: result(match).games, matchId: match.id }
+  worker.reply(earlier)
+  await first
+  const second = draw.next[1]
+  const pending = table.run(second, draw.event)
+  worker.reply(earlier)
+  await expect(pending).rejects.toThrow('fixture')
+  expect(worker.terminate).toHaveBeenCalledOnce()
+  const retry = table.run(second, draw.event)
+  const card = result(second, 3, 1).games
+  workers[1].reply({ games: card, matchId: second.id })
+  await expect(retry).resolves.toEqual(card)
+})
+
+test('a nonresponsive startup fails promptly without shortening live native matches', async () => {
+  vi.useFakeTimers()
+  try {
+    const { workers, table, draw, match } = setup()
+    const pending = table.check().catch(e => e.message)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(workers[0].terminate).toHaveBeenCalledOnce()
+    expect(await pending).toContain('timed out')
+    const retry = table.check()
+    workers[1].reply({ ready: true })
+    await retry
+    const score = table.run(match, draw.event)
+    await vi.advanceTimersByTimeAsync(16_000)
+    expect(workers[1].terminate).not.toHaveBeenCalled()
+    workers[1].reply({ matchId: match.id, games: result(match).games })
+    await expect(score).resolves.toEqual(result(match).games)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
 })

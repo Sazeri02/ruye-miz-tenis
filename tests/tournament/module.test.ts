@@ -116,3 +116,58 @@ test('a failed host write cannot crash the render loop or replay an accepted res
   expect(draw.results).toHaveLength(1)
   expect(() => module.bind(draw, id)).toThrow('unavailable')
 })
+
+test('a terminal frame without its native match event interrupts and releases the draw', () => {
+  const { draw, module, emit } = liveMatch()
+  const id = draw.next[0].id
+  const signal = module.bind(draw, id)
+  emit('game', first)
+  emit('game', last)
+  module.frame?.(last as Snapshot, 1 / 60, 0)
+  expect(signal.aborted).toBe(true)
+  expect(module.error).toMatch(/Missing match/)
+  emit('match', last)
+  expect(draw.results).toHaveLength(0)
+  expect(draw.next[0].id).toBe(id)
+  module.bind(draw, id)
+  emit('game', first)
+  emit('game', last)
+  emit('match', last)
+  module.frame?.(last as Snapshot, 1 / 60, 0)
+  expect(module.error).toBeNull()
+  expect(draw.results).toHaveLength(1)
+})
+
+test('a missing game stops the attempt on its first frame without trusting a stale exhibition', () => {
+  const { draw, module } = liveMatch()
+  const id = draw.next[0].id
+  module.bind(draw, id)
+  module.frame?.(last as Snapshot, 1 / 60, 0)
+  expect(module.activeMatchId).toBe(id)
+  module.input!({} as never, { tick: 0 } as Snapshot)
+  module.frame?.(first as Snapshot, 1 / 60, 0)
+  expect(module.error).toMatch(/Missing game/)
+  expect(module.activeMatchId).toBeNull()
+  expect(draw.results).toHaveLength(0)
+})
+
+test('invalid decision sides cannot alias the other player in a reversed draw', () => {
+  const { draw, module, emit } = liveMatch()
+  const id = draw.next[0].id
+  for (const bad of [-1, 2, NaN]) {
+    module.bind(draw, id, 1)
+    emit('game', first, bad as Side)
+    expect(module.error).toMatch(/side/)
+    expect(module.activeMatchId).toBeNull()
+    expect(draw.results).toHaveLength(0)
+  }
+})
+
+test('a malformed binding never acquires the live court', () => {
+  const { module, draw } = liveMatch()
+  const id = draw.next[0].id
+  expect(() => module.bind(draw, id, 2 as Side)).toThrow(/player side/)
+  expect(() => module.bind(draw, id, 0, undefined, 'visitor' as never)).toThrow(/score order/)
+  expect(module.activeMatchId).toBeNull()
+  expect(module.bind(draw, id).aborted).toBe(false)
+})

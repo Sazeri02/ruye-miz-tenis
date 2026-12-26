@@ -439,3 +439,20 @@ test('a custom table cannot be silently mixed with a second native worker', () =
   expect(() => localSession(root, actions, { storage: memory(), workerCount: 2 })).toThrow('independent')
   expect(() => openTournament(root, actions, { storage: memory(), workerCount: 2 })).not.toThrow()
 })
+
+test('a failed capability check must not mask Cancel during a new attempt', async () => {
+  const { root, actions, calls } = setup()
+  const session = openTournament(root, actions, { storage: memory() })
+  await expect(session.checkHost()).rejects.toThrow()
+  expect(session.phase).toBe('blocked')
+  let state = ''
+  root.addEventListener('tournamentchange', () => {
+    state = session.phase
+    if (state === 'preparing') session.leave()
+  }, { once: true })
+  await expect(session.checkHost()).rejects.toMatchObject({ name: 'AbortError' })
+  expect(state).toBe('preparing')
+  expect(session.phase).toBe('blocked')
+  expect(calls).toEqual([])
+  session.dispose()
+})

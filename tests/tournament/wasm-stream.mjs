@@ -89,7 +89,7 @@ try {
     const wasm = await init()
     const other = await loadEngine()
     let ticks = 0
-    const resolve = nativeTable({
+    const host = {
       reset(seed, bestOf) {
         if (bestOf !== 5) throw Error('Unsupported match length')
         cpu.bind(wasm, seed ^ 12345, 'advanced', 0)
@@ -97,7 +97,32 @@ try {
       },
       command: state => cpu.command(state),
       step(command) { ticks++; return other.step(command) },
+    }
+    const resolve = nativeTable(host)
+    // Duplicate a real terminal notification with the opposite side. The
+    // corrupt stream must leave no decision, even if the first event is valid.
+    const broken = nativeTable({
+      ...host,
+      step(command) {
+        const packet = other.step(command)
+        const result = packet.events.find(event => event.kind === 'match')
+        if (result) packet.events.push({ ...result, side: 1 - result.side })
+        return packet
+      },
+    }, { yieldControl: async () => {} })
+    const damaged = new Tour('p1', field(6), spec.startsAt, 5)
+    const issue = await advanceToPlayer(damaged.current, damaged.playerId, broken).catch(e => e.message)
+    if (issue !== 'Repeated match decision' || damaged.current.results.length) {
+      throw Error('Accepted a contradictory native winner')
+    }
+    // Deliberately skip the reset after a completed native match.
+    const stale = nativeTable({
+      ...host,
+      reset() { return other.step({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0 }).state },
+      command() { throw Error('Consumed stale input') },
     })
+    const refused = await advanceToPlayer(damaged.current, damaged.playerId, stale).catch(e => e.message)
+    if (refused !== 'Invalid table reset' || damaged.current.results.length) throw Error('Reused a finished table')
     const snapshots = []
     const run = async (runner = resolve, secondTable) => {
       const draw = new Tour('p1', field(6), spec.startsAt, 5)
@@ -194,6 +219,7 @@ try {
       if (!(await request({ check: true })).ready) throw Error('Production worker failed its startup check')
       for (const { match, event } of jobs) {
         const reply = await request({ match, event })
+        if (reply.matchId !== match.id) throw Error('Worker responded to another fixture')
         scores.push(reply.games)
       }
     } finally {
