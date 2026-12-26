@@ -99,7 +99,7 @@ export function bindRig(root: Group) {
   const irises = sides.map((side) => {
     const bone = new Bone()
     bone.name = side + 'Iris'
-    bone.position.set(side === 'left' ? 0.032 : -0.032, 0.0662, 0.0722)
+    bone.position.set(side === 'left' ? 0.032 : -0.032, 0.0662, 0.0709)
     bones.head.add(bone)
     return bone
   })

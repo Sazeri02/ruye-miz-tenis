@@ -40,7 +40,15 @@ export function gaze(head: Bone) {
           bind.y + dy,
           bind.z - 0.0062 * t - 0.0045 * t * t - 34 * dy * dy,
         )
-        bone.rotation.set(-65 * dy, (0.009 * dx) / (0.014 * 0.014), 0)
+        // Turn by the change of the surface tangent, accounting for the
+        // resting slope on each side of the nose.
+        const tangent = (-s * 0.0062) / 0.014
+        const turned = tangent - (0.009 * dx) / (0.014 * 0.014)
+        bone.rotation.set(
+          -Math.atan(68 * dy),
+          Math.atan(tangent) - Math.atan(turned),
+          0,
+        )
         bone.updateMatrixWorld(true)
       }
     },
