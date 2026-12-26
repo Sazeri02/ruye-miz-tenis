@@ -1,5 +1,13 @@
-import { Bone, Group, Matrix4, Object3D, Quaternion, Vector3 } from 'three'
-import { fingerMotion, sides, type AthleteBones, type Joint } from './rig'
+import {
+  Bone,
+  Group,
+  MathUtils,
+  Matrix4,
+  Object3D,
+  Quaternion,
+  Vector3,
+} from 'three'
+import { fingerMotion, type AthleteBones, type Joint } from './rig'
 
 const sourceNames: Record<Joint, string> = {
   hips: 'Hips',
@@ -74,14 +82,9 @@ export function retarget(source: Object3D, bones: AthleteBones) {
     samples.push({ ref, target, bind })
   }
   const poseFingers = fingerMotion(bones.leftHand)
-  const wrists = sides.map((side) => ({
-    helper: bones[`${side}LowerArm`].getObjectByName(side + 'Wrist')!,
-    hand: bones[`${side}Hand`],
-    base:
-      side === 'right'
-        ? new Vector3(-0.032, 0, -0.013)
-        : new Vector3(0.002, -0.016, 0.003),
-  }))
+  const updateGrip = wristFlexion(bones)
+  const freeWrist = bones.leftLowerArm.getObjectByName('leftWrist')!
+  const freeBase = new Vector3(0.002, -0.016, 0.003)
   return {
     source,
     sample() {
@@ -103,12 +106,32 @@ export function retarget(source: Object3D, bones: AthleteBones) {
       poseFingers()
       // In forearm space, move the end of the sleeve of skin to the base
       // of the palm. The final forearm ring must not rotate with the blade.
-      for (const { helper, hand, base } of wrists) {
-        helper.position
-          .copy(base)
-          .applyQuaternion(hand.quaternion)
-          .add(hand.position)
-      }
+      updateGrip()
+      freeWrist.position
+        .copy(freeBase)
+        .applyQuaternion(bones.leftHand.quaternion)
+        .add(bones.leftHand.position)
     },
+  }
+}
+
+// On a low pickup the elbow points up along the blade. Move the wrist
+// crease onto the heel of the palm as the forearm flexes. The grip and
+// all hand-weighted vertices retain the exact paddle-relative transform.
+export function wristFlexion({ rightLowerArm, rightHand: hand }: AthleteBones) {
+  const helper = rightLowerArm.getObjectByName('rightWrist')!
+  const palmFrame = new Quaternion()
+  const elbowDirection = new Vector3()
+  return () => {
+    elbowDirection
+      .copy(hand.position)
+      .normalize()
+      .negate()
+      .applyQuaternion(palmFrame.copy(hand.quaternion).invert())
+    const flex = MathUtils.smoothstep(elbowDirection.y, 0.55, 0.93)
+    helper.position
+      .set(-0.032, 0, -0.013 - 0.02 * flex)
+      .applyQuaternion(hand.quaternion)
+      .add(hand.position)
   }
 }

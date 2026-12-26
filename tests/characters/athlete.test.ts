@@ -1,3 +1,4 @@
+import { wristFlexion } from '../../src/characters/retarget'
 import { measureGrip } from './replay'
 import { fingers, fingerMotion } from '../../src/characters/rig'
 import { describe, it, expect } from 'vitest'
@@ -309,4 +310,40 @@ it('detects a displaced skinned grip even when the control joint is correct', ()
   athlete.skeleton.boneInverses[index].elements[12] += 0.025
   expect(measureGrip(athlete, handle).max).toBeCloseTo(0.025, 5)
   athlete.dispose()
+})
+
+it('keeps the wrist and cuff clear of the paddle on the low return', () => {
+  for (const level of ['match', 'compact'] as const) {
+    const player = createAthlete(0, level)
+    const hand = player.bones.rightHand
+    // Forearm-relative rig pose at tick 560 in the seed-zero trace.
+    hand.position.set(-0.05056286, -0.33531162, 0.04524046)
+    hand.quaternion
+      .set(0.11206494, -0.01527501, -0.11041139, 0.98742972)
+      .normalize()
+    wristFlexion(player.bones)()
+    player.root.updateMatrixWorld(true)
+    const p = new Vector3()
+    const wrist = player.skeleton.bones.findIndex(
+      (b) => b.name === 'rightWrist',
+    )
+    for (const mesh of [player.meshes.skin, player.meshes.shoes]) {
+      const ids = mesh.geometry.attributes.skinIndex
+      let tested = 0,
+        hits = 0
+      for (let i = 0; i < ids.count; i++) {
+        if (ids.getX(i) !== wrist) continue
+        hand.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i, p)))
+        if (
+          Math.abs(p.z) < 0.006 &&
+          (p.x / 0.075) ** 2 + ((p.y - 0.13) / 0.079) ** 2 < 1
+        )
+          hits++
+        tested++
+      }
+      expect(tested).toBeGreaterThan(60)
+      expect(hits).toBe(0)
+    }
+    player.dispose()
+  }
 })

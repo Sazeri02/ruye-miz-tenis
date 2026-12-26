@@ -160,3 +160,15 @@ The two kit designs are original. The director measured athlete height at about 
     This measures alignment with the intended bind, not grip pressure.
     Ten unit tests passed. The deep lean shows a pinched waist and a sharp
     wrist fold. Next, improve the wrist-to-palm transition under flexion.
+16. The low return exposed an abrupt wrist end. Rounded the carpal
+    transition and fitted a rolled sweatband to the same forearm weights,
+    sharing the sock material. In the initial fit, animation f1040a0 and
+    the review 7 replay put cuff vertices inside the blade on 4 of 284
+    hand samples and underlying wrist vertices on 3. A flexion-dependent
+    attachment at the heel of the palm removed all sampled vertex hits at
+    1280 × 720 and 390 × 844. Inspected the rendered low pickup from 55°
+    and −77°. A test retains the tick 560 forearm-relative pose in both
+    presets. Vertex sampling cannot exclude every triangle intersection.
+    QA_RELEASE view and 11 character tests passed, zero grip misses at all
+    three widths. Six draws, 31,809 match and 16,393 compact triangles per
+    model. Next, check the deep-lean waist and shoulder volume.
