@@ -1,3 +1,4 @@
+import { freshness } from './freshness.mjs';
 import assert from 'node:assert/strict';
 import { measureKeyboardServe } from './serve.mjs';
 
@@ -23,7 +24,7 @@ export async function checkDeferredServe(page, polls) {
       configurable: true,
       value(sync, flags, timeout) {
         if (armed && held.length < limit && flags === 0 && timeout === 0) {
-          held.push({ tick: Number(canvas.dataset.tick), submitted: Number(canvas.dataset.presented) });
+          held.push({ now: performance.now(), tick: Number(canvas.dataset.tick), submitted: Number(canvas.dataset.presented) });
           return gl.TIMEOUT_EXPIRED;
         }
         return wait.call(gl, sync, flags, timeout);
@@ -44,6 +45,11 @@ export async function checkDeferredServe(page, polls) {
     const held = await control.evaluate(c => c.held);
     console.log('Injected fence delay, excluded from benchmarks', held);
     assert.equal(held.length, polls);
+    const stamps = freshness();
+    for (const row of held) stamps.sample(row.now, row.tick, row.submitted);
+    const frozen = stamps.report();
+    console.log('Stale presentation under hold', frozen);
+    assert.ok(frozen.trailingMs > 0 && frozen.maxBehindTicks > 0 && frozen.staleUpdates > 0);
     assert.ok(held.every(row => row.submitted === held[0].submitted));
     assert.ok(held[0].submitted < result.event.tick, 'Serve was already submitted before the delay');
     assert.ok(held.at(-1).tick >= result.event.tick, 'No serve during held fence');

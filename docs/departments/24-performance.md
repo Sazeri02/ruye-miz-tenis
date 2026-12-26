@@ -459,3 +459,17 @@ while the submission stayed at 1360. The event at 1377 reached submission
 Before injection p95 was 137.1 ms submitted, 1.2 ms simulation, 62 calls
 and 62,972 triangles on SwiftShader. Next test sustained stale frames that
 outlast the diagnostic window.
+
+## Cycle 25 | Unfinished submission stalls
+
+Completed intervals can stay at 16 ms while the last frame freezes for 160 ms.
+The dev browser check now pairs simulation and submitted ticks and tracks
+stale updates, maximum and terminal age and tick backlog. In strict mode,
+a picture held for longer than three target frame periods while simulation
+moves fails even if completed p95 is healthy. Ages are observed lower bounds.
+
+All 32 performance tests passed. With the same #1/#18 build, 12 ordinary
+updates yielded 12 marker changes and no stale samples. During six held
+polls the browser recorded five stale updates, zero changes and an unfinished
+52-tick backlog over 79.4 ms. Other browser tests overlapped this fault test.
+Next ensure bundled builds enforce progress through the same observation.
