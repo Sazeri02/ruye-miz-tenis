@@ -333,9 +333,11 @@ export class PlayerRig {
         0.65 * drop,
       -0.41 - guide - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
     )
+    // A shorter crossing ball passes near the inside of the elbow.
+    const pocket = behind * clear * (1 - open)
     target.x -= 0.085 * wrap
     target.y += 0.085 * wrap
-    target.z += 0.44 * wrap
+    target.z += 0.44 * wrap + 0.15 * pocket
     // When travel and swing lean in the same direction, keep the free
     // palm clear of the face. The open serving pose overrides this guide.
     const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
@@ -374,7 +376,7 @@ export class PlayerRig {
       wrist.z = wrist.z * direction + 0.068
       target.lerp(wrist, weight)
     }
-    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap)
+    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket)
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
       .slerp(this.#openPalm, weight)
