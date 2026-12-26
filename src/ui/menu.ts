@@ -100,6 +100,18 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     if (report.longest) content.append(element('p', 'tt-longest',
       'Longest rally · ' + report.longest + (report.longest === 1 ? ' shot' : ' shots')))
     screen('Match stats', content, [button('Back', back, 'tt-primary')])
+    if (report.games.length) {
+      const games = element('div', 'tt-games-report')
+      games.append(element('h3', '', 'Completed games'))
+      report.games.forEach(([a, b], index) => {
+        const row = element('div', 'tt-result-row')
+        const winner = a > b ? names[0] : names[1]
+        row.append(element('span', '', 'G' + (index + 1)),
+          element('bdi', '', winner), element('strong', '', Math.max(a, b) + '–' + Math.min(a, b)))
+        games.append(row)
+      })
+      list.prepend(games)
+    }
   }
 
   function home(focus = 0) {

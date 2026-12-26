@@ -32,6 +32,17 @@
       emit('point',winner)
       paint()
     }
-    window.fixture = { ui, state, paint, calls, rally }
+    function game(points) {
+      state.score = [...points]
+      const side = points[0] > points[1] ? 0 : 1
+      state.games[side]++
+      state.phase = 'game'
+      ui.event({ tick:++state.tick, kind:'game', side }, state)
+      paint()
+      state.phase = 'ready'
+      state.score = [0,0]
+      paint()
+    }
+    window.fixture = { ui, state, paint, calls, rally, game }
   </script>
 </html>

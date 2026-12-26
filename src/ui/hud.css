@@ -308,3 +308,17 @@
 .tt-menu .tt-legend { font-size: .83em; margin-top: .65em; color: #c6d5e3; }
 .tt-menu .tt-longest { margin-top: .6em; color: var(--signal); font-weight: 700; }
 .tt-breakdown thead th:not(:first-child) { width: 3.5em; }
+.tt-games-report { margin-bottom: .4em; }
+.tt-games-report h3 { margin: 0 0 .4em; font-size: .94em; }
+.tt-result-row {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  padding: .35em 0;
+  border-bottom: 1px solid var(--line);
+  gap: .45em;
+  align-items: center;
+  font-size: .9em;
+}
+.tt-result-row > span { color: #bad2e8; }
+.tt-result-row bdi { overflow-wrap: anywhere; }
+.tt-result-row strong { color: var(--signal); }

@@ -147,5 +147,12 @@ with sync_playwright() as api:
     players = table.get_by_role('rowheader')
     assert players.all_text_contents() == ['Alexandria Nakashimura','سمیرا رضایی']
     assert all(cell.evaluate('el => el.scrollWidth <= el.clientWidth') for cell in players.all())
+    press('Escape')
+    page.evaluate('fixture.rally(0,1,[7,10,11,14]);fixture.game([10,12]);fixture.game([11,7])')
+    press('Escape')
+    page.get_by_role('button', name='Match stats').click()
+    assert page.locator('.tt-result-row strong').all_text_contents() == ['12–10','11–7']
+    assert page.locator('.tt-result-row bdi').all_text_contents() == ['سمیرا رضایی','Alexandria Nakashimura']
+    assert page.locator('.tt-longest').text_content().endswith('4 shots')
     assert not errors, errors
     browser.close()
