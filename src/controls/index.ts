@@ -54,10 +54,18 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
   const host = doc.createElement('div');
   host.style.cssText = 'position:absolute;inset:auto 0 0;pointer-events:none';
   let touch: ReturnType<typeof mountTouch> | null = null;
+  let allowed: ReturnType<typeof allowedShots> | undefined;
+  function syncShots(next: ReturnType<typeof allowedShots>) {
+    if (next === allowed) return;
+    allowed = next;
+    player.restrictShots(next);
+    touch?.restrictShots(next);
+  }
   function syncTouch() {
     const available = options.touch === 'always' || coarse?.matches;
     if (available && !touch) {
       touch = mountTouch(player, host, options.leftHanded);
+      if (allowed) touch.restrictShots(allowed);
       ctx.root.append(host);
     } else if (!available && touch) {
       // Losing a touch surface mid-gesture must not count as lifting a finger.
@@ -127,13 +135,13 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       const now = win.performance.now();
       playing = state.phase === 'ready' || state.phase === 'rally';
       refresh();
-      player.restrictShots(allowedShots(state));
+      syncShots(allowedShots(state));
       if (enabled) pollPad(now);
       Object.assign(command, commandFor(player.sample(now), state));
     },
     frame(state) {
       // Input events between renders must use the latest post-step phase.
-      if (!disposed) player.restrictShots(allowedShots(state));
+      if (!disposed) syncShots(allowedShots(state));
     },
     dispose() {
       if (disposed) return;

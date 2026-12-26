@@ -1,5 +1,6 @@
 """Optional Chromium smoke test. Run with Vite at localhost:5173 and Python Playwright."""
 import json
+from os import getenv
 from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as pw:
@@ -7,9 +8,17 @@ with sync_playwright() as pw:
     page = browser.new_page(has_touch=True, viewport={"width": 320, "height": 568})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto("http://127.0.0.1:5173/tests/controls/fixture.html")
+    port = int(getenv("CONTROLS_FIXTURE_PORT", "5173"))
+    page.goto(f"http://127.0.0.1:{port}/tests/controls/fixture.html")
     out = page.locator("output")
     page.get_by_text("Loop", exact=True).wait_for()
+    def available(*choices):
+        panel = page.locator(".tt-touch-shots button")
+        expect(panel).to_have_count(6)
+        expect(page.locator('.tt-touch-shots [aria-disabled="false"]')).to_have_text(list(choices))
+        assert panel.evaluate_all("""buttons => buttons.every(b =>
+          b.tabIndex === (b.getAttribute('aria-disabled') === 'true' ? -1 : 0))""")
+    available("Block", "Push", "Loop", "Drive", "Smash")
     def wait_for_power(active):
         page.wait_for_function("active => (JSON.parse(document.querySelector('pre').textContent).power > 0) === active",
                                arg=active)
@@ -23,6 +32,7 @@ with sync_playwright() as pw:
     wait_for_power(True)
     page.locator("select").select_option("ready")
     wait_for_power(False)
+    available("Serve")
     page.locator("select").select_option("rally")
     page.keyboard.up("k")
     page.locator("canvas").click()
@@ -243,7 +253,9 @@ with sync_playwright() as pw:
         assert json.loads(out.get_attribute("data-last"))["power"] == 0.76
     page.keyboard.down("Enter")
     wait_for_power(True)
-    page.keyboard.press("Tab")
+    # Serve is the last available button in ready. Remain in the document.
+    page.keyboard.press("Shift+Tab")
+    expect(page.get_by_role("button", name="Topspin")).to_be_focused()
     wait_for_power(False)
     page.keyboard.up("Enter")
     expect(out).to_have_text("2 strokes")

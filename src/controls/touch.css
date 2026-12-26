@@ -116,3 +116,8 @@
   width: auto;
   height: auto;
 }
+.tt-touch-shots button[aria-disabled="true"] {
+  background: rgba(9, 21, 34, .55);
+  color: #adbfce;
+  border-color: #7891a455;
+}
