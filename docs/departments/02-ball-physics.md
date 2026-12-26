@@ -592,3 +592,28 @@ point at tick 656 via Chromium keyboard input.
 Next, resolve a stress-test failure for simultaneous net and table
 pressure before submission. Sliding friction from one support can press
 the ball into the other, generating spurious contact pulses.
+
+## Contact 6 · simultaneous mesh and table pressure
+
+In 4,096 deterministic states with an initially supported ball or
+an arrival below 0.03 m/s, the previous solver exhausted 2,212 of
+8,192 runs. Supporting friction on one surface drove the ball through
+the other or briefly lifted it into a series of false impacts.
+
+Replace sequential pressure corrections at the seam with a joint
+iteration. Each face reacts to the current load from the other.
+Replace each old impulse instead of accumulating it again. Carry
+the tangential acceleration into the sweep, and settle both axes
+when an impact into an existing support leaves both normal speeds
+below the settling threshold. No event storage or ABI change.
+
+GCC and Wasm completed all 8,192 runs with no extra events, penetration
+over 10 nm or energy growth over 1e-10 J. A tick versus 16 splits gave
+a peak velocity difference of 0.001654 m/s or less. A separate local
+15,000-seed sweep no longer exhausted, but seven counts differed.
+
+Retested main cf14115 with the newer engine eb70eca and AI d25878e in
+an isolated build. Native and Wasm matched all 2,400 ticks, 24 events
+and three points. All three projected serve tracks passed. The browser
+completed a keyboard point at tick 687. Next, inspect those seven count
+differences across other split sizes.

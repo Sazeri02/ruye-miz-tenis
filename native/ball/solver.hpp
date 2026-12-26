@@ -80,8 +80,9 @@ struct Hit {
 // Search the minimum squared distance on the entire substep before looking
 // for first contact. Endpoints alone can both be outside a crossed collider.
 // Projection onto the finite rectangle includes cylindrical rims and corners.
+template<class Path>
 inline Hit sweep(State start, State end, double dt, const Air& air,
-                 const Rectangle& rect, bool isTable) {
+                 const Rectangle& rect, bool isTable, const Path& path) {
     if (!rect.overlaps(start.position, end.position, radius + 0.001)) return {};
     if (isTable && start.position.y < tableY) return {}; // no legal underside bounce
     auto delta = [&](State b) { return b.position - rect.nearest(b.position); };
@@ -110,11 +111,11 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
             double lo = 0;
             for (int i=0; i<24; ++i) {
                 double mid = (lo+hi)*0.5;
-                State b = flight(start,mid,air);
+                State b = path(mid);
                 if (dot(delta(b),b.velocity) < 0) lo = mid;
                 else hi = mid;
             }
-            if (gap(flight(start,hi,air)) >= 0) return {};
+            if (gap(path(hi)) >= 0) return {};
         }
         // Newton on signed clearance converges in one iteration for a
         // plane in uniform motion. Preserve a bracket for curved/grazing hits.
@@ -128,7 +129,7 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
             else hi = t;
             const double trial = approach > 0 ? t+(length-radius)*length/approach : hi;
             t = (i<10 && trial > lo && trial <= hi) ? trial : (lo+hi)*0.5;
-            at = flight(start,t,air);
+            at = path(t);
         }
     }
     Vector d = delta(at);
@@ -249,6 +250,39 @@ inline void support(State& b, Vector origin, const Rectangle& rect, double frict
     b.position = point + n*radius;
 }
 
+// At the table/mesh seam each friction reaction changes the load on
+// the other face. Solve both from the same unconstrained velocity.
+// Replacing the previous impulse avoids charging friction twice.
+inline bool seam(const State& b, double speed=1e-10) {
+    return std::abs(b.position.x)<halfWidth
+        && std::abs(b.position.y-tableY-radius)<2e-9
+        && std::abs(std::abs(b.position.z)-radius)<2e-9
+        && std::abs(b.velocity.y)<speed && std::abs(b.velocity.z)<speed;
+}
+
+inline void seamSupport(State& b, double dt, const Model& m) {
+    const double side = b.position.z<0 ? -1. : 1.;
+    const Vector up{0,1,0}, outward{0,0,side};
+    const State free = b;
+    Vector meshV{}, meshW{};
+    for (int i=0; i<24; ++i) {
+        State a{free.position,free.velocity+meshV,free.spin+meshW};
+        if (a.velocity.y<0) resolve(a,up,{0,m.table.friction});
+        b.velocity = a.velocity-meshV;
+        b.spin = a.spin-meshW;
+        const Vector v = b.velocity, w = b.spin;
+        if (side*v.z<0) resolve(b,outward,{0,m.mesh.friction});
+        const auto change = b.velocity-a.velocity;
+        meshV = b.velocity-v;
+        meshW = b.spin-w;
+        if (dot(change,change)<1e-24) break;
+    }
+    if (std::abs(b.velocity.y)<1e-10) b.velocity.y = 0;
+    if (std::abs(b.velocity.z)<1e-10) b.velocity.z = 0;
+    b.position.y = tableY+radius+std::max(0.,b.velocity.y)*dt*.5;
+    b.position.z = side*(radius+std::max(0.,side*b.velocity.z)*dt*.5);
+}
+
 } // namespace detail
 
 // Fixed tick in the game. Shorter intervals allow the engine to split at a
@@ -259,8 +293,9 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     double elapsed = 0;
     while (elapsed < dt) {
         double step = std::min(dt-elapsed, fixedStep*0.5);
-        const bool rolling = detail::supported(b,detail::table,m.air);
-        const bool onNet = detail::supported(b,detail::net,m.air);
+        const bool seam = detail::seam(b);
+        const bool rolling = seam || detail::supported(b,detail::table,m.air);
+        const bool onNet = seam || detail::supported(b,detail::net,m.air);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
         if ((rolling && detail::onRim(b.position,detail::table)) ||
             (onNet && detail::onRim(b.position,detail::net)))
@@ -275,6 +310,22 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             if (rolling) detail::support(at,origin,detail::table,m.table.friction);
             if (onNet) detail::support(at,origin,detail::net,netFriction);
         };
+        // Integrate the tangential effect of a sustained reaction on
+        // approach to the other face. Sample the same path during the
+        // root search, otherwise a sliding ball can hit while separating.
+        auto constrained = [&](State at, double time) {
+            const auto v = at.velocity;
+            constrain(at);
+            const auto adjust = (at.velocity-v)*(.5*time);
+            if (rolling && !detail::onRim(at.position,detail::table)
+                && std::abs(at.position.z+adjust.z)<halfLength)
+                at.position.z += adjust.z;
+            if (onNet && !detail::onRim(at.position,detail::net)
+                && at.position.y+adjust.y>tableY && at.position.y+adjust.y<netY)
+                at.position.y += adjust.y;
+            return at;
+        };
+        auto path = [&](double time) { return constrained(flight(b,time,m.air),time); };
         State end = flight(b,step,m.air);
         if (rolling || onNet) {
             const auto original = step;
@@ -282,9 +333,11 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             if (onNet) step = std::min(step,detail::faceExit(b,end,original,detail::net,m.air));
             if (step < original) end = flight(b,step,m.air);
         }
-        constrain(end);
-        auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true);
-        const auto net = onNet ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false);
+        if (seam && std::abs(end.position.x)<=halfWidth) {
+            detail::seamSupport(end,step,m);
+        } else if (rolling || onNet) end = constrained(end,step);
+        auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true,path);
+        const auto net = onNet ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false,path);
         if (net.time < hit.time) hit = net;
         if (hit.time > step) {
             b = end;
@@ -292,17 +345,21 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             continue;
         }
         if (out.count == out.contacts.size()) { out.exhausted = true; break; }
-        b = flight(b,hit.time,m.air);
+        b = path(hit.time);
         b.position = hit.centre;
-        constrain(b);
         elapsed += hit.time;
         const Vector before = b.velocity;
         detail::resolve(b,hit.normal,hit.kind == Impact::Table ? m.table :
                         hit.kind == Impact::Net ? m.mesh : m.tape);
+        constrain(b);
         // Suppress a train of tiny impacts when spin or gravity holds
         // the ball against a surface. Preserve free motion away from it.
         const double separatingSpeed = dot(b.velocity,hit.normal);
-        if (separatingSpeed < detail::settleSpeed &&
+        if ((rolling || onNet) && detail::seam(b,detail::settleSpeed)) {
+            b.position.y = tableY+radius;
+            b.position.z = std::copysign(radius,b.position.z);
+            b.velocity.y = b.velocity.z = 0;
+        } else if (separatingSpeed < detail::settleSpeed &&
             dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0) {
             b.velocity = b.velocity - hit.normal*separatingSpeed;
             // Sustained contacts have no rebound. A separation bias here

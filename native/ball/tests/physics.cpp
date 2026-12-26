@@ -400,6 +400,42 @@ void curvedSupport() {
     assert(peakSpeedError<5e-7);
 }
 
+void seamPressure() {
+    // Sample joint support and arrivals at either face, including both
+    // signs of mesh pressure. Use identical integer inputs on Wasm.
+    std::uint32_t sequence = 817;
+    auto sample = [&](double limit) {
+        sequence = sequence*1664525u + 1013904223u;
+        return limit*(sequence/2147483648.-1);
+    };
+    unsigned aborted = 0, changed = 0;
+    double peak = 0;
+    for (int i=0; i<4096; ++i) {
+        const double side = i%2 ? 1. : -1.;
+        const State start{{sample(.4),tableY+radius,side*radius},
+                          {sample(18),i%3==1 ? sample(.03) : 0,i%3==2 ? sample(.03) : 0},
+                          {sample(1100),sample(900),sample(900)}};
+        auto run = [&](int n, State& b) {
+            unsigned count = 0;
+            for (int j=0; j<n; ++j) {
+                const auto r = advance(b,{},fixedStep/n);
+                if (r.exhausted) { ++aborted; break; }
+                count += r.count;
+                assert(b.position.y>=tableY+radius-1e-8 && side*b.position.z>=radius-1e-8);
+                assert(mechanicalEnergy(b)<=mechanicalEnergy(start)+1e-10);
+            }
+            return count;
+        };
+        auto a = start, b = start;
+        const auto one = run(1,a), many = run(16,b);
+        changed += one!=many;
+        peak = std::max(peak,norm(a.velocity-b.velocity));
+    }
+    std::printf("Seam 4096 seeds, aborted %u event differences %u peak %.5g m/s\n",
+                aborted,changed,peak);
+    assert(!aborted && !changed && peak<.002);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -454,6 +490,7 @@ int main() {
     changingSlip();
     recapture();
     curvedSupport();
+    seamPressure();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
