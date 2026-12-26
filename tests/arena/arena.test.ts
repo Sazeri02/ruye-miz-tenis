@@ -491,6 +491,34 @@ describe('tournament venue', () => {
     expect(maxGap).toBeLessThan(0.00001)
     arena.dispose!()
   })
+  it('keeps compact necks below the shirt opening and the brow under the scalp', () => {
+    const { batch, arena } = mount(640)
+    const heads = batch('gallery-heads'),
+      jackets = batch('wardrobe-jacket'),
+      caps = batch('fabric-hair')
+    const m = new Matrix4(),
+      relative = new Matrix4(),
+      pos = new Vector3()
+    const skull = heads.geometry.attributes.position
+    let gap = -Infinity,
+      overlap = Infinity
+    for (let i = 0; i < heads.count; i++) {
+      heads.getMatrixAt(i, m)
+      jackets.getMatrixAt(i, relative)
+      relative.invert().multiply(m)
+      for (let j = 0; j < 4; j++) {
+        pos.fromBufferAttribute(skull, j).applyMatrix4(relative)
+        gap = Math.max(gap, pos.y - 0.45)
+      }
+      caps.getMatrixAt(i, relative)
+      relative.invert().multiply(m)
+      pos.fromBufferAttribute(skull, 16).applyMatrix4(relative)
+      overlap = Math.min(overlap, pos.y)
+    }
+    expect(gap).toBeLessThan(0)
+    expect(overlap).toBeGreaterThan(0)
+    arena.dispose!()
+  })
   it('preserves occupancy and cuts the triangle count on small screens', () => {
     const desktop = mount(),
       phone = mount(400)

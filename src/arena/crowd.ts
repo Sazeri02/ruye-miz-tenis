@@ -109,18 +109,8 @@ export function head() {
   compact.setIndex(triangles)
   compact.setAttribute('position', new Float32BufferAttribute(xyz, 3))
   compact.setAttribute('color', new Float32BufferAttribute(rgb, 3))
-  return faceDetails(compact, false)
+  return faceDetails(compact)
 }
-// At match distance, spend the same 20 triangles as the original
-// icosahedron on two rings at the cheek and brow. Include a tapered chin,
-// a forehead and a neck-facing lower pole. Smooth normals remove facets.
-export function galleryHead() {
-  return faceDetails(
-    roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.46, 0.47, 0], [0.5, -0.02]),
-    true,
-  )
-}
-
 // Both pivots stay at ±0.5. The domes extend a little past them so the
 // elbow remains joined even at the maximum applause angle.
 export function roundedLimb() {
@@ -366,7 +356,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         p.solid('jacket', 'wardrobe', tee, centre, size, rotation)
         p.solid(
           'gallery',
-          'face',
+          'complexion',
           face,
           [chinX, crest - 0.018, chinZ + 0.014],
           [0.182 + 0.014 * Math.cos(x * 5), 0.257, 0.211],
