@@ -41,6 +41,9 @@ export function createAthlete(
     hair: hair.finish('hair', 0.69, finish('hair')),
     eyes: eyes.finish('eyes', 0.27, finish('eye')),
   }
+  // This groom has geometric highlights along the locks. Reduce the
+  // secondary, broad highlight across the scalp under overhead lights.
+  meshes.hair.material.roughness = 0.73
   meshes.jersey.userData.cloth = 'jersey'
   meshes.shorts.userData.cloth = 'shorts'
   root.add(...Object.values(meshes))

@@ -104,3 +104,13 @@ The two kit designs are original. Source frame measurements are unavailable.
     and rear obliques show knit detail and the collar close-up revealed a
     tiny shoulder pinhole and bright hair sheen. Next, address these two
     defects and recheck deformation in the loaded pose.
+11. At 16f066b a tiny gap remained at each sleeve pole and the crown
+    highlighted almost white. Closed the poles with UV-local wedges, closed
+    the scalp, added combed relief and tuned hair roughness. The first cap
+    layout failed the seam test. The new wedges preserve a local texture
+    interval and all six character tests and 55 combined tests pass.
+    Compared `?rig&materials&face&angle=35` frames in Chromium at 500 × 700.
+    Blue-dominant pixels in the red shoulder region (44,598)–(72,620) fell
+    from eight to zero. In the crown region (225,91)–(295,114), the 95th
+    percentile of pixel mean RGB fell from 227 to 142 on a 0–255 scale.
+    Next, check high-rotation shoulder volume and arm anatomy.

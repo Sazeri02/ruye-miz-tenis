@@ -80,6 +80,31 @@ export class Surface {
       }
   }
 
+  /** Close a planar ring. Use a distinct centre UV in each wedge to
+   * avoid a triangle spanning the entire knit or a zero-area fan. */
+  closeTop(around = this.detail) {
+    const first = this.positions.length / 3 - around - Number(this.unwrap)
+    if (!this.unwrap) {
+      for (let i = 1; i < around - 1; i++)
+        this.indices.push(first, first + i, first + i + 1)
+      return
+    }
+    const center = new Vector3(),
+      temp = new Vector3()
+    for (let i = 0; i < around; i++)
+      center.add(temp.fromArray(this.positions, 3 * (first + i)))
+    center.divideScalar(around)
+    for (let i = 0; i < around; i++) {
+      const vertex = first + i
+      this.indices.push(vertex, vertex + 1, this.positions.length / 3)
+      this.positions.push(center.x, center.y, center.z)
+      this.coordinates.push((i + 0.5) / around, 1.008)
+      this.colors.push(...this.colors.slice(3 * vertex, 3 * vertex + 3))
+      this.joints.push(...this.joints.slice(4 * vertex, 4 * vertex + 4))
+      this.weights.push(...this.weights.slice(4 * vertex, 4 * vertex + 4))
+    }
+  }
+
   loft(
     rings: Ring[],
     weight: Weight | ((y: number, angle: number) => Weight),

@@ -185,6 +185,7 @@ export function body(
         return i > 8 ? dark : undefined
       },
     )
+    jersey.closeTop()
     if (side === 'right') gripHand(skin, k)
     else freeHand(skin, k)
     const leg = (y: number) =>

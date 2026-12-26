@@ -234,7 +234,10 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
       0.006 +
       v * 0.003 +
       (swept ? 0.013 : 0.006) * Math.max(front, 0) * Math.sin(v * Math.PI)
-    const margin = (v === 0 ? -0.004 : lift) * (1 - v ** 10)
+    const comb = Math.cos(
+      a * (hair.detail < 20 ? 13 : 23) - (swept ? 8 : -6) * v,
+    )
+    const margin = (v === 0 ? -0.004 : lift + comb * 0.0014) * (1 - v ** 10)
     const tilt = (swept ? 0.021 : -0.008) * v * v
     return [
       side * (w0 + (w1 - w0) * t + margin) + tilt,
@@ -251,9 +254,14 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     return [
       strand(a, v),
       'head',
-      v < 0.1 ? shade : Math.sin(31 * a + v * 7) > 0.7 ? shine : k.hair,
+      v < 0.1
+        ? shade
+        : Math.sin((hair.detail < 20 ? 13 : 31) * a - v * 7) > 0.7
+          ? shine
+          : k.hair,
     ]
   })
+  hair.closeTop(count)
   if (hair.detail < 20) return
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2
@@ -261,7 +269,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     const radii: number[] = []
     const bias = 0.5 + 0.5 * Math.sin(i * 43)
     for (let j = 0; j <= 9; j++) {
-      const v = 0.025 + j * 0.102
+      const v = 0.018 + j * (0.103 + 0.004 * bias)
       const angle =
         a + (swept ? 0.51 : -0.22) * v + 0.019 * Math.sin(i * 45 + 7 * v)
       path.push(strand(angle, v))

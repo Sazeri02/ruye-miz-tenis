@@ -191,7 +191,10 @@ it('joins cylindrical knit panels with equal normals and a clean UV wrap', () =>
     const g = mesh.geometry
     const { uv, position, normal } = g.attributes
     expect(uv.count).toBe(position.count)
-    for (let i = 0; i < uv.count; i += 25) {
+    let seams = 0
+    for (let i = 0; i < uv.count; i++) {
+      if (uv.getY(i) > 1 || uv.getX(i) !== 0) continue
+      seams++
       const end = i + 24
       expect(uv.getX(i)).toBe(0)
       expect(uv.getX(end)).toBe(1)
@@ -201,6 +204,7 @@ it('joins cylindrical knit panels with equal normals and a clean UV wrap', () =>
         expect(left.distanceTo(right)).toBeLessThan(1e-6)
       }
     }
+    expect(seams).toBeGreaterThan(20)
     const indices = g.index!.array
     for (let i = 0; i < indices.length; i += 3) {
       const us = [
