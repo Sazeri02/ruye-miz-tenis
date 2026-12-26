@@ -105,3 +105,14 @@ interior or rejected projections, with 1,041 clipped rays per side. Blade
 shape is outside this centre-only test. Native, Node WASM, Chromium WASM,
 the combined release replay and the keyboard drive/stop check passed.
 Next, quantify gait chatter with noisy analog input.
+
+### 7 · Analog stability
+
+At b5911dd, alternating ±0.004 on steady 0.45, 0.70 and 0.90 commands
+switched gait on all 85 sampled ticks, with an 8.064 m/s² acceleration
+peak. Smooth small desired-velocity fluctuations above walking threshold.
+Bypass the filter on release and large changes. The same input now causes
+zero changes, peaks at 0.602 m/s² and brakes at 14 m/s² on the release tick
+for all three speeds. Turn overshoot fell to 2.497 mm. The original sprint,
+native/WASM suites, combined replay and Chromium keyboard test pass. Next,
+validate prediction of the reachable time window during a moving approach.

@@ -122,9 +122,18 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double x = std::clamp(finite(input.moveX), -1., 1.);
   const double z = std::clamp(finite(input.moveZ), -1., 1.);
   const double scale = std::max(1., norm(x, z));
-  double vx = constrain(lateral * x / scale, p.x, -width, width);
-  double vz = s * constrain((s * z > 0 ? retreat : toward) * s * z / scale,
-                                  s * p.z, endLine, depth);
+  // Smooth small stick fluctuations at cruising speed. Intent changes,
+  // release, low-speed placement and boundary braking stay immediate.
+  const Vec3 raw{lateral * x / scale, 0, (s * z > 0 ? retreat : toward) * z / scale};
+  const double change = norm(raw.x - m.driveRequest.x, raw.z - m.driveRequest.z);
+  if (change < .045 && norm(raw.x, raw.z) > .25) {
+    m.driveRequest.x += (raw.x - m.driveRequest.x) * Dt / .03;
+    m.driveRequest.z += (raw.z - m.driveRequest.z) * Dt / .03;
+  } else {
+    m.driveRequest = raw;
+  }
+  double vx = constrain(m.driveRequest.x, p.x, -width, width);
+  double vz = s * constrain(s * m.driveRequest.z, s * p.z, endLine, depth);
   const Vec3 v = m.velocity;
   const double speed = norm(v.x, v.z);
 
@@ -174,7 +183,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
 
   const double lateralSpeed = std::abs(m.velocity.x);
   if (m.splitTicks) m.gait = Gait::split;
-  else if (stopping && speed > .12) m.gait = Gait::brake;
+  else if (stopping && speed > .12 && norm(vx - v.x, vz - v.z) > .045)
+    m.gait = Gait::brake;
   else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
   else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
 

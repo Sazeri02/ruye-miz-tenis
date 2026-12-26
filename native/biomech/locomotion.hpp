@@ -12,6 +12,7 @@ enum class Support { both, left, right, flight };
 struct Motion {
   Vec3 velocity{};
   Vec3 acceleration{};
+  Vec3 driveRequest{};   // filtered desired velocity, included in rollback
   Gait gait{};
   Support support{};       // primary load-bearing foot
   double stepPhase{};      // [0, 1) within one support interval

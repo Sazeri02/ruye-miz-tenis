@@ -111,6 +111,27 @@ void boundarySteering() {
   std::printf("240000 ticks, peak acceleration %.6f m/s^2\n", peak);
 }
 
+void analogStability() {
+  for (double axis : {.45, .7, .9}) {
+    Motion m{};
+    PlayerState p = athlete();
+    p.position.x = -1.5;
+    double peak = 0;
+    for (int i = 1; i <= 205; ++i) {
+      const auto previous = m.gait;
+      step(m, p, 0, {axis + ((i % 2) ? .004 : -.004)});
+      if (i > 120) {
+        assert(m.gait == previous && m.gait != Gait::brake);
+        peak = std::max(peak, std::abs(m.acceleration.x));
+      }
+    }
+    assert(peak < .65 && std::abs(m.velocity.x - 4.2 * axis) < .002);
+    step(m, p, 0, {});
+    assert(m.gait == Gait::brake && m.acceleration.x < -13.99);
+    std::printf("analog %.2f peak %.3f m/s^2, release %.3f\n", axis, peak, m.acceleration.x);
+  }
+}
+
 void weightTransfer() {
   for (double axis : {.45, 1.}) {
     PlayerState a = athlete(), b = athlete(-2);
@@ -224,6 +245,7 @@ int main() {
   targets();
   retarget();
   boundarySteering();
+  analogStability();
   weightTransfer();
   splitFlight();
   reachGrid();
