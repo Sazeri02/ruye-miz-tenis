@@ -227,3 +227,20 @@ export function profileFrame(changes?: RenderOptions) {
   stack.present();
   return stack.stats();
 }
+
+// Twelve poses cross a drawing pixel of vertical camera motion. At each
+// pose keep geometry identical between the two live draws and the reference.
+export function motionFrame(phase: number, mode: 'raw' | 'reference' | 'live') {
+  const locked = mode === 'reference';
+  stack.configure({ temporal: locked, smoothing: mode === 'raw' ? 0 : .65 });
+  broadside(camera, innerWidth, innerHeight);
+  camera.position.z = .26;
+  camera.lookAt(0, TABLE.height, 0);
+  camera.setViewOffset(innerWidth, innerHeight, 0, -.095 * innerHeight + phase / 12, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+  ball.position.z = .645 - phase * .011;
+  ball.position.y = 1.04 - phase * .0015;
+  for (let i = 0; i < (locked ? 8 : 1); ++i) stack.present(locked ? phase : undefined);
+  const p = ball.position.clone().project(camera);
+  return { ...stack.stats(), x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
+}

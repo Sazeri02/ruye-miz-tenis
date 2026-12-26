@@ -97,7 +97,29 @@ try {
   assert.equal(info.fallback, fault ? 'no-depth' : null);
   assert.ok(info.hdr);
   assert.ok(info.triangles > 1000);
-  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'app.png' });
+  // A submitted frame can be replaced during a hot reload. Verify the
+  // composited centre of the game independently of the scene counters.
+  async function inspectFrame(name) {
+    const png = await page.screenshot(process.env.CAPTURE ? { path: process.env.CAPTURE + name + '.png' } : {});
+    const range = await page.evaluate(async data => {
+      const frame = new Image();
+      frame.src = 'data:image/png;base64,' + data;
+      await frame.decode();
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.drawImage(frame, 280, 184, 400, 236, 0, 0, 200, 118);
+      const pixels = ctx.getImageData(0, 0, 200, 118).data;
+      let lo = 255, hi = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const y = .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
+        lo = Math.min(lo, y);
+        hi = Math.max(hi, y);
+      }
+      return hi - lo;
+    }, png.toString('base64'));
+    console.log(name, 'central luminance range', range);
+    assert.ok(range > 80, 'Expected a visible court in the composited game frame');
+  }
+  await inspectFrame('app');
   if (fault) {
     const canvas = page.locator('canvas[data-tick]');
     await canvas.evaluate(c => new Promise((resolve, reject) => {
@@ -116,7 +138,7 @@ try {
     assert.equal(restored.occlusion, .55);
     assert.equal(restored.fallback, null);
     assert.ok(restored.triangles > 1000);
-    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'restored.png' });
+    await inspectFrame('restored');
   }
   assert.deepEqual(errors, []);
 } finally {

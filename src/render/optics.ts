@@ -105,7 +105,12 @@ const finish = radiance + contactPass + /* glsl */ `
       vec3 mean = .25 * (nw + se + ne + sw);
       vec3 delta = abs(nw - se) + abs(ne - sw);
       float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
-      float weight = smoothing * mix(1., .17, smoothstep(.3, .9, edge));
+      // Protect a compact white highlight but reconstruct dimmer
+      // high-contrast edges more aggressively at native resolution.
+      vec3 sampleLight = gl_FragColor.rgb;
+      float white = min(sampleLight.r, min(sampleLight.g, sampleLight.b));
+      float keep = max(smoothstep(.75, 1.4, white), resample);
+      float weight = smoothing * mix(1., mix(.43, .17, keep), smoothstep(.3, .9, edge));
       vec3 filtered = mix(gl_FragColor.rgb, mean, weight);
       if (resample > 0.) {
         // Browser enlargement adds another low-pass filter. Restore contrast
