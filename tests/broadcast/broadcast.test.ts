@@ -553,3 +553,24 @@ it.each([[640, 540], [1024, 768], [1280, 1024]])('preserves a broadcast axis at 
   live.frame(state(1))
   expect(live.shot).toBe('wide')
 })
+
+it('balances the down-table view above the large score and clears its lens shift on a cut', () => {
+  const score = { top: 414 / 540, bottom: 518 / 540, right: 277 / 640 }
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  for (let i = 0; i <= 60; ++i) {
+    const near = subjects[0].position
+    near.x = -i / 30
+    near.z = 1.9 + i / 30
+    const camera = rig.frame({ shot: 'wide', subjects, score }, 640 / 540)
+    for (const dx of [-0.46, 0.46]) {
+      const shoe = new Vector3(near.x + dx, 0, near.z + 0.22).project(camera)
+      expect((1 - shoe.y) / 2).toBeLessThan(score.top - 0.0179)
+    }
+    const crown = new Vector3(0, 1.95, -1.92).project(camera)
+    expect(crown.y).toBeLessThan(0.84)
+  }
+  const cue = { shot: 'sideline' as const, subjects }
+  const restored = rig.frame(cue, 16 / 9)
+  expect(restored.projectionMatrix.equals(new BroadcastRig().frame(cue, 16 / 9).projectionMatrix)).toBe(true)
+})

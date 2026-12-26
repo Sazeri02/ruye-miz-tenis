@@ -270,3 +270,7 @@ At 740×320 with large text and A+S held, the left athlete's face vanished behin
 ## Tablet framing 1 · Landscape composition
 
 The automatic 640×540 down-table view hid part of the near athlete under a large score during an A+S retreat. The ball was difficult to distinguish from the hand at rest, although the ray checks were clear. Use the existing broadcast mount at aspect 1.15 and above. Inspected the new 640×540 large-type ready pose and tick 141 through the same keyboard movement. Both athletes, the toss hand and shoes remained visible. The projected table exceeded 35% frame width across three tablet layouts. 52 tests passed. Next protect the explicit down-table view independently.
+
+## Tablet framing 2 · Lower score clearance
+
+In the explicit court view the larger score covered the left shoe and hip at tick 141. Balance clearance between top and bottom with a Three.js view offset, preserving the down-table axis. Clear it on return to another camera. Inspected the 640×540 large-type ready pose and the same retreat at tick 141. The near shoe ended around row 391, above the board starting at 414, and both full-body outlines were visible on retreat. All 53 tests passed including 61 down-table poses and exact projection restoration on a cut. Next check the upper score on short and portrait screens.

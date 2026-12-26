@@ -51,6 +51,8 @@ export class BroadcastRig {
 
   private shoulder = new Vector3()
   private following = false
+  private shifted = false
+  private readonly framing = { ...margins }
   private extraTilt = 0
   private previousAspect = 0
   private previousTangent = 0
@@ -67,6 +69,19 @@ export class BroadcastRig {
   frame(cue: CameraCue, aspect: number, safe: Insets = margins): PerspectiveCamera {
     const camera = this.camera
     if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
+    let rise = 0
+    if (cue.shot === 'wide' && cue.score && cue.score.top > 0.5) {
+      // Move the optical centre instead of pitching the court. Balance
+      // the extra bottom clearance across the two halves of the lens.
+      const bottom = MathUtils.clamp(1 - cue.score.top + 0.018, safe.bottom, 0.4)
+      rise = Math.max(0, (bottom - safe.bottom) / 2)
+      const adjusted = this.framing
+      adjusted.top = safe.top + rise
+      adjusted.bottom = bottom - rise
+      adjusted.left = safe.left
+      adjusted.right = safe.right
+      safe = adjusted
+    }
     const eye = camera.position
     const aim = this.target
     const side = this.end
@@ -246,7 +261,13 @@ export class BroadcastRig {
       this.previousAspect = 0
     }
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
-    camera.updateProjectionMatrix()
+    if (rise) {
+      camera.setViewOffset(camera.aspect, 1, 0, rise, camera.aspect, 1)
+      this.shifted = true
+    } else if (this.shifted) {
+      camera.clearViewOffset()
+      this.shifted = false
+    } else camera.updateProjectionMatrix()
     return camera
   }
 }
