@@ -24,3 +24,15 @@ sequence audition preserved the −15.1 dBFS net peak and brought the
 bounce contrast up to 12.0 dB. The 45 audio checks and type check passed.
 Running `node tests/audio/stream.mjs net` through the integrated entry
 matched all ten contacts. Next separate tape and mesh articulation.
+
+## 3 · Tape
+
+V1 reports both collisions as net and provides the ball centre. Crossfade
+a new short bound-edge and shell model near the supplied net height.
+A cache test initially rejected the separate layer. It now verifies both
+keys and the tape samples within the same 768 KiB budget (61 layers,
+760320 bytes). All 46 checks and the type check passed. In the integrated
+`tape` route, ArrowUp + U at 1720 ms gave a 98.36% tape mix at tick 497.
+The equal-speed audition shifted centroid from 907 to 2079 Hz, but RMS
+fell to −50.0 dBFS just below the tape endpoint of −49.5 dBFS. Next
+correct the mismatch across partial and full clips.

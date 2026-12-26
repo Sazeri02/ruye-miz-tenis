@@ -91,7 +91,14 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
     case 'paddle': return { ...base, cue: 'racket', gain }
     case 'table': return { ...base, cue: 'table', gain: gain * 0.76 }
     case 'floor': return { ...base, cue: 'floor', gain: gain * 0.5 }
-    case 'net': return { ...base, cue: 'net', gain: gain * 0.48 }
+    case 'net': {
+      // The solver reports the ball centre for both mesh and top tape.
+      // Crossfade across the top half-radius to avoid a binary timbre jump.
+      const top = TABLE.height + TABLE.netHeight
+      const t = clamp((position.y - top) / TABLE.ballRadius + 0.5, 0, 1)
+      const tape = t * t * (3 - 2 * t)
+      return { ...base, cue: 'net', hardness: tape, gain: gain * (0.48 + 0.13 * tape) }
+    }
     case 'let': return { ...base, cue: 'ui', gain: 0.14, pan: 0, rate: 0.86 }
   }
 }

@@ -185,6 +185,17 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
       break;
     }
     case 'net':
+      // The bound top edge carries a taut snap and a short shell tick.
+      // Match the low panel mode to the mesh layer for intermediate hits.
+      if (hard) {
+        mode(out, 178 + random() * 18, 0.012, 0.13);
+        mode(out, 745 + random() * 60, 0.0081, 0.28);
+        mode(out, 1630 + random() * 70, 0.0055, 0.24, 0.00022);
+        mode(out, 3220 + random() * 80, 0.0029, 0.41);
+        burst(out, random, 0, 0.0026, 0.81, 0.25);
+        burst(out, random, 0.0036, 0.0046, 0.27, 0.17);
+        break;
+      }
       mode(out, 178 + random() * 18, 0.0145, 0.29);
       mode(out, 566, 0.008, 0.22);
       for (let i = 0; i < 6; i++) {
@@ -260,7 +271,7 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
 }
 
 export function clipKey(cue: Cue, hard: boolean, variation: number) {
-  const layers = cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe'
+  const layers = cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe' || cue === 'net'
   return cue + (layers && hard ? '+' : '') + variation
 }
 

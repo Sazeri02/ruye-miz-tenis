@@ -75,13 +75,16 @@ it('uses angular change instead of absolute spin and consumes it only once', () 
 it('bounds worker memory and matches immediate playback during startup', async () => {
   const { clipKey, renderBank, synthesize } = await import('../../src/audio/synthesis')
   const bank = renderBank()
-  expect(bank.size).toBe(56)
+  expect(bank.size).toBe(61)
   let bytes = 0
   for (const data of bank.values()) bytes += data.byteLength
   expect(bytes).toBeLessThan(768 * 1024)
   const expected = synthesize('racket', 3659 + 4232 * 4, true)
   expect(bank.get(clipKey('racket', true, 4))!.every((v, i) => v === expected[i])).toBe(true)
-  expect(clipKey('net', true, 1)).toBe(clipKey('net', false, 1))
+  expect(clipKey('net', true, 1)).not.toBe(clipKey('net', false, 1))
+  expect(clipKey('brush', true, 1)).toBe(clipKey('brush', false, 1))
+  const tape = synthesize('net', 3659 + 4232, true)
+  expect(bank.get(clipKey('net', true, 1))!.every((v, i) => v === tape[i])).toBe(true)
   expect(clipKey('shoe', true, 1)).not.toBe(clipKey('shoe', false, 1))
 })
 

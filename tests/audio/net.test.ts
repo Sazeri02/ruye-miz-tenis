@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { contact } from '../../src/audio/court'
 import { BANK_RATE, synthesize } from '../../src/audio/synthesis'
 
 it('lets a mesh rustle clear the following bounce within sixteen ticks', () => {
@@ -11,5 +12,23 @@ it('lets a mesh rustle clear the following bounce within sixteen ticks', () => {
     }
     expect(energy(0)).toBeGreaterThan(0.04)
     expect(energy(0.05)).toBeLessThan(energy(0) * 0.001)
+  }
+})
+
+it('blends mesh into top binding and preserves the original event geometry', () => {
+  function sample(y: number) {
+    return contact({ kind: 'net', speed: 5.11, position: { x: 0.55, y, z: 0.018 }, side: 0, tick: 497 })!
+  }
+  expect(sample(0.816).hardness).toBe(0)
+  expect(sample(0.9125).hardness).toBeCloseTo(0.5)
+  expect(sample(0.921).hardness).toBeGreaterThan(0.98)
+  expect(sample(0.921).gain).toBeGreaterThan(sample(0.816).gain)
+  for (let n = 0; n < 5; n++) {
+    const roughness = (tape: boolean) => {
+      const signal = synthesize('net', 3659 + n * 4232, tape)
+      const power = signal.reduce((s, v) => s + v * v, 0)
+      return signal.reduce((s, v, i) => s + (v - (signal[i - 1] ?? 0)) ** 2, 0) / power
+    }
+    expect(roughness(true)).toBeGreaterThan(roughness(false) * 1.1)
   }
 })
