@@ -722,3 +722,14 @@ then all 38 match tests passed. All 20 full matches per build preserved
 the loss totals. On the combined candidate 209 of 260 failed short-serve
 follow-ups bounced on the player's own half without touching the net.
 Next, check whether changes to stroke, effort and timing can avoid it.
+
+## Third-ball feedback 4 · Vary depth, hold and delay
+
+Sweep 360 combinations on eight opening seeds. Keep another 80 seeds
+for comparison. The baseline offered no playable replies to a short
+tap. On the engine/AI candidate, a deeper block held for 120 ms and
+released 30 ticks after the near bounce landed one of seven calibration
+feeds. On 69 unseen playable feeds it landed 15 compared with zero
+for a neutral block held for 60 ms and released on tick 35. This
+comparison changes three variables together. Next, isolate them and
+check the real keyboard timing before offering advice.

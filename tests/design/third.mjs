@@ -93,6 +93,41 @@ try {
     console.info({ name, early, faults, contacts: afterBounce.length, bounceTicks: range(afterBounce), replyTicks: range(afterReply) })
   }
   console.info('Offsets in ms', [15, 25, 35, 45].map(ticks => Math.round(ticks * 1000 / HZ)))
+  if (process.argv.includes('--search')) {
+    const serve = shot('Space', ['ArrowDown'], 0, 'ready')
+    const tests = []
+    for (const code of ['KeyU', 'KeyL', 'KeyJ', 'KeyK', 'KeyI']) {
+      for (const aim of [[], ['ArrowUp'], ['ArrowDown']]) {
+        for (const hold of [0, 120, 300]) {
+          const stroke = shot(code, aim, hold, 'rally')
+          for (const delay of [1, 5, 10, 15, 20, 30, 40, 50]) {
+            let landed = 0, fed = 0
+            for (let i = 0; i < 8; i++) {
+              const t = run(i * 2, serve, stroke, delay)
+              if (t.result === 'noFeed' || t.result === 'let') continue
+              fed++
+              if (t.result === 'target' || t.result === 'outside') landed++
+            }
+            tests.push({ code, aim, hold, delay, landed, fed })
+          }
+        }
+      }
+    }
+    tests.sort((a, b) => b.landed - a.landed)
+    console.table(tests.slice(0, 8))
+    const winner = tests[0]
+    const stroke = shot(winner.code, winner.aim, winner.hold, 'rally')
+    let fed = 0, landed = 0, baseline = 0
+    for (let i = 8; i < 88; i++) {
+      const t = run(i * 2, serve, stroke, winner.delay)
+      const control = run(i * 2, serve, shot('KeyU', [], 60, 'rally'), 35)
+      if (t.result === 'noFeed' || t.result === 'let') continue
+      fed++
+      if (t.result === 'target' || t.result === 'outside') landed++
+      if (control.result === 'target' || control.result === 'outside') baseline++
+    }
+    console.info({ fed, landed, baseline })
+  }
   coach.dispose()
 } finally {
   await server.close()
