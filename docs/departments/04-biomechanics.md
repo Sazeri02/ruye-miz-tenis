@@ -745,3 +745,8 @@ at tick 510 had 51. Grip error and planted slip stayed below 0.01 mm
 and no jersey vertex entered the blade. The cross-body pose visibly
 kept the blade farther in front. Next, measure the release of the
 wrist roll as the player returns to guard.
+
+### 2 · Wrist release at the guard transition
+
+The first neutral target could drive a 22.53° roll in one 240 Hz update. In 1,520 native left/right drive trials, ease extension toward neutral over 15 ticks. Peak guard palm speed fell 13.57 → 8.05 m/s and the largest consecutive velocity difference fell 13.39 → 7.21 m/s. Its 95th percentile rose from 0.36 to 0.43 m/s. Palm sampled 130 mm along the handle. The actual 640×360 keyboard trial (drive tick 500, point tick 534) showed the hand still low beside the table edge at the start of recovery. Across 39 browser samples there were 60 planted pairs, grip error and planted slip below 0.01 mm, no embedded jersey samples. Mirrored guard tests and integrated checkpoint checks passed. Next inspect the separate peak at stroke onset.
+

@@ -544,7 +544,32 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
             obstructed, bodyLimited};
   };
+  // The neutral guard is also the wrist-roll cue. After a return
+  // gradually release the current extension so the hand cannot
+  // rotate through the handle faster than the blade travels.
+  bool easing = false;
+  double effort = 0;
+  if (m.strokeTicks > 0 && m.strokeTicks < returnRecovery && !m.service &&
+      std::isfinite(player.paddle.x) && std::isfinite(player.paddle.y) &&
+      std::isfinite(player.paddle.z) &&
+      std::abs(requested.x - p.x - s * .31) < 1e-9 &&
+      std::abs(requested.y - 1.) < 1e-9 &&
+      std::abs(requested.z - p.z + s * .35) < 1e-9) {
+    const double t = std::min(1., (returnRecovery - m.strokeTicks) / 15.);
+    const double release = t * t * (3 - 2 * t);
+    const auto start = player.paddle;
+    effort = project(requested).effort;
+    easing = release < 1. && (std::abs(start.x - requested.x) > 1e-9 ||
+             std::abs(start.y - requested.y) > 1e-9 || std::abs(start.z - requested.z) > 1e-9);
+    requested.x = start.x + release * (requested.x - start.x);
+    requested.y = start.y + release * (requested.y - start.y);
+    requested.z = start.z + release * (requested.z - start.z);
+  }
   Reach output = project(requested);
+  if (easing) {
+    output.effort = effort;
+    output.reachable = false;
+  }
   const Vec3 result = output.closest;
   // The blade follows a speed-limited line toward the new target.
   // Clearance along that line is piecewise linear. Visit its four

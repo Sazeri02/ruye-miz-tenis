@@ -814,6 +814,24 @@ void lowStance() {
   assert(!m.recoveringGrip && m.compression < .001 && m.stanceWidth < .58);
 }
 
+void guardRelease() {
+  for (int side : {0, 1}) {
+    const double s = side ? -1. : 1.;
+    auto p = athlete(s * 1.72);
+    p.paddle = {-.32 * s, .86, 1.42 * s};
+    Motion m{};
+    const Vec3 guard{.31 * s, 1., 1.37 * s};
+    m.strokeTicks = 22;
+    const auto first = reach(m, p, side, guard);
+    assert(!first.reachable && !first.obstructed);
+    assert(std::abs(first.closest.x - p.paddle.x) < .01);
+    assert(reach(m, p, side, first.closest).reachable);
+    m.strokeTicks = 8;
+    const auto final = reach(m, p, side, guard);
+    assert(final.reachable && std::abs(final.closest.x - guard.x) < 1e-9);
+  }
+}
+
 void lowPickup() {
   auto p = athlete(1.61);
   Motion m{};
@@ -1060,6 +1078,7 @@ int main() {
   forecastTiming();
   edgeContinuity();
   lowStance();
+  guardRelease();
   lowPickup();
   lowRecovery();
   crossBodyRecovery();
