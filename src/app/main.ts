@@ -44,7 +44,7 @@ async function boot() {
       loop.setPaused(paused)
       canvas.dataset.paused = String(paused)
     },
-    restart() { loop.restart() }
+    restart(seed?: number) { loop.restart(seed) }
   }
   let raf = 0
   const controller = new AbortController()

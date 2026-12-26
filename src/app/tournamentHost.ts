@@ -2,7 +2,7 @@ import type { StudioContext, StudioModule } from '../contracts'
 
 interface Actions {
   setPaused(value: boolean): void
-  restart(): void
+  restart(engineSeed?: number): void
 }
 interface Match {
   id: string

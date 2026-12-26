@@ -69,3 +69,24 @@ test('menu remains responsive without ticks and rematch resets between frames', 
   expect(frames).toEqual([0, 4, 4, 4, 4, 8, 0])
   expect(calls).toBe(0)
 })
+
+test('fixture seed is applied once at the frame boundary and never leaks to exhibition', () => {
+  const resets: number[] = []
+  const loop = createLoop({
+    reset(seed) {
+      resets.push(seed)
+      return decode(packet()).state
+    },
+    step() { throw new Error('Should remain paused') },
+  }, [], 7)
+  loop.setPaused(true)
+  loop.restart(0xffffffff)
+  expect(resets).toEqual([7])
+  loop.advance(0)
+  loop.advance(100)
+  loop.restart(0)
+  loop.advance(200)
+  loop.restart()
+  loop.advance(300)
+  expect(resets).toEqual([7, 0xffffffff, 0, 7])
+})

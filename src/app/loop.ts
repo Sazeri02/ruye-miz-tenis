@@ -10,7 +10,7 @@ export function createLoop(engine: Engine, modules: StudioModule[], seed: number
   let fraction = 0
   let last: number | undefined
   let paused = false
-  let restarting = false
+  let restartSeed: number | undefined
   return {
     pause() { last = undefined },
     setPaused(value: boolean) {
@@ -19,13 +19,13 @@ export function createLoop(engine: Engine, modules: StudioModule[], seed: number
     },
     // UI may request a rematch while iterating frame hooks. Reset only
     // between frames, so every module observes the same match boundary.
-    restart() { restarting = true },
+    restart(nextSeed = seed) { restartSeed = nextSeed },
     advance(ms: number) {
-      if (restarting) {
-        state = engine.reset(seed)
+      if (restartSeed !== undefined) {
+        state = engine.reset(restartSeed)
         last = undefined
         fraction = 0
-        restarting = false
+        restartSeed = undefined
       }
       // Work in absolute microseconds to avoid rounding each frame separately.
       const now = Math.round(ms * 1000)
