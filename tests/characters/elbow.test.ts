@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 import { elbowCrossings } from './flexion'
 import { it, expect } from 'vitest'
 import { createAthlete } from '../../src/characters'
@@ -184,4 +184,37 @@ it('maintains separation with rapid forearm roll on the balance arm', () => {
     }
   }
   player.dispose()
+})
+
+it('keeps the folded crease stationary when rolling about a fixed forearm', () => {
+  for (const level of ['match', 'compact'] as const) {
+    const player = createAthlete(0, level)
+    const { leftLowerArm: elbow, leftHand: hand } = player.bones
+    const swing = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -2.22)
+    const axis = hand.position.clone().normalize()
+    const mesh = player.meshes.skin,
+      p = mesh.geometry.attributes.position
+    const ring: number[] = []
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getY(i) - 1.137) < 1e-5 && p.getX(i) > 0.14) ring.push(i)
+    }
+    expect(ring.length).toBe(level === 'match' ? 24 : 16)
+    const rest = ring.map(() => new Vector3())
+    const point = new Vector3()
+    let drift = 0
+    for (let n = 0; n <= 24; n++) {
+      elbow.quaternion
+        .setFromAxisAngle(axis, (n * Math.PI) / 12)
+        .premultiply(swing)
+      player.root.updateMatrixWorld(true)
+      ring.forEach((id, i) => {
+        mesh.getVertexPosition(id, point)
+        if (!n) rest[i].copy(point)
+        drift = Math.max(drift, point.distanceTo(rest[i]))
+      })
+    }
+    console.info(level, 'crease drift', drift)
+    expect.soft(drift).toBeLessThan(0.0001)
+    player.dispose()
+  }
 })

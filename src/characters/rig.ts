@@ -118,8 +118,11 @@ export function bindRig(root: Group) {
     arm.parent!.add(helper)
     return { arm, helper, fraction }
   }
+  const shoulders = sides.map((side) =>
+    support(bones[`${side}UpperArm`], `${side}Deltoid`),
+  )
   const supports = [
-    ...sides.map((side) => support(bones[`${side}UpperArm`], `${side}Deltoid`)),
+    ...shoulders,
     ...sides.map((side) => support(bones[`${side}LowerArm`], `${side}Elbow`)),
     ...sides.map((side) =>
       support(bones[`${side}LowerArm`], `${side}ElbowUpper`, 0.25),
@@ -131,7 +134,6 @@ export function bindRig(root: Group) {
   const bend = new Vector3(),
     axis = new Vector3()
   const swing = new Quaternion()
-  const shoulders = supports.slice(0, sides.length)
   const flexors = sides.map((side, index) => {
     const joint = bones[`${side}LowerArm`]
     const points = supports.filter((s) => s.arm === joint)
@@ -148,11 +150,8 @@ export function bindRig(root: Group) {
     for (const { arm, helper, fraction } of shoulders) {
       helper.position.copy(arm.position)
       // Fade the bisector at the antipode where its two paths exchange.
-      const t = MathUtils.lerp(
-        fraction > 0.5 ? 1 : 0,
-        fraction,
-        MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15),
-      )
+      const t =
+        fraction * MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15)
       helper.quaternion.identity().slerp(arm.quaternion, t)
     }
     // In a tight fold, the centre lines of the two limb segments pass
@@ -177,16 +176,12 @@ export function bindRig(root: Group) {
       // Half the difference between the two outgoing unit directions
       // is the sine of half the opening angle, independent of axial twist.
       const sep = 0.5 * bend.length()
-      // Axial roll can bring a forearm ridge into the biceps even when
-      // the two bones have enough clearance. Limit compensation to folds.
-      const roll =
-        MathUtils.smoothstep(sep - Math.abs(joint.quaternion.w), 0.06, 0.33) *
-        (1 - MathUtils.smoothstep(sep, 0.48, 0.65))
+      // Drive clearance by fold alone. Roll of the paddle frame must
+      // not pump the elbow outwards while the forearm axis is still.
       const load = Math.min(
         0.07,
         Math.max(0, 0.082 - 0.132 * sep) +
-          0.02 * (1 - MathUtils.smoothstep(sep, 0.28, 0.43)) +
-          0.013 * roll,
+          0.02 * (1 - MathUtils.smoothstep(sep, 0.28, 0.43)),
       )
       if (load <= 0) continue
       bend.normalize()
