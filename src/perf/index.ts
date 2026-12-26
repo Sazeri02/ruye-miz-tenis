@@ -70,6 +70,7 @@ export class FrameProfiler {
   private readonly intervals: Samples;
   private readonly submissions: Samples;
   private lastSubmission = NaN;
+  private adapting = true;
   private readonly cpu: Samples;
   private readonly simulation: Samples;
   private readonly gpu: Samples;
@@ -138,16 +139,21 @@ export class FrameProfiler {
   }
 
   /** Set submitted=false on update-only callbacks. Submission is not scanout. */
-  sample(now: number, info?: RenderCounters, submitted = true) {
+  sample(now: number, info?: RenderCounters, submitted = true, adapt = true) {
     if (now > this.previous) this.intervals.add(now - this.previous);
     this.previous = now;
+    if (!adapt && this.adapting) {
+      this.quality.interrupt();
+      this.adapting = false;
+    }
     if (!submitted) return;
     if (now > this.lastSubmission) {
       const delta = now - this.lastSubmission;
       this.submissions.add(delta);
-      this.quality.observe(delta);
+      if (adapt && this.adapting) this.quality.observe(delta);
     }
     this.lastSubmission = now;
+    this.adapting = adapt;
     if (info) {
       this.calls.add(info.render.calls);
       this.triangles.add(info.render.triangles);
@@ -319,7 +325,9 @@ export function createModule(ctx: StudioContext, options: {
       batchStart = NaN;
       const info = ctx.renderer.info;
       const completed = info.render.frame !== lastRender ? info : undefined;
-      profiler.sample(now, completed, completed !== undefined);
+      // Still frames have a different cost profile and should not change the
+      // live budget. In particular do not resize the suspended picture.
+      profiler.sample(now, completed, completed !== undefined, ctx.canvas.dataset?.paused !== 'true');
       active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
       if (applyTier) {

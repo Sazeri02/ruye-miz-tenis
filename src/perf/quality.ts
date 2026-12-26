@@ -32,6 +32,7 @@ export class QualityController {
   private slow = 0;
   private bad = 0;
   private good = 0;
+  private severe = 0;
 
   constructor(initial: QualityTier, fps: number) {
     if (!Number.isFinite(fps) || fps <= 0) throw new RangeError('Invalid display target');
@@ -42,12 +43,20 @@ export class QualityController {
   get tier() { return levels[this.level]!; }
 
   interrupt() {
-    this.elapsed = this.count = this.slow = this.bad = this.good = 0;
+    this.elapsed = this.count = this.slow = this.bad = this.good = this.severe = 0;
   }
 
   /** Returns a tier only when the recommendation changes. */
   observe(intervalMs: number): QualityTier | undefined {
     if (!Number.isFinite(intervalMs) || intervalMs <= 0) return;
+    // At full resolution a software renderer can take seconds to present
+    // a handful of frames. Do not wait forty such frames for the pixel cap.
+    this.severe = intervalMs > this.period * 3 ? Math.min(this.severe + 1, 8) : 0;
+    if (this.level > 0 && this.severe === 8) {
+      this.level = 0;
+      this.interrupt();
+      return this.tier;
+    }
     // Limit the weight of isolated GC or navigation stalls in the decision.
     this.elapsed += Math.min(intervalMs, 100);
     this.count++;

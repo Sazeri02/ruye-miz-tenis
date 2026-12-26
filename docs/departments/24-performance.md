@@ -540,3 +540,20 @@ RGB pixels across 518,400 samples comparing a cached frame to a fresh
 frames still needed zero shadow draws and the game resumed. Inspected the
 paused scene after refresh. Type checking and all 36 performance tests
 passed. Next reduce time spent at excessive pixel density after launch.
+
+## Cycle 30 | Early response to sustained severe delay
+
+At 960×540, the first 24 submitted frames of the local #1/#18 game stayed
+at full resolution for 27.6 seconds on SwiftShader. Eight consecutive
+intervals over three target periods now request the existing economy cap
+immediately. Normal degradation, recovery and isolated stalls retain the
+original policy. Explicitly paused callback costs no longer feed adaptation.
+
+PERF_SERVE=1 node tests/perf/ramp.mjs registered one failed attempt after
+a 591 ms release queue delay, exceeding the 400 ms serve buffer. A separate
+no-input run applied 768×432 at submission ten and used 9,642,240 pixels
+across 24 submissions instead of 12,441,600. It took 17.0 seconds. Different
+input workloads prevent attributing all the wall-time change to this patch.
+Inspected court silhouettes, ball, shadows and UI on both profiles. The
+lower resolution softens spectator detail. Type checking and 37 performance
+tests passed. Next inspect the existing contact-shadow fallback under load.
