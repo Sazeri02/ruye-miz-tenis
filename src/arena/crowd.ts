@@ -126,6 +126,33 @@ function roundedProfile(
   return geometry
 }
 
+// Two enclosed ends avoid a hollow tube at the elbow or the hand.
+// The palm broadens after the narrow wrist and turns towards the lap.
+export function galleryArm() {
+  const xyz: number[] = [],
+    indices: number[] = [0, 2, 1]
+  for (const [y, r, z] of [
+    [-0.56, 0.58, 0],
+    [0.23, 0.37, 0],
+    [0.44, 0.46, 0.06],
+  ] as const) {
+    const first = xyz.length / 3
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3,
+        j = first + i,
+        k = first + ((i + 1) % 3)
+      xyz.push(r * Math.sin(a), y, z + r * Math.cos(a))
+      if (first > 0) indices.push(j - 3, k - 3, j, k - 3, k, j)
+      if (first === 6) indices.push(j, k, 9)
+    }
+  }
+  xyz.push(0, 0.61, 0.135)
+  const arm = new BufferGeometry()
+  arm.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  arm.setIndex(indices)
+  arm.computeVertexNormals()
+  return arm
+}
 export function galleryJacket() {
   const mesh = profile(
     [
@@ -281,14 +308,19 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           [tilt - 0.31, yaw, sweep],
         )
         for (const s of [-1, 1]) {
+          const angle = Math.cos(2 * x + side + row)
           p.span(
             'fabric',
-            together ? tee : face,
-            [x + s * width * 0.443, shoulder - 0.274, z + 0.049 + lean * 0.19],
-            [x + s * 0.033, together ? shoulder - 0.165 : y + 0.57, z + 0.21],
-            0.077,
-            0.084,
-            'wire',
+            face,
+            [x + s * width * 0.442, shoulder - 0.273, z + 0.049 + lean * 0.19],
+            [
+              x + s * (together ? 0.027 : 0.097 + 0.047 * angle),
+              together ? shoulder - 0.167 + 0.038 * angle : y + 0.58,
+              z + 0.235 + 0.028 * angle,
+            ],
+            0.105,
+            0.102,
+            'forearm',
           )
         }
         p.solid('lap', 'fabric', pants, [x, y, z], [1, 1, 1])

@@ -455,6 +455,16 @@ describe('tournament venue', () => {
     arena.dispose!()
   })
 
+  it('closes the hand and elbow on both compact spectator forearms', () => {
+    const { batch, arena } = mount(640)
+    const arms = batch('fabric-forearm')
+    expect(arms.count).toBe(2 * batch('gallery-heads').count)
+    expect(arms.geometry.index!.count / 3).toBeLessThanOrEqual(18)
+    const n = arms.geometry.attributes.normal
+    expect(n.getY(0)).toBeLessThan(0)
+    expect(n.getY(9)).toBeGreaterThan(0.95)
+    arena.dispose!()
+  })
   it('preserves occupancy and cuts the triangle count on small screens', () => {
     const desktop = mount(),
       phone = mount(400)

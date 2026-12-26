@@ -5,7 +5,17 @@ import { bucketSeat } from './seat'
 import { portrait } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
-import { roundedLimb, galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
+import {
+  roundedLimb,
+  galleryArm,
+  galleryHead,
+  galleryJacket,
+  head,
+  hair,
+  shirt,
+  trouserLeg,
+  profile,
+} from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -47,6 +57,7 @@ type Shape =
   | 'screw'
   | 'portrait'
   | 'gallery'
+  | 'forearm'
   | 'jacket'
   | 'lap'
   | 'oval'
@@ -81,6 +92,8 @@ function makeGeometry(shape: Shape): BufferGeometry {
     }
     case 'leg':
       return trouserLeg()
+    case 'forearm':
+      return galleryArm()
     case 'jacket':
       return galleryJacket()
     case 'lap':

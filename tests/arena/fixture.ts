@@ -26,6 +26,7 @@ light.shadow.normalBias = 0.002
 const fill = new DirectionalLight(0xe9efff, 1.05)
 fill.position.set(3, 7, -3)
 scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
+if (location.hash === '#gallery') canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
   case '#ink':
@@ -42,6 +43,11 @@ switch (location.hash) {
     break
   case '#broadcast':
     broadside(camera)
+    break
+  case '#gallery':
+    canvas.style.width = ''
+    camera.position.set(3.5, 1.95, -0.87)
+    camera.lookAt(7.12, 1.69, -0.62)
     break
   case '#clap':
   case '#rest': {
