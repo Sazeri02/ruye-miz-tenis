@@ -481,3 +481,14 @@ from 39 to zero and depth from 50 to 30. The 42 original touch hits
 landed after a measured 217 ms between bounce and blade. Never infer
 a human reaction time from that interval. Next, compare successful and
 faulted returns only for similar feeds.
+
+## Contact timing 2 · Compare like feeds
+
+A timing difference between left and right feeds can reflect positioning.
+Only compare one lane, spin family and service or rally context. Require
+three targets, three faults, non-overlapping groups and at least four ticks
+between medians. Exclude switch, missing data and large placement or speed
+spreads. Three tests initially failed, then all 91 tests and build passed.
+Artificial gaps of eight ticks in either direction recovered 33 ms. A
+single tick or different lanes produced no cue. Next, check actual native
+feeds for misleading or missed comparisons.

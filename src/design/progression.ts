@@ -1,3 +1,4 @@
+import type { TimingComparison } from './timing'
 import { receiveCue, type ReceiveSplit } from './reception'
 import type { Placement } from './placement'
 import { difficulties, type Difficulty } from './balance'
@@ -27,6 +28,7 @@ interface CompletedBlock {
   needsSwitch: boolean
   needsRedirect: boolean
   placement: Placement | null
+  timing: TimingComparison | null
   receiveSplits: ReceiveSplit[] | null
   goal: number
   results: readonly Result[]
@@ -62,6 +64,7 @@ export function createProgression() {
       : block.needsSwitch && hits >= block.goal
       ? 'Hit each corner twice and link two consecutive targets.'
       : !passed && mainError === 'outside' && block.placement ? block.placement.cue
+      : !passed && mainError === 'fault' && block.timing ? block.timing.cue
       : !passed && mainError === 'fault' ? receiveCue(block.receiveSplits, errors.fault) ?? tips.fault
       : !passed ? tips[mainError]
       : !mastered && drill === 'touch' ? 'Now shorten the landing zone to 48 cm from the net.'

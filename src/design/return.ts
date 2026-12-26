@@ -9,6 +9,7 @@ export function createReturnObserver() {
 
   let feedDepthM = 0
   let feedXM = 0
+  let onServe = false
   let bounceTick = -1
   let bounceToContactMs: number | null = null
   let earlyCandidate: number | null = null
@@ -19,7 +20,8 @@ export function createReturnObserver() {
 
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    const result = { ...outcome, feedDepthM, feedXM, contact, reading, bounceToContactMs }
+    const result = { ...outcome, feedDepthM, feedXM, contact, reading, bounceToContactMs, onServe }
+    onServe = false
     reading = null
     bounceToContactMs = null
     incomingTick = null
@@ -39,7 +41,8 @@ export function createReturnObserver() {
         bounceToContactMs = null
         incomingTick = null
         contact = null
-        stage = event.kind === 'serve' && event.side === 1 ? 'incoming' : 'waiting'
+        onServe = event.kind === 'serve' && event.side === 1
+        stage = onServe ? 'incoming' : 'waiting'
         return
       case 'table': {
         // Event.side is the actor. The bounce position determines the receiving half.
@@ -97,6 +100,7 @@ export function createReturnObserver() {
         if (stage === 'struck') return finish({ kind: 'fault' } as const)
         if (stage === 'received') return finish({ kind: 'miss' } as const)
         stage = 'waiting'
+        onServe = false
         return
       // A net clip can still land legally. Resolve on bounce or end of rally.
     }

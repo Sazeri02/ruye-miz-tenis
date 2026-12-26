@@ -1,3 +1,4 @@
+import { createTimingReview } from './timing'
 import { closeZoneM, createServiceTracker } from './service'
 import { createReceiveSummary, type ReceiveReading } from './reception'
 import { createPlacementReview } from './placement'
@@ -57,6 +58,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   } | null = null
   const observer = createReturnObserver()
   const placement = createPlacementReview()
+  const timing = createTimingReview()
   const received = createReceiveSummary()
   const corners = { left: 0, right: 0, changes: 0, minimumEach: 2, redirected: 0 }
   const target = () => practiceTarget(drill, results.length, hand, challenge)
@@ -111,6 +113,8 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       if (results.at(-1) === 'target') corners.changes++
     }
     if (lastReceive) received.record(lastReceive, result)
+    // The alternating corner drill asks for a different stroke each time.
+    if (drill !== 'switch') timing.record(outcome, result)
     results.push(result)
     return result
   }
@@ -141,6 +145,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue, earlyContacts, earlyCue, unanswered, feedCue,
+      timing: complete ? timing.read() : null,
       receiveSplits: complete ? received.read() : null,
       bounceToContactMs, lastReceive: lastReceive && { ...lastReceive },
       lastOpportunity: lastOpportunity && { ...lastOpportunity },
