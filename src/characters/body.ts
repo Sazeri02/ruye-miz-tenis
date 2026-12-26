@@ -256,9 +256,13 @@ export function body(
         [1.468, 0.002, 0.004, 0.16],
       ]),
       (y) => {
-        const t = 2 * MathUtils.smoothstep(y, 1.285, 1.49)
+        const f = MathUtils.smoothstep(y, 1.285, 1.49)
         const helper: SkinJoint = `${side}Deltoid`
-        return t < 1 ? [upper, helper, t] : [helper, 'chest', t - 1]
+        // Keep a direct arm-to-chest contribution across the cap. This
+        // lets the whole sleeve follow shoulder roll and receive the
+        // garment's posed normal correction, including the upper rows.
+        const support = 1.88 * Math.min(f, 1 - f)
+        return [upper, helper, support, 'chest', f - 0.5 * support]
       },
       k.shirt,
       (p, a, i) => {

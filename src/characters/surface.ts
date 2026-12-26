@@ -14,7 +14,8 @@ import type { SkinJoint as Joint } from './rig'
 
 export type Point = [number, number, number]
 export type Pigment = number | Color
-export type Weight = Joint | [Joint, Joint, number]
+export type Weight =
+  Joint | [Joint, Joint, number] | [Joint, Joint, number, Joint, number]
 type Sample = (u: number, v: number) => [Point, Weight, Pigment]
 // Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
 export type Ring = [number, number, number, number?, number?]
@@ -89,15 +90,15 @@ export class Surface {
         this.positions.push(...point)
         const c = this.color.set(tint)
         this.colors.push(c.r, c.g, c.b)
-        const [a, b, t] =
+        const [a, b, t, cJoint, third = 0] =
           typeof weight === 'string' ? ([weight, weight, 0] as const) : weight
         this.joints.push(
           this.boneIndices.get(a)!,
           this.boneIndices.get(b)!,
-          0,
+          cJoint ? this.boneIndices.get(cJoint)! : 0,
           0,
         )
-        this.weights.push(1 - t, t, 0, 0)
+        this.weights.push(1 - t - third, t, third, 0)
       }
     for (let i = 0; i < rows; i++)
       for (let j = 0; j < around; j++) {
