@@ -463,3 +463,9 @@ Inspected the compact game and both fixture views. In a 579-column sample exclud
 The M and Z had protruding joints, and short box ends were visible across the letter faces. Authored seven cap outlines with a punched counter in the R and extruded them 16 mm from behind the boards. Register whole-word batches with the camera visibility banks to avoid drawing all 22 signs in every shot.
 
 Inspected #word, #board and the graphite game. M and Z now meet both cap and baseline without protrusions. The R counter is open. The blue unculled venue with threads fell to 248,783 triangles. Graphite broadside cost 60,739 triangles in 45 colour calls, two more batches. All twelve cut comparisons, 43 tests and typecheck passed. RUYE still nearly touches the split mark and the faces look solid at close range. Next, open the spacing and shape the LED response.
+
+## Court boards 03 · LED lenses
+
+Opaque flat fills lacked detail in #word and the split mark approached the R. Anchored the 6 mm lens grid to world metres, filtered to an average output as the dots shrink, and adjusted mark spacing. Added geometry tests for all 22 channel signs against panel, desk and mounting dimensions.
+
+In #word the clear interval between the split mark and R increased from 37 to 83 pixels. Luma deviation in a 12×71 patch inside the U rose from 0 to 43.8. In the 640×360 graphite game the lettering reads continuously. Typecheck, 44 tests and six comparisons passed. #rail exposed dots wrapping onto metal sides. Next, separate sidewall and front optics and carry the lens finish to the split emblem.

@@ -1,4 +1,4 @@
-import { ExtrudeGeometry, Path, Shape, Vector2 } from 'three'
+import { ExtrudeGeometry, MeshStandardMaterial, Path, Shape, Vector2 } from 'three'
 
 // Dimensionless outlines of the physical channel letters. The R has a
 // punched counter. A common cap and baseline keep the distant strip legible.
@@ -111,4 +111,41 @@ export function channelLetters(word: 'MIZ' | 'RUYE') {
     return outline
   })
   return new ExtrudeGeometry(outlines, { bevelEnabled: false, depth: 1 }).center()
+}
+
+// Anchor the module pitch to the arena axes, independent of the word width.
+// A distant dot contributes its average output once the lens is subpixel.
+export function channelLens() {
+  const material = new MeshStandardMaterial({ roughness: 0.62, emissive: 0x2c465c })
+  material.name = 'arena/channel'
+  material.onBeforeCompile = (shader) => {
+    const shared = 'varying vec3 cell;\n'
+    shader.vertexShader =
+      shared +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+     #include <begin_vertex>
+     vec3 site=(instanceMatrix*vec4(position,1.)).xyz;
+     cell=vec3((site.x+site.z)/0.006,site.y/0.006,normal.z);
+   `,
+      )
+    shader.fragmentShader =
+      shared +
+      shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `
+     #include <emissivemap_fragment>
+     vec2 pitch=fwidth(cell.xy);
+     float pixels=max(pitch.x,pitch.y);
+     float aa=clamp(0.46*pixels,0.025,0.36);
+     float dotLens=1.0-smoothstep(0.403-aa,0.403+aa,length(fract(cell.xy)-0.5));
+     float emission=mix(0.16+1.64*dotLens,1.0,smoothstep(0.23,0.58,pixels));
+     emission*=mix(0.23,1.0,max(0.0,cell.z));
+     diffuseColor.rgb*=emission;
+     totalEmissiveRadiance*=emission;
+   `,
+      )
+  }
+  return material
 }

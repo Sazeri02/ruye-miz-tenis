@@ -452,6 +452,31 @@ describe('tournament venue', () => {
     }
   })
 
+  it('seats all 22 solid channel signs inside their panel face and clears the desk', () => {
+    const { arena, batch } = mount()
+    const m = new Matrix4()
+    for (const name of ['board-MIZ', 'board-RUYE']) {
+      const words = batch(name)
+      expect(words.count).toBe(11)
+      expect((words.material as Material).name).toBe('arena/channel')
+      words.geometry.computeBoundingBox()
+      for (let i = 0; i < words.count; i++) {
+        words.getMatrixAt(i, m)
+        const box = words.geometry.boundingBox!.clone().applyMatrix4(m)
+        const size = box.getSize(new Vector3())
+        const back = box.getCenter(new Vector3())
+        expect(Math.min(size.x, size.z)).toBeCloseTo(0.016, 5)
+        expect(box.min.y).toBeGreaterThan(0.24)
+        expect(box.max.y).toBeLessThan(0.52)
+        if (size.x < size.z) {
+          expect(Math.abs(back.x)).toBeCloseTo(4.191, 5)
+          if (back.x < 0) expect(Math.abs(back.z) - size.z / 2).toBeGreaterThan(1.8)
+        } else expect(Math.abs(back.z)).toBeCloseTo(7.691, 5)
+      }
+    }
+    arena.dispose!()
+  })
+
   it('keeps the aisle runs and court clear of seating and glass', () => {
     const { batch } = mount()
     const seats = batch('seat-pans')

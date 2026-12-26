@@ -1,4 +1,4 @@
-import { channelLetters } from './lettering'
+import { channelLetters, channelLens } from './lettering'
 import { digit, handSkin } from './digit'
 import { galleryHead, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
@@ -28,6 +28,7 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
+  | 'channel'
   | 'wardrobe'
   | 'binding'
   | 'seating'
@@ -127,6 +128,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'channel') return channelLens()
   if (finish === 'hand') return handSkin()
   if (finish === 'complexion') return gallerySkin()
   if (finish === 'binding') return tapeCloth()

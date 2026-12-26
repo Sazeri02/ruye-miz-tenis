@@ -66,8 +66,8 @@ export function makeCourt(p: Parts, venue: Venue) {
         // Move the monogram away from the plinth and omit obscured type.
         emblem(p, x + Math.sign(x) * 0.22, 0.009, accent)
       } else if (i % 2 === 0) {
-        emblem(p, x - 0.53, 0.009, accent)
-        nameplate(p, 'RUYE', x + 0.26, 0.386, 0.009, 0.225)
+        emblem(p, x - 0.575, 0.009, accent)
+        nameplate(p, 'RUYE', x + 0.289, 0.386, 0.009, 0.225)
       } else {
         nameplate(p, 'MIZ', x, 0.387, 0.009, 0.238)
         for (const s of [-1, 1])
