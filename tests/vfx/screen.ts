@@ -58,7 +58,9 @@ export function screen(width = 960, height = 540) {
     }
     const shadow = edgePeak(0, width >> 1);
     const highlight = edgePeak(width >> 1, width);
-    const dip = (() => { fx.replay(0, 0.5); return sample(0); })();
+    render(240);
+    fx.replay(0, 0.5);
+    const dip = sample(0); // seek backwards into the replay
     const gain = moving.width / still.width;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (axial.calls !== 1 || axial.width !== still.width || distant.calls !== 1)

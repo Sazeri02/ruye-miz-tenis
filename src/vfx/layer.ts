@@ -59,7 +59,8 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
   }
 
   function point(time: number, intensity = 0.7) {
-    if (disposed || !Number.isFinite(time + intensity) || time <= pointTime) return;
+    if (disposed || !Number.isFinite(time + intensity) || time < pointTime) return;
+    if (time === pointTime) intensity = Math.max(excitement, intensity);
     pointTime = time;
     excitement = Math.max(0, Math.min(1, intensity));
   }

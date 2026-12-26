@@ -35,7 +35,12 @@ export function createModule(ctx: StudioContext): VisualEffects {
   }
 
   function observe(tick: number) {
-    if (tick < lastTick) reset();
+    if (tick < lastTick) {
+      // Replay controls describe the incoming shot. Only the previous
+      // timeline's simulation-derived effects should disappear on a seek.
+      lastContact = -Infinity;
+      effects.reset();
+    }
     lastTick = tick;
   }
 

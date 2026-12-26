@@ -37,3 +37,9 @@ Under a lateral key light, the previous shader gave identical peak red values of
 At 20 m/s down the camera axis and 3 m/s across the view at 9 m, both shots spent an extra draw on coverage smaller than one pixel. Project the velocity using the current camera and drawing-buffer height, then skip sweeps under 0.9 px. Each fixture now uses one draw for the ball alone, down from two at both sizes. Reviewed head-on, wide and oblique views in Chromium. The head-on ball retains its sharp boundary. The lit oblique insert still receives the effect. CPU tests and build passed.
 
 Current verification target is the public module in the Vite fixture. The next integration check is first-party live play once the app starts loading department modules. Further work can validate athlete detail on moving anchors and replay cuts with the broadcast consumer.
+
+## Cycle 6 · Replays and trial integration
+
+An explicit replay dip vanished when its first tick was behind the live playhead. Separate timeline cleanup now preserves the requested rate and dip. Simultaneous point, game and match events use the strongest reaction independent of event order. New regression failed on the old seek path and passed after the fix. Inspected 25%, 50% and 100% progress in Chromium, including a fully black midpoint at both viewport sizes. Five Vitest tests and frontend build passed.
+
+A local integration copy tested VFX 8897fc3 with architecture ac62bfc, engine c7a117e, controls 9ca3274, rendering d1712b4, characters 426303d and broadcast 8c93ad7. Emscripten 4.0.10 release and the architecture entry test passed with WASM fetched successfully. The ready scene advanced to ticks 176 and 432 at 960×540 and 390×844. Observed the ready stance only. No updates were made to other department branches. Next check visible athlete detail at close and distant camera scales.

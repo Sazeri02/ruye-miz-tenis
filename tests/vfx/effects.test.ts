@@ -85,3 +85,22 @@ it('keeps frame updates below a 0.25 ms per-frame CPU budget with full pools', (
   console.log('VFX CPU ms/update', mean);
   expect(mean).toBeLessThan(0.25);
 });
+
+it('keeps an explicit replay cut on a backwards seek and coalesces scoring signals', () => {
+  const { scene, fx, render, state, position } = fixture();
+  render(480);
+  fx.replay(0, 0.5);
+  render(30);
+  expect(scene.getObjectByName('vfx.replayDip')?.visible).toBe(true);
+  expect(scene.getObjectByName('vfx.ballExposure')?.visible).toBe(false);
+  fx.replay();
+  for (const kind of ['point', 'game', 'match', 'point'] as const) {
+    fx.event!({ kind, tick: 60, side: 1, position, speed: 0 }, state);
+  }
+  render(150);
+  expect(fx.crowd).toBe(1);
+  fx.reset();
+  render(0);
+  expect(fx.crowd).toBe(0);
+  expect(scene.getObjectByName('vfx.replayDip')?.visible).toBe(false);
+});
