@@ -49,6 +49,7 @@ int main() {
     assert(served == 512 && aimed >= 500 && correct == aimed);
     assert(leftCount > 0 && leftCount < aimed && error/aimed < .08);
     assert(shortCount > 100 && deepCount > 100);
+    assert(deepTotal / deepCount - shortTotal / shortCount > .10);
     std::printf("%d services: %d short %.3f m, %d deep %.3f m, %d/%d targeted sides, "
                 "x error %.3f m, left %.3f m, right %.3f m\n",
                 served,shortCount,shortTotal/shortCount,deepCount,deepTotal/deepCount,

@@ -314,3 +314,16 @@ right mean landings were −373 mm and +372 mm. The 14 native fixtures passed,
 and the browser produced a CPU strike at 463 and return landing at 540.
 Short and deep service averages still differed by just 31 mm. Next
 separate landing depths while retaining playable service reception.
+
+### Cycle 17 · Service depth
+
+The current blade model uses spin and power to resolve the serve. Widened
+the power interval and corrected for brushing. On the cycle 12 peer set
+the two mean landing depths changed from 822/853 mm to 790/913 mm from the
+net, clearing a 100 mm separation gate. All 512 landed in the intended half.
+These are relative categories. The shorter group is still deeper than
+the requested target. Club/advanced/elite reception landed 199/242/250
+of 256. A wider trial interval cost too much reception accuracy at the
+first two levels. All 14 native checks passed and Chromium registered a
+CPU strike at 390 and landing at 467 after a Space serve at 84. Next
+check larger match samples and pressure-dependent return placement.

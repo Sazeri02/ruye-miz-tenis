@@ -102,8 +102,11 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
     lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     servicePlan.aimX = axis(lane + noise() * ability.aimError);
     servicePlan.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .31f : .82f) + noise() * .07f);
-    servicePlan.power = (shortServe ? .38f : .58f) + noise() * .04f;
+    servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .04f;
     servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
+    // Compensate for depth drift from brushing. aimZ remains the target
+    // while the shared blade action consumes power and spin.
+    servicePlan.power += 0.14f * servicePlan.spin;
     servicePlan.serve = true;
 }
 
