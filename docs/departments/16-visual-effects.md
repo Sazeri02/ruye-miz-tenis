@@ -207,3 +207,7 @@ Cycle 1 still bound a skin in the distant master shot once the player had made t
 ## Cycle 3 · Off-screen close-ups
 
 A close-up with two exerted players prepared four meshes even when only one face entered the shot. Test a conservative head sphere against the actual camera frustum before binding. Repeated on the new match rig from f46b81c. The median off-camera preparation over 16 runs fell from 7.1 ms to 0.1 ms. The close shot processed two meshes and 498 source triangles, down from four and 996. Draw calls remained 14 and the five front, oblique, rear and reset captures matched byte for byte. Twenty tests and TypeScript passed. Next check retained resources after a long quiet interval.
+
+## Cycle 4 · Cooling
+
+After a 210-second simulation interval the film and droplets looked dry, yet both hidden meshes stayed attached. Calculate an upper bound on the last visible moment from the decaying effort envelope. Release the geometry once that bound passes while preserving effort for later strokes. Chromium now reports zero idle meshes instead of two and zero retained source triangles instead of 498. The five matching captures were byte-identical. Twenty VFX tests and TypeScript passed, including reactivation by a single strike after partial recovery. Next check GPU instance uploads during a held close-up.

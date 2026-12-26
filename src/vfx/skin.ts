@@ -5,6 +5,9 @@ import {
 import { skinFilm } from './film';
 import type { EffectsFrame } from './layer';
 
+const moistureOnset = 0.16;
+const coolingSeconds = 90;
+
 // In the character rig's head bind space, select only forward-facing forehead
 // triangles. Use surface points on actual triangles so the drops cannot hover
 // above a faceted model. Unknown rigs and missing skin resolve to no effect.
@@ -100,9 +103,9 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
   }
   function update(pixelsPerMetre: number, load: number) {
     hide();
-    if (load < 0.16) return;
+    if (load < moistureOnset) return;
     if (pixelsPerMetre <= 360) return;
-    const onset = MathUtils.smoothstep(load, 0.16, 0.28);
+    const onset = MathUtils.smoothstep(load, moistureOnset, 0.28);
     if (film) {
       const fade = Math.min(1, (pixelsPerMetre - 360) / 240);
       film.material.opacity = 0.73 * onset * load * fade * fade * (3 - 2 * fade);
@@ -147,12 +150,12 @@ export function athleteDetail(scene: Scene, side: number) {
   const head = skin?.skeleton?.bones[joint];
   let geometry: SkinnedMesh['geometry'] | undefined;
   let binding: ReturnType<typeof sampleSkin>;
-  let time = -Infinity, load = 0, pending = 0;
+  let time = -Infinity, expires = -Infinity, load = 0, pending = 0;
   // Accumulate effort immediately, then reveal it gradually on the surface.
   // Both envelopes are analytic in simulation time, including dropped frames.
   function level(now: number) {
     const dt = Math.max(0, now - time);
-    return load * Math.exp(-dt / 90) - pending * Math.exp(-dt / 0.8);
+    return load * Math.exp(-dt / coolingSeconds) - pending * Math.exp(-dt / 0.8);
   }
   function unbind() {
     binding?.dispose();
@@ -162,15 +165,19 @@ export function athleteDetail(scene: Scene, side: number) {
     strike(now: number, speed: number) {
       if (!skin?.isSkinnedMesh || now <= time || !Number.isFinite(now + speed)) return;
       const visible = level(now);
-      const previous = load * Math.exp(-(now - time) / 90);
+      const previous = load * Math.exp(-(now - time) / coolingSeconds);
       load = Math.min(1, previous + Math.max(0, Math.min(1, speed / 15)) * 0.09);
       pending = load - visible;
+      // The delayed surface response is always below the decaying effort
+      // envelope. Once the envelope falls below onset, release both meshes
+      // even if no further strokes arrive. Keep residual effort for next time.
+      expires = load <= moistureOnset ? -Infinity : now + coolingSeconds * Math.log(load / moistureOnset);
       time = now;
     },
     update(frame: EffectsFrame) {
       // Even the maximum effort of one stroke is below the visible
       // threshold. Wait for a qualifying rally before scanning either rig.
-      if (!skin?.isSkinnedMesh || !head || frame.lowPower || frame.reducedMotion || load < 0.16) return unbind();
+      if (!skin?.isSkinnedMesh || !head || frame.lowPower || frame.reducedMotion || frame.time >= expires) return unbind();
       if (geometry !== skin.geometry) unbind();
       const { camera, height } = frame;
       if (!camera || !height || !skin.visible) return binding?.hide();
@@ -197,7 +204,7 @@ export function athleteDetail(scene: Scene, side: number) {
     },
     reset() {
       unbind();
-      time = -Infinity;
+      time = expires = -Infinity;
       load = pending = 0;
     },
     dispose: unbind,

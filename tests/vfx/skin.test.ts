@@ -144,6 +144,13 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   render(1102);
   expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
   expect(head.getObjectByName('vfx.skinSweat')).toBeDefined();
+  // Cooling frees the overlay. Residual effort still counts on the next
+  // strike, which by itself would not cross the activation threshold.
+  render(33600);
+  expect(head.children).toHaveLength(0);
+  fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: 33601 }, state);
+  render(33841);
+  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
   coated.dispose();
   compact.dispose();
   fx.dispose!();
