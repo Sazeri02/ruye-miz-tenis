@@ -386,3 +386,20 @@ test('cold startup checks native capability before creating a slot', async () =>
   expect(session.tour).toBeNull()
   expect(calls).toEqual([])
 })
+
+test('changing an event cannot advance local state over another tab’s replacement', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const season = new Tour('p1', field(2), spec.startsAt, 5)
+  season.current.record({ matchId: season.current.next[0].id, games: [[11, 6], [12, 10], [11, 5]] })
+  const key = 'advance-other-tab'
+  const prior = season.save()
+  storage.setItem(key, prior)
+  const session = localSession(root, actions, { storage, key })
+  const replacement = new Tour('p1', field(2), spec.startsAt + 1, 5).save()
+  storage.setItem(key, replacement)
+  await expect(session.nextEvent()).rejects.toThrow('conflict')
+  expect(session.tour!.save()).toBe(prior)
+  expect(storage.getItem(key)).toBe(replacement)
+  expect(calls).toEqual([])
+})

@@ -234,6 +234,9 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (!verified) await verify(operation.signal)
       operation.signal.throwIfAborted()
       live()
+      // A different tab may have replaced the completed event while the
+      // worker loaded. Preserve our old standings if its slot has changed.
+      if (transition && tour) checkpoint()
       transition?.()
       if (!tour) throw new Error('No tournament in progress')
       checkpoint() // Recheck storage after worker initialization.

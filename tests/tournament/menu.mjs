@@ -243,6 +243,15 @@ try {
         if (session.phase !== phase || session.tour.save() !== saved) throw Error('Did not recover the final')
         if (JSON.stringify(session.lastResult) !== JSON.stringify(last)) throw Error('Score lost on reload')
         if (phase === 'complete') return session.newSeason('Mina', Date.UTC(2028, 0, 1))
+        // Stage an actual change to a separate slot while the worker is loading.
+        const key = 'other-season'
+        localStorage.setItem(key, saved)
+        const competing = openTournament(document.getElementById('app'), window.menuActions, { key })
+        const transition = competing.nextEvent().catch(error => error.message)
+        localStorage.removeItem(key)
+        if (await transition !== 'Tournament save conflict' || competing.tour.save() !== saved ||
+            localStorage.getItem(key) !== null) throw Error('Stale event advanced on conflict')
+        competing.dispose()
         return session.nextEvent()
       }, result)
       assert.ok(!result.saved.includes(next.id))
