@@ -46,6 +46,8 @@ export class PlayerRig {
   readonly side: Side
   readonly gripTarget = new Vector3()
   gripError = 0
+  #rest = 0
+  #restUntil = Infinity
   #lastPose = -Infinity
   #presentation = 0
   readonly #look = new Quaternion()
@@ -136,8 +138,14 @@ export class PlayerRig {
     this.feet.reset()
     this.#nextService = Infinity
     this.#released = -Infinity
+    this.#rest = 0
+    this.#restUntil = Infinity
     this.#lastPose = -Infinity
     this.#presentation = 0
+  }
+
+  endPoint(tick: number) {
+    this.#restUntil = tick + 0.73 * HZ
   }
 
   prepareService(tick: number) {
@@ -159,8 +167,22 @@ export class PlayerRig {
     const dt = t - this.#lastPose
     const seek = dt < 0 || dt > 0.25
     this.#lastPose = t
-    const lean = -0.34 - action.compression * 1.4
-    this.hips.position.set(action.shift, 0.815 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
+    // A reviewed 25 Hz exchange shows players relaxing about 0.24–0.36 s
+    // after the final visible stroke. Use a reversible 0.28 s posture blend.
+    const resting =
+      state.phase === 'match' ||
+      state.phase === 'game' ||
+      (state.phase === 'point' && tick < this.#restUntil)
+    if (state.phase !== 'point') this.#restUntil = Infinity
+    if (seek) this.#rest = resting ? 1 : 0
+    else this.#rest = Math.max(0, Math.min(1, this.#rest + dt * (resting ? 1 / 0.28 : -1 / 0.235)))
+    const relax = this.#rest * this.#rest * (3 - 2 * this.#rest)
+    const lean = -0.34 - action.compression * 1.4 + 0.245 * relax
+    this.hips.position.set(
+      action.shift,
+      0.815 + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
+      0.055,
+    )
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
     this.feet.update(player.position, direction, tick)
     for (const limb of [this.leftLeg, this.rightLeg]) {
@@ -174,7 +196,7 @@ export class PlayerRig {
     }
     this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, action.yaw * 0.42, 0, 'YXZ')
-    this.chest.rotation.set(-0.07, action.yaw * 0.2, 0, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, action.yaw * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
@@ -206,8 +228,14 @@ export class PlayerRig {
     )
     // Track in court-facing coordinates so torso rotation cannot snap the
     // head when a rally ends and the ball resets to the server's hand.
-    this.#look.rotateTowards(this.#rotation.setFromAxisAngle(yAxis, gaze), seek ? Math.PI : dt * 6)
-    this.#nod.rotateTowards(this.#rotation.setFromAxisAngle(xAxis, pitch), seek ? Math.PI : dt * 4)
+    this.#look.rotateTowards(
+      this.#rotation.setFromAxisAngle(yAxis, gaze * (1 - 0.75 * relax)),
+      seek ? Math.PI : dt * 6,
+    )
+    this.#nod.rotateTowards(
+      this.#rotation.setFromAxisAngle(xAxis, pitch * (1 - 0.75 * relax)),
+      seek ? Math.PI : dt * 4,
+    )
     this.neck.quaternion.copy(q).invert().multiply(this.#look)
     this.head.quaternion.copy(this.#nod)
 
@@ -217,8 +245,8 @@ export class PlayerRig {
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
       -0.3 - action.yaw * 0.16,
-      1.105 + action.elevation + 0.29 * action.toss,
-      -0.41 - 0.1 * action.toss,
+      1.105 + action.elevation + 0.29 * action.toss - 0.17 * relax,
+      -0.41 - 0.1 * action.toss + 0.16 * relax,
     )
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.
