@@ -35,33 +35,52 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
     list.push(a,b,c)
     needed[a] = needed[b] = needed[c] = 1
   }
+  // The upper-arm loft uses one set of weights around each ring.
+  // Share a single skin transform and normal inverse for every identical
+  // set of influences. These are immutable for the life of the binding.
+  const transforms: { vertex: number, matrix: Matrix4, inverse: Matrix3 }[] = []
   const vertices = new Map<number,Vector3>()
   const inverse = new Map<number,Matrix3>()
+  const points: { j: number, p: Vector3, m: Matrix4 }[] = []
+  const lookup = new Map<string,typeof transforms[number]>()
   for (let j = 0; j < needed.length; j++) {
     if (!needed[j]) continue
-    vertices.set(j,new Vector3())
-    if (affected[j]) inverse.set(j,new Matrix3())
+    const vertex = indices[j]
+    let key = ''
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight.getComponent(vertex,k)
+      if (w) key += skinIndex.getComponent(vertex,k) + ':' + w + '/'
+    }
+    let group = lookup.get(key)
+    if (!group) {
+      group = { vertex, matrix: new Matrix4(), inverse: new Matrix3() }
+      transforms.push(group)
+      lookup.set(key,group)
+    }
+    const p = new Vector3()
+    vertices.set(j,p)
+    points.push({ j, p, m: group.matrix })
+    if (affected[j]) inverse.set(j,group.inverse)
   }
   const skeleton = mesh.skeleton
-  const m = new Matrix4(), bone = new Matrix4()
+  const bone = new Matrix4()
   const normal = new Vector3(), edge = new Vector3()
   const sum = new Float32Array(3*panel.length)
   return function correct(surface: Float32Array, out: Float32Array) {
     sum.fill(0)
-    for (const [j,p] of vertices) {
-      const id = indices[j]
-      m.elements.fill(0)
+    for (const { vertex, matrix, inverse } of transforms) {
+      matrix.elements.fill(0)
       for (let k = 0; k < 4; k++) {
-        const weight = skinWeight.getComponent(id,k)
+        const weight = skinWeight.getComponent(vertex,k)
         if (!weight) continue
-        const b = skinIndex.getComponent(id,k)
+        const b = skinIndex.getComponent(vertex,k)
         bone.multiplyMatrices(skeleton.bones[b].matrixWorld, skeleton.boneInverses[b])
-        for (let c = 0; c < 16; c++) m.elements[c] += weight*bone.elements[c]
+        for (let c = 0; c < 16; c++) matrix.elements[c] += weight*bone.elements[c]
       }
-      m.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix)
-      p.fromArray(surface,3*j).divide(scale).applyMatrix4(m)
-      inverse.get(j)?.setFromMatrix4(m).invert()
+      matrix.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix)
+      inverse.setFromMatrix4(matrix).invert()
     }
+    for (const { j, p, m } of points) p.fromArray(surface,3*j).divide(scale).applyMatrix4(m)
     for (let t = 0; t < list.length; t += 3) {
       const a = vertices.get(list[t])!, b = vertices.get(list[t+1])!, c = vertices.get(list[t+2])!
       normal.subVectors(b,a).cross(edge.subVectors(c,a))

@@ -536,3 +536,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     480-frame paired trial, median CPU cost relative to the preceding
     uncorrected kit was +2.2 ms match and +1.6 ms compact. Build and 53
     tests passed. Next, reuse identical skin blends around each ring.
+
+46. Shared the same weighted transforms across repeated loft points.
+    Instrumenting Three matrix inversion during a posed reset showed
+    12 inversions per jersey at each detail, down from 290/194. All
+    three browser images were pixel-identical to the previous cycle.
+    The rear close view retained a clean shoulder highlight. Build and
+    53 tests passed. Next, remove per-face map lookups and per-vertex
+    iterator entries from the frame loop.
