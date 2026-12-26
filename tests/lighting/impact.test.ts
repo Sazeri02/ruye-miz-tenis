@@ -11,6 +11,9 @@ it('places near-field occlusion in the rotated frame of either paddle face', () 
   const position = new Vector3()
   const state = { players: [{}, { paddle, rotation }], ball: { position } } as unknown as Snapshot
   const contact = rig.getObjectByName('Ball on rubber') as Mesh
+  contact.geometry.computeBoundingSphere()
+  expect(contact.geometry.boundingSphere!.radius).toBeLessThan(0.08)
+  expect(contact.geometry.boundingSphere!.center.z).toBeCloseTo(0.006)
   const contactZone = (contact.material as ShaderMaterial).uniforms.contactZone.value
   for (const side of [-1, 1]) {
     position.set(0.02, -0.01, side * 0.026).applyQuaternion(rotation).add(paddle)

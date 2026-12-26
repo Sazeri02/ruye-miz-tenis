@@ -1,4 +1,4 @@
-import { Group, MathUtils, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from 'three'
+import { Group, MathUtils, Mesh, CircleGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from 'three'
 import { TABLE, type Snapshot } from '../contracts'
 
 // A 40 mm ball can sit entirely within the key's shadow filter at the
@@ -8,7 +8,9 @@ export function ballOcclusion(root: Group) {
   const point = new Vector3()
   const inverse = new Quaternion()
   const contactZone = new Vector4()
-  const geometry = new PlaneGeometry(2, 2)
+  // Match the 48-sided rubber. Keep a tight physical bound even
+  // during unlit ID and depth passes that replace the shader.
+  const geometry = new CircleGeometry(1, 48).scale(0.0748, 0.0788, 1).translate(0, 0, 0.006)
   const material = new ShaderMaterial({
     uniforms: { contactZone: { value: contactZone }, centreHeight: { value: 0 }, linear: { value: false } },
     transparent: true, depthWrite: false, toneMapped: false,
@@ -16,25 +18,21 @@ export function ballOcclusion(root: Group) {
     vertexShader: `
       uniform vec4 contactZone;
       varying vec2 radius;
-      varying vec2 blade;
       void main() {
-        radius = position.xy;
-        blade = contactZone.xy + contactZone.z * radius;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(blade, .006, 1.);
+        radius = (position.xy - contactZone.xy) / contactZone.z;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
       uniform float centreHeight;
       uniform bool linear;
       uniform vec4 contactZone;
       varying vec2 radius;
-      varying vec2 blade;
       void main() {
-        vec2 edge = blade / vec2(.0745, .0785);
-        if (dot(edge, edge) > 1.) discard;
         // Project the solid angle of the sphere onto the normal of
         // the rubber. For a sphere entirely in front of a diffuse
         // receiver the blocked fraction is R² z / (z² + r²)^(3/2).
         float q = dot(radius, radius);
+        if (q >= 1.) discard;
         float cosine = inversesqrt(1. + q * pow(contactZone.z / centreHeight, 2.));
         float weight = cosine * cosine * cosine * (1. - smoothstep(.49, 1., q));
         float depth = contactZone.w * weight;
