@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { contactPass, liveSector, stillSectors } from './contacts';
 import { targetBytes, type settings } from './settings';
+import { scatterKernel } from './scatter';
 import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
@@ -16,30 +17,45 @@ const vertexShader = /* glsl */ `
 
 const gather = /* glsl */ `
   uniform sampler2D source;
-  uniform vec2 stepUV;
   uniform float exposure;
-  varying vec2 vUv;
-  vec3 highlights(vec2 p) {
-    vec3 c = max(texture2D(source, p).rgb, vec3(0.));
+  vec3 highlights(vec3 light) {
+    if (!all(greaterThanEqual(light, vec3(0.))) || !all(lessThanEqual(light, vec3(65504.)))) return vec3(0.);
+    vec3 c = clamp(light, vec3(0.), vec3(12. / exposure));
     float peak = max(c.r, max(c.g, c.b)) * exposure;
-    // Keep white paint out of the veil. Cap extreme emitters before filtering.
-    return min(c, vec3(12. / exposure)) * smoothstep(1.35, 3., peak);
+    float low = min(c.r, min(c.g, c.b)) * exposure;
+    // Include narrow luminous colour banks below the white shoulder.
+    float band = smoothstep(.44, .63, peak - low) * smoothstep(.50, .69, peak);
+    float glare = max(.84 * band, smoothstep(1.35, 3., peak));
+    return c * glare;
   }
   void main() {
-    vec2 a = stepUV;
-    vec2 b = vec2(a.x, -a.y);
-    gl_FragColor = vec4(.25 * (highlights(vUv + a) + highlights(vUv - a)
-                             + highlights(vUv + b) + highlights(vUv - b)), 1.);
+    ivec2 size = textureSize(source, 0);
+    // Threshold each resolved texel first. Averaging before the threshold
+    // causes thin light strips to switch off between sample centres.
+    ivec2 start = ivec2(gl_FragCoord.xy) * 4;
+    vec3 total = vec3(0.);
+    for (int y = 0; y < 4; ++y)
+      for (int x = 0; x < 4; ++x) {
+        ivec2 q = start + ivec2(x, y);
+        if (all(lessThan(q, size))) total += highlights(texelFetch(source, q, 0).rgb);
+      }
+    gl_FragColor = vec4(total * .0625, 1.);
   }`;
 
 const diffuse = /* glsl */ `
   uniform sampler2D source;
   uniform vec2 stepUV;
+  uniform vec2 taps[4];
+  uniform float centre;
   varying vec2 vUv;
   void main() {
-    vec3 c = .375 * texture2D(source, vUv).rgb;
-    c += .25 * (texture2D(source, vUv + stepUV).rgb + texture2D(source, vUv - stepUV).rgb);
-    c += .0625 * (texture2D(source, vUv + 2. * stepUV).rgb + texture2D(source, vUv - 2. * stepUV).rgb);
+    vec3 c = centre * texture2D(source, vUv).rgb;
+    for (int i = 0; i < 4; ++i) {
+      vec2 tap = taps[i];
+      if (tap.y == 0.) break;
+      vec2 offset = tap.x * stepUV;
+      c += tap.y * (texture2D(source, vUv + offset).rgb + texture2D(source, vUv - offset).rgb);
+    }
     gl_FragColor = vec4(c, 1.);
   }`;
 
@@ -105,7 +121,12 @@ const finish = radiance + contactPass + /* glsl */ `
       vec3 mean = .25 * (nw + se + ne + sw);
       vec3 delta = abs(nw - se) + abs(ne - sw);
       float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
-      float weight = smoothing * mix(1., .17, smoothstep(.3, .9, edge));
+      // Protect a compact white highlight but reconstruct dimmer
+      // high-contrast edges more aggressively at native resolution.
+      vec3 sampleLight = gl_FragColor.rgb;
+      float white = min(sampleLight.r, min(sampleLight.g, sampleLight.b));
+      float keep = max(smoothstep(.75, 1.4, white), resample);
+      float weight = smoothing * mix(1., mix(.43, .17, keep), smoothstep(.3, .9, edge));
       vec3 filtered = mix(gl_FragColor.rgb, mean, weight);
       if (resample > 0.) {
         // Browser enlargement adds another low-pass filter. Restore contrast
@@ -113,15 +134,19 @@ const finish = radiance + contactPass + /* glsl */ `
         vec3 c = gl_FragColor.rgb;
         float peak = max(c.r, max(c.g, c.b));
         float detail = max(0., 1. - max(mean.r, max(mean.g, mean.b)) / max(peak, .01));
-        float rise = smoothstep(.10, .30, peak) * smoothstep(.08, .30, detail);
+        float rise = smoothstep(.29, .82, white) * smoothstep(.08, .30, detail);
         vec3 compensated = c * (1. + min(detail * 1.3, .52));
-        vec3 scaled = mix(mix(c, mean, weight * .55), compensated, rise);
+        vec3 scaled = mix(mix(c, mean, weight * .28), compensated, rise);
         filtered = mix(filtered, scaled, resample);
       }
       gl_FragColor.rgb = filtered;
     }
     gl_FragColor.rgb *= visibility();
-    gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
+    if (amount > 0.) {
+      // A partial tile at the right or top edge still spans four source pixels.
+      vec2 scale = vec2(textureSize(source, 0)) / (4. * vec2(textureSize(halo, 0)));
+      gl_FragColor.rgb += amount * texture2D(halo, vUv * scale).rgb;
+    }
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <dithering_fragment>
@@ -163,6 +188,7 @@ export class Optics {
   // A cached halo depends on radiance and exposure. Its presentation strength
   // is applied later, so changing only that value needs no blur pass.
   private haloExposure?: number;
+  private shortSide = 0;
   private shadowMode?: number;
   private environment?: number;
   private environmentVersion?: number;
@@ -307,8 +333,13 @@ export class Optics {
         this.a.setSize(w, h);
         this.b.setSize(w, h);
         this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
-        this.down.uniforms.stepUV!.value.set(1 / width, 1 / height);
         this.draw(renderer, this.down, source, this.a);
+        if (this.shortSide !== Math.min(width, height)) {
+          this.shortSide = Math.min(width, height);
+          const { centre, taps } = scatterKernel(this.shortSide);
+          this.blur.uniforms.centre = { value: centre };
+          this.blur.uniforms.taps = { value: taps };
+        }
         this.blur.uniforms.stepUV!.value.set(1 / w, 0);
         this.draw(renderer, this.blur, this.a, this.b);
         this.blur.uniforms.stepUV!.value.set(0, 1 / h);
