@@ -361,8 +361,9 @@ export function createMenu(
     if (view.canReplace) buttons.push(button('New circuit', () => {
       page = 'replace'
       label(kicker, 'Tournament  /  Singles')
-      screen('Replace this circuit?', element('p', '',
-        'Starting a new circuit will replace all three events saved on this device and start a new match.'), [
+      const prompt = element('p', '', 'This replaces all three saved events and starts a new match as ')
+      prompt.append(element('bdi', '', view.player.name), '.')
+      screen('Replace this circuit?', prompt, [
         button('Keep results', back, 'tt-primary'),
         button('Replace circuit', () => { page = 'circuit'; void launch(true) }),
       ])

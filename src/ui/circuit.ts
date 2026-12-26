@@ -105,7 +105,9 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       try {
         const { tour } = session
         if (replace && (!session.newSeason || !tour?.complete)) throw new Error('Circuit incomplete')
-        const match = replace ? await session.newSeason!('You')
+        // The invitation can have been loaded from storage on this page.
+        const registered = tour?.current.seeds.find(p => p.id === tour.playerId)?.name
+        const match = replace ? await session.newSeason!(registered ?? playerName)
           : !tour ? await session.start(playerName)
           : tour.current.champion ? await session.nextEvent()
           : await session.resume()
