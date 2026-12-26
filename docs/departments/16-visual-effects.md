@@ -177,3 +177,7 @@ A net approach at 12 m/s with 0.5 mm clearance changed 57 samples on the net sid
 ## Cycle 5 · Subpixel stability
 
 At 640×360 and 6 m/s in the sideline camera, moving the ball in 0.9 mm increments made the total absolute change in red values swing from 4 to 99 over sixteen positions. Filter narrow exposures with four rotated subpixel taps, sharing a single lighting evaluation. The range is now 21–39. Reviewed the wide and close camera renders. No bright samples were lost on sideline, wide, approach, contact or follow cuts. The added court sweep uses the production mesh, renderer, arena, lighting, materials and camera. Run `node tests/vfx/browser.mjs --court` after the WASM build. The sweep, both motion preferences, seventeen tests and TypeScript passed. Next check the visible edge of a rim bounce outside the tabletop rectangle.
+
+## Cycle 6 · Edge bounce
+
+The native solver projects onto a finite rectangle, so a shot 12 mm beyond a sideline can still bounce. The flat shutter cutoff missed that case. Intersect the short optical interval with cylindrical edges and spherical corners, excluding the underside. At a vertical speed of ±8 m/s, the inspected contact view at the white sideline now changes 21/17 lower samples on approach/departure, down from 66/64. The bright count stayed at 576/577. Eighteen tests and TypeScript passed, including mirrored side, end, corner and underside cases. Next compare HDR presentation with the direct camera across a cut.

@@ -151,7 +151,7 @@ it('limits exposure at the finite tabletop without inventing a bounce', () => {
   render(3);
   expect(shutter.toArray()).toEqual([-0.5, 0.5]);
   position.x = 0;
-  position.z = -1.38;
+  position.z = -1.4;
   render(4);
   expect(shutter.toArray()).toEqual([-0.5, 0.5]);
   expect(position.y).toBe(0.7805);
@@ -206,5 +206,30 @@ it('clips at the net face and top tape while keeping a clear drive intact', () =
   position.y = 0.88;
   render(5);
   expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+  fx.dispose!();
+});
+
+it('bounds table-rim and corner grazing shots without clipping an underside pass', () => {
+  const { scene, position, velocity, fx, render } = fixture();
+  const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  const shutter = mesh.material.uniforms.shutter.value;
+  velocity.x = velocity.z = 0;
+  // 12 mm lateral clearance, 16 mm vertical clearance at impact.
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    for (const [dx, dz] of [[0.012, -0.1], [-0.1, 0.012], [0.0072, 0.0096]]) {
+      position.x = x * (0.7625 + dx);
+      position.z = z * (1.37 + dz);
+      position.y = 0.7765;
+      velocity.y = -8;
+      render(1);
+      expect(shutter.y).toBeCloseTo(0.05, 6);
+      velocity.y = 8;
+      render(2);
+      expect(shutter.x).toBeCloseTo(-0.05, 6);
+      position.y = 0.7435;
+      render(3);
+      expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+    }
+  }
   fx.dispose!();
 });
