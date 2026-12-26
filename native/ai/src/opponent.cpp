@@ -150,8 +150,11 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         // pace off the blade as more speed comes from the bounce.
         const float pace = std::clamp((hit.speed - 3.f) * 2.5f, 0.f, 1.f);
         const float space = std::clamp((hit.ball.z - 1.625f) * 7.f, 0.f, 1.f);
-        const float absorb = pace * space;
-        shot = absorb < .5f ? Stroke::loop : Stroke::block;
+        // A stretched stance or a defensive choice favours a block,
+        // even on an attackable delivery. Close the transition smoothly.
+        const float caution = std::clamp((choice + 1.f) * .5f - finish, 0.f, 1.f);
+        const float absorb = std::clamp(space * (pace + caution + gap), 0.f, 1.f);
+        shot = absorb < .45f ? Stroke::loop : Stroke::block;
         output.power = .77f + absorb * (-.55f + .09f * choice);
         output.spin = .69f + .06f * choice + absorb * (-.17f + .06f * choice);
     } else if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {

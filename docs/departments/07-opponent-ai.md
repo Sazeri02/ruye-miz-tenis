@@ -718,3 +718,16 @@ The largest adjacent difference across all power groups fell to 0.57
 and 0.52 m/s. Both returned all 4,032 and all 4,032 fixed human swings
 connected in each build. The clean low contact test passed on each
 build. Next, restore tactical variety lost to the continuous blend.
+
+### Deep receive cycle 4 — preserve the defensive option
+
+The preceding partial-spin test produced no deliberate soft block in
+either build. Allow a defensive decision or a stretched stance to
+take more pace off the blade, keeping the transition continuous in
+the available room. On the paired build 112 blocks returned among the
+4,032 attempts. All CPU replies landed, and the fixed near swing
+connected 4,023 times. The original engine retained 4,032 hits by
+both sides. All 64 neutral swings still connected in either build.
+A wider sweep with signed spin and lateral aim reached 3,166/3,168
+and 3,162/3,168 CPU landings, respectively. Next, protect the human
+return and pace response in automated coverage.
