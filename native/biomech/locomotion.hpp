@@ -5,6 +5,7 @@
 namespace tt::biomech {
 
 enum class Gait { ready, split, shuffle, crossover, brake };
+enum class Support { both, left, right, flight };
 
 // One per athlete. Copy alongside the snapshot for rollback and replay.
 // Position lives in PlayerState. All vectors are in world axes.
@@ -12,6 +13,8 @@ struct Motion {
   Vec3 velocity{};
   Vec3 acceleration{};
   Gait gait{};
+  Support support{};       // primary load-bearing foot
+  double stepPhase{};      // [0, 1) within one support interval
   double balance{1};      // 0..1 control available to the stroke
   double rightLoad{.5};   // anatomical right, including on the far side
   double compression{};   // metres below neutral pelvis height

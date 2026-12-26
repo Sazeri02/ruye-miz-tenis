@@ -111,6 +111,32 @@ void boundarySteering() {
   std::printf("240000 ticks, peak acceleration %.6f m/s^2\n", peak);
 }
 
+void weightTransfer() {
+  for (double axis : {.45, 1.}) {
+    PlayerState a = athlete(), b = athlete(-2);
+    Motion m{}, mirror{};
+    a.position.x = -1;
+    b.position.x = 1;
+    double lo = 1, hi = 0;
+    int changes = 0;
+    for (int tick = 1; tick <= 170; ++tick) {
+      const auto previous = m.support;
+      step(m, a, 0, {axis});
+      step(mirror, b, 1, {-axis});
+      assert(m.stepPhase >= 0 && m.stepPhase < 1);
+      assert(m.rightLoad == mirror.rightLoad && m.support == mirror.support);
+      if (m.support != previous && previous != Support::both) ++changes;
+      if (tick > 120) {
+        assert(m.gait == (axis < 1 ? Gait::shuffle : Gait::crossover));
+        lo = std::min(lo, m.rightLoad);
+        hi = std::max(hi, m.rightLoad);
+      }
+    }
+    assert(changes >= 2 && hi - lo > .4);
+    std::printf("axis %.2f, load %.3f..%.3f, %d support changes\n", axis, lo, hi, changes);
+  }
+}
+
 void splitFlight() {
   for (double start : {0., 2.99}) {
     PlayerState p = athlete();
@@ -126,6 +152,7 @@ void splitFlight() {
       step(m, p, 0, command, i == 0);
       assert(p.position.x <= 3 && m.lift >= 0);
       if (m.airborne) {
+        assert(m.support == Support::flight);
         ++airTicks;
         assert(m.velocity.x == previous.velocity.x && m.acceleration.x == 0);
         assert(m.rightLoad == previous.rightLoad && m.compression == previous.compression);
@@ -168,6 +195,7 @@ int main() {
   targets();
   retarget();
   boundarySteering();
+  weightTransfer();
   splitFlight();
   cuesAndReach();
 }

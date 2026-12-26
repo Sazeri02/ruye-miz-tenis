@@ -74,3 +74,22 @@ horizontal velocity change on all 16 flight ticks, 5.450 mm apex and zero
 flight ticks from X = 2.99 m driving outward. Release and native smoke pass.
 Next, add measured stride and support timing to distinguish shuffle and
 crossover beyond their speed labels.
+
+### 5 · Cadence and foot loading
+
+At 4038959 a 45% lateral input left right-foot load at 0.499–0.500 in
+ticks 121–170 from X = −1. Alternate primary support on a speed-dependent
+cadence, blend its load pulse with push and brake forces, and preserve step
+phase on gait changes. Same test now spans 0.207–0.664 with two support
+changes over 170 ticks. Full input spans 0.161–0.805 with three. Native,
+Node WASM and Chromium WASM agree, including mirrored far-side loads.
+
+A separate scratch build used architecture ac62bfc, core c7a117e, controls
+9465ad3 and AI 3bd7d2a. The core adapter stores Motion in Components and
+calls step for both players. Its release replay matched all 1,201 packets.
+In Chromium at 640 × 360, an observation wrapper recorded the real WASM
+packet after each call from the app. Holding D moved X from 0 to 1.244438 m
+in 120 ticks. After key release X settled at 1.935688 m in that run.
+This is a local compatibility test with unmerged dependencies. The shared
+wire packet exposes root positions only for movement. Next, check reach
+projection against table clearance and out-of-range inputs.

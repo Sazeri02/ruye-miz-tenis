@@ -40,6 +40,30 @@ double approach(double distance) {
 double constrain(double speed, double pos, double lo, double hi) {
   return std::clamp(speed, approach(lo - pos), approach(hi - pos));
 }
+// Resolve weight transfer in the athlete frame. A contact can span
+// changes of gait. Only the cadence changes at the crossover threshold.
+double supportBias(Motion& m, double s) {
+  const double speed = norm(m.velocity.x, m.velocity.z);
+  if (m.gait == Gait::split || m.gait == Gait::ready || speed < .15) {
+    m.support = m.airborne ? Support::flight : Support::both;
+    m.stepPhase = 0;
+    return 0;
+  }
+  if (m.support == Support::both || m.support == Support::flight) {
+    const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
+    m.support = s * push > 0 ? Support::left : Support::right;
+  }
+  const bool crossing = m.gait == Gait::crossover;
+  const double cadence = crossing ? 4.8 + .42 * speed : 2.4 + 1.05 * speed;
+  m.stepPhase += cadence * Dt;
+  if (m.stepPhase >= 1) {
+    m.stepPhase -= 1;
+    m.support = m.support == Support::left ? Support::right : Support::left;
+  }
+  const double pulse = 4 * m.stepPhase * (1 - m.stepPhase);
+  const double transfer = std::min(1., speed / 1.2) * (crossing ? .43 : .35);
+  return (m.support == Support::right ? 1 : -1) * transfer * pulse;
+}
 } // namespace
 
 InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 target,
@@ -131,7 +155,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
 
   // The foot opposite the direction of acceleration supplies the push.
-  const double load = std::clamp(.5 - s * .40 * m.acceleration.x / drive, .06, .94);
+  const double bias = supportBias(m, s);
+  const double load = std::clamp(.5 + bias - s * .40 * m.acceleration.x / drive, .06, .94);
   if (!m.airborne) m.rightLoad += (load - m.rightLoad) * Dt / .052;
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
   const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
