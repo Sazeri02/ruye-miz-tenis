@@ -1,3 +1,4 @@
+import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
 import { portrait } from './portrait'
 import { netYarn } from './thread'
@@ -22,6 +23,7 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
+  | 'wardrobe'
   | 'seating'
   | 'yarn'
   | 'paint'
@@ -100,6 +102,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'wardrobe') return spectatorCloth()
   if (finish === 'yarn') return netYarn()
   if (finish === 'paint') throw new Error('Register inlaid paint before building panels')
   if (finish === 'floor') return sportsFloor()

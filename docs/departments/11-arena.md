@@ -205,3 +205,9 @@ In Chromium the #aisle view shows a clear 4 and an overhead chevron. At 640×360
 The front-row #seats crop showed diamond wedges in place of eyes. Built an arched lid surface with an octagonal iris, finer brows and paired nose details into the existing indexed face geometry. Applied this only to the 245 close spectators. The distant and compact paths retain the simpler facial treatment.
 
 Inspected the close view and actual 1280×720 game. Irises are now distinct at three-quarter angles. They still read as dark dots at close range and the clothing remains uniformly smooth. Typecheck and 23 tests passed with six matching cuts. The full graphite draw gained 3,430 triangles and is still 1,834 below the initial full cost. The visible broadside is 66,716 triangles in 41 calls. Next, break up the flat clothing with integrated collar and sleeve detail.
+
+## Stands 06 · Crowd clothing
+
+The jacket fronts remained featureless after the faces changed. Added four deterministic garment finishes with plackets, shoulder panels and bands. Pattern selection uses each instance's fixed seat position, preserving the same garment through visibility compaction. The shader is restricted to audience torsos.
+
+Inspected the front row, aisle and compact game in Chromium. The full view has clothing variation with unchanged geometry and six matching camera cuts. Typecheck and 23 tests passed. The separate uniform for the umpire adds one colour draw, bringing the broadside back to 42. The yoke curves too far down the sides and the adjacent jackets in the front probe repeat. Next, correct the contour and vary the phase of the clothing pattern.
