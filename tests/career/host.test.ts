@@ -68,3 +68,30 @@ it('drops partial game scores when a host reset rewinds simulation tick', () => 
   expect(career.state?.wins).toBe(1)
   expect(career.state?.results[0]?.card).toHaveLength(3)
 })
+
+it('carries the HUD labels, stable seed and requested opponent tier through the host reset', () => {
+  const { root, career } = setup()
+  const requested: unknown[] = []
+  const actions = {
+    restart(seed?: number, skill?: string) { requested.push([seed, skill]) },
+    setPaused(paused: boolean) { requested.push(paused) }
+  }
+  const match = launchCareerMatch(root, actions)
+  expect(match.names).toEqual(['Eva', 'Ines Valo'])
+  expect(match.eventTitle).toBe('River Open · Quarterfinal')
+  expect(match.bestOf).toBe(5)
+  expect(requested).toEqual([[match.engineSeed, 'club'], false])
+  expect(career.active).toBe(match)
+  career.leaveMatch()
+  expect(launchCareerMatch(root, actions).engineSeed).toBe(match.engineSeed)
+})
+
+it('does not unpause a cancelled reset', () => {
+  const { root, career } = setup()
+  let unpaused = false
+  expect(() => launchCareerMatch(root, {
+    restart() { career.leaveMatch() }, setPaused() { unpaused = true }
+  })).toThrow('interrupted')
+  expect(unpaused).toBe(false)
+  expect(career.active).toBeNull()
+})

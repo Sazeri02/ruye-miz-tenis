@@ -42,8 +42,10 @@ try {
     const career = api.careerFor(root)
     const observer = tournament.tournamentModule(root)
     const cpu = ai.createModule()
+    let appliedSeed
     const engine = {
       reset(seed) {
+        appliedSeed = seed
         cpu.bind(wasm, seed ^ 12345, 'elite', 0)
         const ptr = wasm._tt_reset(seed)
         return decode(wasm.HEAPF64, ptr).state
@@ -60,18 +62,21 @@ try {
       career.trainPlan(['precision', 'rest'])
       for (let round = 0; round < 3; round++) {
         const binding = await prepareAppearance(career, observer, adapter, new AbortController().signal)
-        const signal = binding.begin()
-        const loop = createLoop(engine, [driver, observer, career], (week - 1) * 3 + round)
+        const loop = createLoop(engine, [driver, observer, career], 0)
+        const match = api.launchCareerMatch(root, loop, binding)
+        if (match.engineSeed !== tournament.fixtureSeed(binding.matchId)) throw Error('Seed mismatch')
+        if (match.names[0] !== 'Sia' || match.names[1] !== binding.fixture.opponent) throw Error('Names mismatch')
         let ticks = 0
-        for (let i = 0; i < 10000 && !signal.aborted; i++) ticks = loop.advance(i * 50).tick
-        if (!signal.aborted || observer.error || observer.notificationError || career.active) {
+        for (let i = 0; i < 10000 && career.active; i++) ticks = loop.advance(i * 50).tick
+        if (appliedSeed !== match.engineSeed) throw Error('Host did not reset to the proposed seed')
+        if (observer.activeMatchId || observer.error || observer.notificationError || career.active) {
           throw Error(observer.error ?? observer.notificationError ?? 'No result')
         }
         const record = career.state.results.at(-1)
         if (!record || record.opponent !== binding.fixture.opponent || record.id !== binding.fixture.id) {
           throw Error('Wrong result')
         }
-        outcomes.push({ week, round, near: binding.nearIndex, opponent: record.opponent, games: record.games, ticks })
+        outcomes.push({ week, round, near: binding.nearIndex, opponent: record.opponent, games: record.games, ticks, requested: match.skill })
         if (!record.won) break
       }
     }

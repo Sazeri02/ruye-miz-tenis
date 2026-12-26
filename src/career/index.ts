@@ -1,3 +1,6 @@
+import { describeFixture } from './fixture'
+import type { CareerMatch, MatchActions } from './fixture'
+import type { PreparedAppearance } from './appearance'
 import { mountCareerDesk } from './desk'
 import type { StudioContext, StudioModule } from '../contracts'
 import { drawFixture, drawResult } from './draw'
@@ -14,11 +17,12 @@ export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
 export * from './planner'
 
-export type Fixture = NonNullable<ReturnType<typeof nextMatch>>
+export * from './fixture'
+export * from './appearance'
 export type StorageStatus = LoadResult['status'] | ReturnType<typeof saveCareer>
 export interface CareerModule extends StudioModule {
   readonly state: Career | null
-  readonly active: Fixture | null
+  readonly active: CareerMatch | null
   readonly status: StorageStatus
   readonly scoringError: string | null
   retryStorage(): StorageStatus
@@ -27,7 +31,7 @@ export interface CareerModule extends StudioModule {
   start(player: Player): void
   train(practice: Practice): void
   trainPlan(sessions: readonly Practice[]): void
-  beginMatch(): Fixture
+  beginMatch(): CareerMatch
   restoreDraw<T extends CareerDraw>(load: (encoded: string) => T): T | null
   beginDrawMatch(draw: CareerDraw, onCancel?: () => void): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
   leaveMatch(): void
@@ -40,22 +44,22 @@ export function careerFor(root: HTMLElement) {
   return instances.get(root)
 }
 
-export interface MatchActions {
-  restart(): void
-  setPaused(paused: boolean): void
-}
-
-/** Request a fresh match at the next frame boundary through the app's own controls. */
-export function launchCareerMatch(root: HTMLElement, actions: MatchActions): Fixture {
+// Supply the registered tournament preview when playing a seeded appearance.
+// Omit it for the independent schedule. Only the host owns the native reset.
+export function launchCareerMatch(root: HTMLElement, actions: MatchActions, prepared?: PreparedAppearance): CareerMatch {
   const career = careerFor(root)
-  if (!career) throw new Error('Career module unavailable')
-  const fixture = career.beginMatch()
+  if (!career || (prepared && prepared.career !== career)) throw new Error('Career module unavailable')
+  if (prepared) prepared.begin()
+  else career.beginMatch()
+  const match = career.active
+  if (!match) throw new Error('Career launch interrupted')
   try {
-    actions.restart()
+    actions.restart(match.engineSeed, match.skill)
+    if (career.active !== match) throw new Error('Career launch interrupted')
     actions.setPaused(false)
-    return fixture
+    return match
   } catch (error) {
-    career.leaveMatch()
+    if (career.active === match) career.leaveMatch()
     throw error
   }
 }
@@ -70,7 +74,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   const loaded = journal?.loaded
   let save = loaded?.save ?? null
   let status: StorageStatus = loaded?.status ?? 'unavailable'
-  let active: Fixture | null = null
+  let active: CareerMatch | null = null
   let desk: ReturnType<typeof mountCareerDesk> | undefined
   let disposed = false
   let drawBound = false
@@ -168,10 +172,10 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       scoringError = null
       capture = captureScorecard()
       drawBound = false
-      active = fixture
+      active = describeFixture(fixture)
       lastInputTick = -1
       notify()
-      return fixture
+      return active
     },
     restoreDraw(load) {
       ensureMounted()
@@ -188,12 +192,13 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       scoringError = null
       drawBound = true
       cancelDraw = onCancel
-      active = binding.fixture
+      const fixture = describeFixture(binding.fixture, binding.matchId)
+      active = fixture
       notify()
       return {
-        ...binding,
+        ...binding, fixture,
         onRecorded() {
-          if (!save || active !== binding.fixture) return
+          if (!save || active !== fixture) return
           const next = advance(save, drawResult(draw, binding))
           // A single journal write preserves both sides of a mid-event win.
           const bracket = next.state.round > 0 ? draw.save?.() : undefined

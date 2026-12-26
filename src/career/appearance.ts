@@ -48,6 +48,7 @@ export async function prepareAppearance<T>(career: CareerModule, observer: Obser
     if (ready.kind !== 'play' || !appearance) throw new Error('Waiting for opponents')
     return {
       ...appearance,
+      career,
       draw,
       begin() {
         available()
@@ -87,3 +88,5 @@ export async function prepareAppearance<T>(career: CareerModule, observer: Obser
     worker.dispose()
   }
 }
+
+export type PreparedAppearance = Awaited<ReturnType<typeof prepareAppearance>>
