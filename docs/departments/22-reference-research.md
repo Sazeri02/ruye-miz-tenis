@@ -529,3 +529,12 @@ replays across 25 low trials, 50 ms advance yielded at least one buffered
 landing in four short trials and none of the deep trials. A 25 ms advance
 helped one short and three deep. Trial 112 remained unsolved. Next, use
 recorded paddle paths to measure face-angle sensitivity independently.
+
+## Response test 06 · Isolate the blade normal
+
+The previous experiments left the pose generator in control of pitch.
+Replayed 1,525 orientations on the recorded centre paths. All 25 zero
+offsets matched the native first event and position. The closest tested
+offsets had median +7° short and −5.5° deep. Every case admitted a
+buffered landing at some tested tilt. Next, exercise replay checks at
+the actual browser release ticks and automate negative controls.

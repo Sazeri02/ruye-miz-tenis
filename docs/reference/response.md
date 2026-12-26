@@ -115,3 +115,33 @@ spin input −1 and 50 ms advance, including the single case recovered at
 25 ms. The other 17 of 21 short cases still lacked a buffered landing.
 For 112 all 462 variants hit net or own half first. Earlier commitment
 is insufficient on its own and can make some deep cases worse.
+
+## Replay the blade orientation independently
+
+Run `"$PRIVATE/response" --pitch < "$PRIVATE/low.txt"`. Keep the recorded
+paddle centres, original commands and timing. Apply the same additional
+world rotation about −X to each receiving pose from immediately before
+the swing through three ticks after the original hit. A positive tilt
+rotates the far blade's +Z normal upward. Recompute the collision using
+the native swept solver and then fly the ball to the first surface
+without another player. The zero offset must match the control hit and
+subsequent surface including position. Use only trials with a single
+isolated hit and a surface before any further paddle contact.
+
+All 25 zero-offset checks passed. The 61 samples per trial span −15°
+through +15° in steps of 0.5°. For the 21 low short cases the smallest
+tested change by magnitude giving a buffered landing ranged from +4°
+to +12°, median +7°. Constant +7° recovered only 13. The four deep
+cases needed −5.5° to −6°, median −5.5°. These are the closest sampled
+offsets, with no inference about untested angles.
+
+| Trial | Tilt | Launch elevation | Speed | Top | Landing X, Z |
+|---|---|---|---|---|---|
+| 112 | +10° | +15.29° | 6.36 m/s | −25.63 rad/s | +0.316, +0.522 m |
+| 312 | −6° | +8.93° | 9.12 m/s | −30.96 rad/s | +0.462, +1.303 m |
+
+These are simulated contact sensitivities only. A constant offset avoids
+an artificial change in angular speed inside the sample, but bypasses
+the grip preparation and any change to muscle effort. Validate proposed
+stroke changes through the full engine with real commands. The low
+group is defined retrospectively and cannot be used as a live trigger.

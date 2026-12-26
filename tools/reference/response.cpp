@@ -1,5 +1,7 @@
 // Offline receiving-stroke experiment. This requires an integrated engine checkout.
 #include "engine/engine.hpp"
+#include "ball/ball.hpp"
+#include <vector>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -155,7 +157,7 @@ const char* name(const StudioEvent& e) {
     }
 }
 
-void report(const Trial& t, const World& w, const Outcome& a, const char* mode) {
+void report(const Trial& t, const World& w, const Outcome& a, const char* mode, double tilt = 0) {
     const auto& shot = w.components.command[1];
     const auto& v = a.exit.velocity;
     const auto& p = a.first.position;
@@ -166,7 +168,7 @@ void report(const Trial& t, const World& w, const Outcome& a, const char* mode) 
               << ',' << a.tick << ',' << name(a.first) << ',' << a.first.tick
               << ',' << mode << ',' << p.x << ',' << p.z << ','
               << std::atan2(v.y, horizontal) * 180 / std::acos(-1.) << ','
-              << std::hypot(horizontal, v.y) << ',' << top << '\n';
+              << std::hypot(horizontal, v.y) << ',' << top << ',' << tilt << '\n';
 }
 
 // Borrow the recorded choice for a timing sensitivity test only. It may
@@ -206,6 +208,78 @@ void earlier(const Trial& t, const World& original, bool grid) {
     }
 }
 
+// Left multiply by a world rotation about -X. Positive degrees rotate
+// the far player's +Z-facing normal upward, holding the blade centre fixed.
+Snapshot tilted(Snapshot s, double degrees) {
+    const double a = -degrees * std::acos(-1.) / 360;
+    const double x = std::sin(a), w = std::cos(a);
+    const auto q = s.players[1].rotation;
+    s.players[1].rotation = {w*q.x + x*q.w, w*q.y - x*q.z,
+                             w*q.z + x*q.y, w*q.w - x*q.x};
+    return s;
+}
+
+Outcome replayTilt(const std::vector<Snapshot>& path, double degrees) {
+    Outcome result;
+    auto prev = tilted(path.front(), degrees);
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        auto next = tilted(path[i], degrees);
+        next.ball = prev.ball;
+        Events events{};
+        if (!engine::contacts(prev, next, events)) throw std::runtime_error("Contact budget");
+        for (int j = 0; j < events.count; ++j) {
+            const auto& e = events.items[j];
+            if (e.kind == Kind::table && e.side == 1 && !result.tick) continue;
+            if (events.count != 1 || result.tick || e.kind != Kind::paddle || e.side != 1)
+                throw std::runtime_error("Ambiguous tilted contact");
+            result.tick = e.tick;
+            result.point = e.position;
+            result.exit = next.ball;
+        }
+        prev = next;
+    }
+    if (!result.tick) throw std::runtime_error("Tilt missed receiving contact");
+    // Past the blade window this measures surface placement in isolation.
+    for (int i = 0; i < Hz*2; ++i) {
+        Events events{};
+        const auto last = prev.ball.position;
+        ++prev.tick;
+        if (!ball::step(prev, events)) throw std::runtime_error("Ball budget");
+        if (events.count) {
+            result.first = events.items[0];
+            return result;
+        }
+        if (prev.ball.position.y <= ball::radius) {
+            const auto end = prev.ball.position;
+            const double f = (last.y - ball::radius) / (last.y - end.y);
+            const Vec3 p{last.x + f*(end.x - last.x), ball::radius,
+                         last.z + f*(end.z - last.z)};
+            result.first = {prev.tick, Kind::floor, p.z < 0 ? 1 : 0, p};
+            return result;
+        }
+    }
+    throw std::runtime_error("No terminal surface");
+}
+
+void pitch(const Trial& t, World w, const Outcome& control) {
+    std::vector<Snapshot> path{w.state};
+    step(w);
+    const auto decision = w;
+    while (w.state.tick <= t.tick + 3) {
+        path.push_back(w.state);
+        step(w);
+    }
+    const auto zero = replayTilt(path, 0);
+    if (!matches(t, zero) || zero.first.kind != control.first.kind ||
+        zero.first.side != control.first.side || zero.first.tick != control.first.tick ||
+        !near(zero.first.position, control.first.position))
+        throw std::runtime_error("Surface and live control differ");
+    for (int i = -30; i <= 30; ++i) {
+        const double degrees = i * .5;
+        report(t, decision, replayTilt(path, degrees), "pitch", degrees);
+    }
+}
+
 void run(const Trial& t, const std::string& mode) {
     const auto checkpoint = prepare(t);
     auto branch = checkpoint;
@@ -219,6 +293,7 @@ void run(const Trial& t, const std::string& mode) {
         check.first.side != baseline.first.side || !near(check.first.position, baseline.first.position))
         throw std::runtime_error("Control difference");
     report(t, branch, check, "control");
+    if (mode == "--pitch") return pitch(t, checkpoint, baseline);
     if (mode == "--earlier" || mode == "--early-grid")
         return earlier(t, branch, mode == "--early-grid");
     if (mode == "--grid") {
@@ -248,9 +323,9 @@ void run(const Trial& t, const std::string& mode) {
 int main(int argc, char** argv) {
     const std::string mode = argc == 2 ? argv[1] : "";
     if (argc > 1 && mode != "--axes" && mode != "--grid" && mode != "--earlier" &&
-        mode != "--early-grid") return 2;
+        mode != "--early-grid" && mode != "--pitch") return 2;
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
-    std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top\n";
+    std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top,tilt_deg\n";
     std::string line;
     int last = -1;
     try {
