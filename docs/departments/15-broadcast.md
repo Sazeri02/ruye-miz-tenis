@@ -69,3 +69,14 @@ the same left reach. Inspected Chromium WebGL at centre, wide reaches,
 deep recovery and portrait. 14 tests and type checks passed, including
 equal lateral convergence at 30 and 120 Hz. Next, keep the incoming ball
 inside the slow-motion replay.
+
+## Iteration 5 · Replay focus
+
+A fixed impact insert projected the incoming ball at NDC x = 1.420, outside
+the picture. Reframed from a longer oblique angle with two-subject zoom
+and time-weighted pan, leaving a stable 20 ms window centred at impact.
+The same incoming sample now projects at x = 0.739. Inspected Chromium
+WebGL contact, lead-in, follow and portrait views. 15 tests and type checks
+passed, including shuffled seeks through a 14 m/s synthetic return on
+three aspect ratios. Next, improve winner framing and prevent cuts on
+short stoppages.

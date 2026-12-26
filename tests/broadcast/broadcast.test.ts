@@ -158,3 +158,21 @@ it('smooths shoulder following in simulation time and reserves the strike zone',
     }
   }
 })
+
+it('keeps the ball and impact in a scrub-stable contact shot during fast returns', () => {
+  for (const aspect of [0.5, 16 / 9, 21 / 9]) {
+    const rig = new BroadcastRig()
+    const impact = { x: 0.41, y: 1.02, z: 1.83 }
+    for (const step of [-15, 18, 0, -9, 5, -2, 0]) {
+      const relativeTime = step / 100
+      const ball = { x: 0.41 + relativeTime, y: 1.02, z: 1.83 - Math.abs(relativeTime) * 14 }
+      const camera = rig.frame({ shot: 'contact', impact, relativeTime, ball }, aspect)
+      for (const point of [impact, ball]) {
+        const ndc = new Vector3().copy(point).project(camera)
+        expect(Math.abs(ndc.x)).toBeLessThan(0.9)
+        expect(Math.abs(ndc.y)).toBeLessThan(0.84)
+        if (!step) expect(Math.hypot(ndc.x, ndc.y)).toBeLessThan(1e-6)
+      }
+    }
+  }
+})

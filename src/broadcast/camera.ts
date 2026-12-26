@@ -30,6 +30,7 @@ function box(x: number, low: number, high: number, z: number) {
 // Feet and far headroom drive the vertical bounds. Allow more height
 // for the lob than for the players near the ends.
 const court = [...box(1.8, 0, 2.05, 2.65), ...box(1.15, 0.76, 2.55, 1.37)]
+const contactZone = box(0.14, -0.14, 0.14, 0.14)
 const body = box(0.46, 0, 2, 0.22)
 const strikeZone = box(0.56, 0.86, 1.9, 0.2)
 const compact = box(1.12, 0, 2.05, 2.55)
@@ -102,9 +103,12 @@ export class BroadcastRig {
         break
       case 'contact': {
         const { x, y, z } = cue.impact
-        eye.set(4.4 * side, 1.29, z * 0.43)
-        aim.set(x, y, z)
-        fov = MathUtils.radToDeg(2 * Math.atan(0.63 / eye.distanceTo(aim)))
+        eye.set(4.4 * side, 1.63, -z * 0.24)
+        // Keep a tight, steady composition over the strike itself, then
+        // follow the ball away with a two-subject frame on either side.
+        const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime), 0.01, 0.09)
+        aim.set(x, y, z).lerp(cue.ball, blend)
+        fov = MathUtils.radToDeg(2 * Math.atan(0.53 / eye.distanceTo(aim)))
         break
       }
       case 'follow':
@@ -123,6 +127,16 @@ export class BroadcastRig {
       }
     } else {
       tangent /= Math.min(camera.aspect, 1)
+    }
+    if ('impact' in cue) {
+      if (cue.shot === 'contact') {
+        for (const corner of contactZone) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.impact), safe))
+        }
+      }
+      for (const corner of contactZone) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.ball), safe))
+      }
     }
     if (cue.shot === 'player') {
       for (const point of strikeZone) {
