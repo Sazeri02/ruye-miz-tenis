@@ -172,25 +172,6 @@ inline void resolve(State& b, Vector n, Surface surface) {
 // Impacts that would rebound less than ~46 micrometres transition to
 // sustained support. Do not report resting reaction forces as new bounces.
 inline constexpr double settleSpeed = 0.03;
-// A shallow rebound can clear the finite face before returning to
-// tabletop height. Use a lower bound on time aloft and on travel
-// towards either edge in that time. Keep the original impulse when
-// an early exit is guaranteed, even below the settling threshold.
-inline bool leavesTable(const State& b, const Air& air) {
-    const double up = b.velocity.y;
-    if (!(up>0)) return false;
-    const double horizon = 2*up/gravity;
-    const double speed = norm(b.velocity)+gravity*horizon;
-    const double aero = .5*air.density*area/mass*(air.drag+air.maxLift)*speed*speed;
-    const double t = 2*up/(gravity+aero);
-    const double loss = .5*aero*t*t;
-    auto exits = [&](double p, double v, double extent) {
-        return std::abs(p+t*v)>extent+loss;
-    };
-    return exits(b.position.x,b.velocity.x,halfWidth)
-        || exits(b.position.z,b.velocity.z,halfLength);
-}
-
 // Normal acceleration of the free signed gap just after removing a
 // small rebound. Only motion around the rim turns the normal. Motion
 // parallel to a straight edge contributes no centripetal term.
@@ -257,6 +238,44 @@ inline double faceExit(const State& start, const State& end, double dt,
     }
     // At the boundary already. Allow the next step to leave the surface.
     return lo>1e-13 ? lo : dt;
+}
+
+// A shallow rebound can clear the finite face before returning to
+// tabletop height. Use a lower bound on time aloft and on travel
+// towards either edge in that time. Keep the original impulse when
+// an early exit is guaranteed, even below the settling threshold.
+inline bool leavesTable(const State& b, const Air& air) {
+    const double up = b.velocity.y;
+    if (!(up>0)) return false;
+    const double horizon = 2*up/gravity;
+    const double speed = norm(b.velocity)+gravity*horizon;
+    const double aero = .5*air.density*area/mass*(air.drag+air.maxLift)*speed*speed;
+    const double t = 2*up/(gravity+aero);
+    const double loss = .5*aero*t*t;
+    auto exits = [&](double p, double v, double extent) {
+        return std::abs(p+t*v)>extent+loss;
+    };
+    if (exits(b.position.x,b.velocity.x,halfWidth) ||
+        exits(b.position.z,b.velocity.z,halfLength)) return true;
+
+    // Near an edge, a worst-case downward lift can be overly pessimistic.
+    // Check the actual arc for two ticks only. This query never consumes
+    // time or changes the caller's integration clock.
+    constexpr double dt = fixedStep*.5;
+    const double reach = (norm(b.velocity)+gravity*4*dt)*4*dt;
+    if (std::abs(b.position.x)+reach<halfWidth &&
+        std::abs(b.position.z)+reach<halfLength) return false;
+    State at = b;
+    for (int i=0; i<4; ++i) {
+        const auto end = flight(at,dt,air);
+        if (std::abs(end.position.x)>halfWidth || std::abs(end.position.z)>halfLength) {
+            const auto exit = faceExit(at,end,dt,table,air);
+            return flight(at,exit,air).position.y>tableY+radius+separation;
+        }
+        if (end.position.y<=tableY+radius) break;
+        at = end;
+    }
+    return false;
 }
 
 inline void support(State& b, Vector origin, const Rectangle& rect, double friction) {

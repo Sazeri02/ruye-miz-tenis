@@ -1202,3 +1202,20 @@ ticks each and both grid pairs passed. A separate air probe found
 the bound too conservative. Of 412 outward cases with more than
 1 µm clearance at departure, 110 still lost rebound. Next, resolve
 marginal in-air departures under drag and spin.
+
+## Boundary 6 · Spin and drag
+
+When the conservative acceleration test is inconclusive near a rim,
+query up to four half-step arcs and the actual height where the ball
+would leave the face. Skip the query beyond two ticks of possible
+travel. This is a bounded numerical fallback, with no advance of
+the game's clock.
+
+A 600-case grid of speeds, spins, normal speeds and distances produced
+412 trajectories with at least 1 µm clearance in the 1/256-tick
+reference. All retained their upward impulse on GCC and Wasm,
+versus 302 before this change. Both releases passed native parity
+and boundary grids. Testing arbitrary impact phases exposed a defect
+in the Boundary 5 flat-normal check. Across 11,760 trials, 44 had
+velocity disagreement above 1 mm/s and two changed event counts.
+Next, remove dependence on the exact normalized vertical component.

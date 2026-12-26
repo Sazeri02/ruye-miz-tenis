@@ -377,6 +377,34 @@ void nearEdgeRebound() {
     assert(error<1e-10 && split<1e-10);
 }
 
+void spunEscape() {
+    int airborne = 0, suppressed = 0;
+    double peak = 0;
+    for (double speed : {2.,4.,8.,12.,16.,20.})
+        for (double spin : {-700.,-350.,0.,350.,700.})
+            for (double inward : {.005,.01,.02,.03})
+                for (double fraction : {.1,.3,.5,.7,.9}) {
+                    const double distance = speed*2*inward*Model{}.table.restitution/gravity*fraction;
+                    State b{{0,tableY+radius,halfLength-distance},{0,-inward,speed},{spin,0,0}};
+                    // Isolate the settling decision from the friction law.
+                    auto free = b;
+                    detail::resolve(free,{0,1,0},Model{}.table);
+                    const double expected = free.velocity.y;
+                    for (int j=0; j<512 && free.position.z<halfLength &&
+                         free.position.y>=tableY+radius; ++j)
+                        free = flight(free,fixedStep/256);
+                    if (free.position.y<=tableY+radius+1e-6 || free.position.z<halfLength) continue;
+                    ++airborne;
+                    const auto r = advance(b);
+                    assert(!r.exhausted && r.count>0);
+                    const double observed = r.contacts[0].outgoing.y;
+                    if (observed<1e-6) ++suppressed;
+                    peak = std::max(peak,std::abs(expected-observed));
+                }
+    std::printf("Spun departure %d clear, %d suppressed, peak %.4g m/s\n",airborne,suppressed,peak);
+    assert(airborne>=400 && !suppressed && peak<1e-12);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -567,6 +595,7 @@ int main() {
     rimRelease();
     grazingRelease();
     nearEdgeRebound();
+    spunEscape();
     changingSlip();
     recapture();
     curvedSupport();
