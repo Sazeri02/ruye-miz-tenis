@@ -380,3 +380,19 @@ node build/match/test.cjs
 
 The practice API is native and opt-in. The app shell needs to select a
 practice mode and supply targets before players can access it through UI.
+
+## Native competition report
+
+1. The match keeps only the current game and the most recent decision.
+   Starting a game clears the previous points. Report<7> in report.hpp
+   now retains each game's line and overall totals, indexed by player
+   identity. Select a larger capacity for longer formats. Keep the
+   report alongside the engine checkpoint and call record(rules) after
+   a committed rally. No changes to the v1 packet or physics state.
+   Native and Wasm tests checked 12 game lines against all 132 points
+   from four actual engine matches, with no double counts from polling
+   every tick. Both standalone suites passed 1,327,003 checks, including
+   swapped ends, an unsupported format and a missing decision.
+   Integration used engine 017e181, AI b0991fd, ball 0dbbb40, paddle
+   4bb2915 and biomechanics 6b0e1d7. Next, separate service from receive
+   points and check service lets and faults.

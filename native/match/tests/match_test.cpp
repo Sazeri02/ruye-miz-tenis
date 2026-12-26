@@ -1,3 +1,4 @@
+#include "match/report.hpp"
 #include "match/practice.hpp"
 #include "match/review.hpp"
 #include "match/umpire.hpp"
@@ -1010,7 +1011,38 @@ void practiceTotals() {
     CHECK(log.totals().depthSumMm == 0 && log.totals().streak == 0);
 }
 
+void reportGames() {
+    Fixture f({3, right, right, Mode::Singles, 17});
+    Report<3> report(f.rules);
+    CHECK(report.supported() && !report.game(0) && !report.game(1));
+    CHECK(!Report<2>(f.rules).supported());
+    CHECK(!Report<>(Match({5, right, left, Mode::ServePractice})).supported());
+    CHECK(!report.record(f.rules));
+    for (auto winner : {right, left, right}) {
+        for (int i = 0; i != 11; ++i) {
+            const auto result = f.point(winner);
+            CHECK(report.record(f.rules));
+            CHECK(!report.record(f.rules));
+            CHECK(report.game(f.rules.score().game)->points.get(winner) == unsigned(i + 1));
+            if (result.gameWon && !result.matchWon) CHECK(f.send(A::NextGame).accepted());
+        }
+    }
+    CHECK(report.winner() == right && report.attempts() == 33);
+    CHECK(report.games().a == 1 && report.games().b == 2);
+    CHECK(report.game(1)->points.b == 11 && report.game(2)->points.a == 11);
+    CHECK(report.game(3)->points.b == 11 && !report.game(4));
+    CHECK(report.totals().points.a == 11 && report.totals().points.b == 22);
+    Fixture different;
+    Report<> gap(different.rules);
+    different.point(left);
+    const auto saved = different;
+    different.point(right);
+    CHECK(!gap.record(different.rules) && !gap.attempts());
+    CHECK(gap.record(saved.rules) && gap.record(different.rules));
+}
+
 int main() {
+    reportGames();
     practiceTotals();
     targets();
     measuredPlacements();

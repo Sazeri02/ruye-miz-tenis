@@ -1,0 +1,76 @@
+#pragma once
+
+#include "match/match.hpp"
+#include <array>
+#include <cstddef>
+
+namespace tt::match {
+
+// Counters use stable identity, irrespective of the camera or current end.
+struct Counts {
+    std::uint64_t a = 0, b = 0;
+    std::uint64_t get(Player p) const { return p == Player::A ? a : p == Player::B ? b : 0; }
+    void add(Player p) { if (p == Player::A) ++a; else if (p == Player::B) ++b; }
+    std::uint64_t total() const { return a + b; }
+};
+
+struct Statistics {
+    Counts points{};
+
+    void include(const Replay& r) {
+        if (r.call == Call::Point) points.add(r.winner);
+    }
+};
+
+// Optional observer. Keep beside the simulation checkpoint. It never infers
+// a score from raw contacts and never mutates the authoritative Match.
+template<std::size_t Capacity = 7>
+class Report {
+    Config config_;
+    std::array<Statistics, Capacity> lines_{};
+    Statistics total_{};
+    Pair games_{};
+    Tick last_ = 0, end_ = 0;
+    std::size_t count_ = 0;
+    Player winner_ = Player::None;
+public:
+    explicit Report(const Match& rules) : config_(rules.config()) {}
+    bool supported() const {
+        return config_.supported() && config_.mode == Mode::Singles && config_.bestOf <= Capacity;
+    }
+    const Statistics& totals() const { return total_; }
+    Pair games() const { return games_; }
+    Player winner() const { return winner_; }
+    Tick attempts() const { return last_; }
+
+    // Game numbers are one-based. A game appears on its first decision.
+    const Statistics* game(std::size_t number) const {
+        return number && number <= count_ ? &lines_[number - 1] : nullptr;
+    }
+
+    // Call after a committed decision. Reject discontinuities rather than
+    // generating a plausible but incomplete report from a late snapshot.
+    bool record(const Match& rules) {
+        const auto& c = rules.config();
+        const auto& r = rules.lastRally();
+        const auto& before = r.before;
+        if (!supported() || valid(winner_) || c.mode != config_.mode || c.seed != config_.seed ||
+            c.nearEnd != config_.nearEnd || c.firstServer != config_.firstServer ||
+            c.bestOf != config_.bestOf || !r.id || r.id != last_ + 1 ||
+            (last_ && r.begin <= end_) || before.games.a != games_.a || before.games.b != games_.b ||
+            before.game != games_.total() + 1 || before.game > Capacity)
+            return false;
+        auto& line = lines_[before.game - 1];
+        if (line.points.a != before.points.a || line.points.b != before.points.b) return false;
+        line.include(r);
+        total_.include(r);
+        count_ = before.game;
+        games_ = r.after.games;
+        if (r.matchWon) winner_ = r.winner;
+        last_ = r.id;
+        end_ = r.end;
+        return true;
+    }
+};
+
+} // namespace tt::match

@@ -1,3 +1,4 @@
+#include "match/report.hpp"
 // Requires the engine, ball, paddle and opponent departments. Validate the
 // complete public score stream without assuming who wins a particular point.
 #include "engine/engine.hpp"
@@ -15,6 +16,7 @@ int main() {
         Snapshot state{};
         engine::Components components;
         engine::initialize(state, components, seed);
+        match::Report<> report(components.rules);
         int games[2]{}, points[2]{};
         unsigned rallies = 0;
         bool between = false;
@@ -24,6 +26,9 @@ int main() {
             command.power = 0.55;
             Events events{};
             REQUIRE(engine::tick(state, components, command, events));
+            if (components.rules.lastRally().end == state.tick)
+                REQUIRE(report.record(components.rules));
+            REQUIRE(!report.record(components.rules));
             if (between && state.phase == Phase::ready) {
                 points[0] = points[1] = 0;
                 between = false;
@@ -37,6 +42,9 @@ int main() {
                 if (e.kind == Kind::game) {
                     REQUIRE(points[e.side] >= 11 && points[e.side] - points[1-e.side] >= 2);
                     ++games[e.side];
+                    const auto* line = report.game(games[0] + games[1]);
+                    REQUIRE(line && line->points.a == unsigned(points[0]) &&
+                            line->points.b == unsigned(points[1]));
                     between = true;
                 }
                 if (e.kind == Kind::match) REQUIRE(games[e.side] == 3);
@@ -52,6 +60,8 @@ int main() {
             }
         }
         REQUIRE(state.phase == Phase::match && (games[0] == 3 || games[1] == 3));
+        REQUIRE(report.totals().points.total() == rallies);
+        REQUIRE(report.winner() == (games[0] == 3 ? match::Player::A : match::Player::B));
         std::printf("seed=%u ticks=%u points=%u games=%d-%d\n",
                     seed, state.tick, rallies, games[0], games[1]);
     }
