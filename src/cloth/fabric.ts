@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Vector3, type Mesh } from 'three'
 
-import { fitThighs } from './thigh'
+import { fitLimbs } from './thigh'
 import { fitHem } from './waist'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
@@ -107,7 +107,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
   const clearance = new Float32Array(count).fill(spec.clearance)
-  if (wearer && kind === 'shorts') fitThighs(wearer, scale, particle, fit, normals, clearance)
+  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance)
   if (inner) fitHem(inner, scale, fit, normals, clearance)
   // Preserve the tailored rest lengths, including sculpted folds.
   for (let e = 0; e < edges.length; e += 5) {

@@ -175,3 +175,17 @@ It excludes the rigid pose applied by skinning.
 The thigh approximation reads the character module's `skin` mesh and
 `leftUpperLeg` / `rightUpperLeg` weight groups. It assumes horizontal
 rings in bind space. Incompatible templates retain fit-normal limits.
+
+13. In a controlled 160-frame upper arm swing on 7155963, 48 samples
+    from the outside of the right sleeve fell inside the skinned biceps
+    approximation, with a minimum gap of −0.77 mm. Extended the fitted
+    tangent planes along the arm slope, with a distinct allowance for
+    the turned-in cuff. The first pass lost contact at the lowest ring
+    of the slanted cylinder test. Continuing the local slope at that
+    boundary fixed the regression. The character sweep now showed zero
+    exterior intrusions and a 2.59 mm minimum proxy gap. Nineteen tests
+    and build passed. Chromium with characters f4901b0 and animation
+    04511f6 showed continuous cuff trim at 30°, 67° and 164°. The earlier
+    shorts line appeared only with multisampling enabled in the isolated
+    software renderer at the tested angle. No app renderer changes.
+    Next, audit the folded cuff and seam vertices on compact-detail kits.

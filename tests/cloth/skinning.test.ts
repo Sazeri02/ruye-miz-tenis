@@ -207,3 +207,43 @@ it('separates a tight shorts panel from the matching thigh during repeated plant
   expect(gap).toBeGreaterThan(0.0029)
   studio.dispose!()
 })
+
+it('keeps a sliding sleeve outside the sloped upper arm through stroke recovery', () => {
+  const scene = new Scene(), arm = new Bone()
+  arm.name = 'rightUpperArm'
+  scene.add(arm)
+  const skeleton = new Skeleton([arm])
+  function sleevePart(name: string, r: number) {
+    const g = new CylinderGeometry(r, r, 0.18, 24, 12, true)
+    const p = g.getAttribute('position')
+    const weights = new Float32Array(p.count*4)
+    for (let i = 0; i < p.count; i++) {
+      p.setX(i, p.getX(i) - 0.21 + p.getY(i)*0.3)
+      weights[i*4] = 1
+    }
+    g.translate(0, 1.3, 0)
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(weights.length), 4))
+    g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+    const mesh = new SkinnedMesh(g)
+    mesh.name = name
+    mesh.bind(skeleton)
+    scene.add(mesh)
+    return mesh
+  }
+  sleevePart('skin', 0.055)
+  const sleeve = sleevePart('jersey', 0.058)
+  const studio = createModule({ scene } as StudioContext)
+  let gap = Infinity
+  for (let t = 0; t < 160; t++) {
+    arm.rotation.x = -1 + 0.74*Math.sin(t*0.15)
+    arm.position.x = 0.16*Math.sin(t*0.21)
+    studio.frame!({ tick: t*4 } as Snapshot, 1/60, 0)
+    const p = sleeve.geometry.getAttribute('position')
+    for (let v = 0; v < p.count; v++) {
+      const x = p.getX(v) + 0.21 - (p.getY(v)-1.3)*0.3
+      gap = Math.min(gap, Math.hypot(x,p.getZ(v))-0.055)
+    }
+  }
+  expect(gap).toBeGreaterThan(0.0002)
+  studio.dispose!()
+})
