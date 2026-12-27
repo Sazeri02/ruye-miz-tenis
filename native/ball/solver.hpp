@@ -464,14 +464,19 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         // than a free flight. Only a supported ball takes this path.
         if (onNet) step = std::min(step,fixedStep/8);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
-        // Resolve support up to and including the boundary left by
-        // faceExit. A separating ball can return to the curved rim
-        // within a single free substep, especially under sidespin.
-        if (rolling) {
+        // A ball lifting off the table can return to the rim within
+        // one substep. Include both supported and just-separated starts.
+        // Refine approaching free flight less than sustained contact.
+        if (rolling || (b.position.y>=tableY && b.position.y<=tableY+radius+2*detail::separation)) {
             const double reach = (norm(b.velocity)+gravity*step)*step;
             if (std::abs(b.position.x)+reach>=halfWidth ||
-                std::abs(b.position.z)+reach>=halfLength)
-                step = std::min(step,fixedStep/64);
+                std::abs(b.position.z)+reach>=halfLength) {
+                const double gap = norm(b.position-detail::table.nearest(b.position))-radius;
+                if (rolling || std::abs(gap)<2*detail::separation)
+                    step = std::min(step,fixedStep/128);
+                else if (gap>0 && gap<reach)
+                    step = std::min(step,fixedStep/4);
+            }
         }
         if (onNet && detail::onRim(b.position,detail::net))
             step = std::min(step,fixedStep/32);

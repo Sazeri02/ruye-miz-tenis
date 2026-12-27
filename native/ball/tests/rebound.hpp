@@ -186,6 +186,24 @@ inline void spinRecapture() {
     }
     std::printf("Spinning edge recapture peak %.4g s\n",peak);
     assert(peak<1e-8);
+
+    // Reduced seeds from an independent spin sweep. Lift can first
+    // separate the ball on the face, at the boundary or on the rim.
+    for (State b : {
+        State{{.75951098939590156,.78,.5},{1.4453211641,0,-13.8379851775},
+              {380.55561832,-434.49101569,-532.97122694}},
+        State{{.76209719071304416,.78,.5},{.4487652378,0,14.2631027475},
+              {-13.45845941,-517.21913684,41.17109491}},
+        State{{.77949407549384764,.77054520735260368,.6},
+              {.001590354349565,-.002562927496329,-12.77630043},
+              {274.04333143,1.17911166,-714.24877583}}
+    }) {
+        auto fine = b;
+        const auto a = tick(b,{},1,true);
+        const auto ref = tick(fine,{},256,true);
+        assert(std::abs(a.seconds-ref.seconds)<1e-7);
+        assert(norm(b.velocity-fine.velocity)<1e-5);
+    }
 }
 
 // At t = entry the centre crosses the end line, already inside the

@@ -1431,7 +1431,9 @@ against the rim. The projection now accounts for this load separately from
 motion around the rim, then restores the energy balance before applying
 friction. Near the edge, shorter support intervals resolve separation and
 return under sidespin. In 300 drag-free, frictionless cases the peak speed
-difference against 256 subdivisions fell from 0.01134 to 0.00000020 m/s.
+difference against 256 subdivisions fell from 0.01134 to 5.54 × 10⁻⁸ m/s
+or less. The three additional lift cases exercise separation from the
+face, the boundary and the curved rim under combined spin.
 
 Run `npm test -- tests/ball` with a C++17 compiler for two native runs of
 the physics suite. The standalone native and Emscripten commands in
