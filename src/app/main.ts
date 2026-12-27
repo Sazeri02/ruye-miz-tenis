@@ -3,6 +3,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
 import { loadEngine } from './engine'
+import { startupPanel } from './startup'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
 import { framePacer } from './pacing'
@@ -12,36 +13,38 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
+const startup = startupPanel(root)
 const factories = import.meta.glob<TournamentAPI & CareerAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
   'controls', 'ai', 'animation', 'characters', 'cloth', 'broadcast', 'vfx', 'audio', 'tournament', 'career', 'ui']
 
-function report(error: unknown) {
-  console.error(error)
-  root.textContent = 'Unable to start the match. Check WebGL 2 and run npm run release to build the engine.'
-}
-
-async function boot() {
-  const engine = await loadEngine()
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+async function boot(retry?: number) {
+  const engine = await loadEngine(retry)
+  const modules: StudioModule[] = []
+  const loop = createLoop(engine, modules, 0)
+  let renderer: WebGLRenderer
+  try {
+    renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  } catch (error) {
+    startup.showError('graphics', error)
+    return
+  }
   const pacer = framePacer(renderer.getContext() as WebGL2RenderingContext)
   const canvas = renderer.domElement
   canvas.style.cssText = 'display:block;width:100vw;height:100dvh'
   canvas.setAttribute('aria-label', 'Table tennis court')
   canvas.setAttribute('aria-busy', 'true')
-  root.replaceChildren(canvas)
+  root.replaceChildren(canvas, startup.panel)
   const camera = new PerspectiveCamera(34, 1, 0.04, 120)
   camera.position.set(1.25, 2.35, 5.4)
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
-  const modules: StudioModule[] = []
   const sceneOnly = new Set<StudioModule>()
   let career: Career | undefined
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
-  const loop = createLoop(engine, modules, 0)
   const tournament = factories['../tournament/index.ts']
   let still: 'live' | ReturnType<typeof stillPhase> = 'live'
   const actions = {
@@ -62,9 +65,15 @@ async function boot() {
     if (controller.signal.aborted) return
     cancelAnimationFrame(raf)
     controller.abort()
-    for (const m of modules.reverse()) m.dispose?.()
-    pacer.clear()
-    renderer.dispose()
+    // A broken disposer must not hide the original error or strand other
+    // modules with live listeners and an unresponsive canvas.
+    function cleanup(release: () => void) {
+      try { release() }
+      catch (error) { console.error('Match cleanup failed', error) }
+    }
+    for (const m of modules.reverse()) cleanup(() => m.dispose?.())
+    cleanup(pacer.clear)
+    cleanup(() => renderer.dispose())
   }
   try {
     for (const name of order) {
@@ -140,13 +149,16 @@ async function boot() {
           // Bound the final display-only pass even on a multipass presenter.
           still = next === 'resolve' && still === 'resolve' ? 'held' : next
           canvas.dataset.presented = String(result.tick)
-          if (canvas.hasAttribute('aria-busy')) canvas.removeAttribute('aria-busy')
+          if (canvas.hasAttribute('aria-busy')) {
+            canvas.removeAttribute('aria-busy')
+            startup.panel.remove()
+          }
         }
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {
         stop()
-        report(error)
+        startup.showError(startup.panel.isConnected ? 'setup' : 'runtime', error)
       }
     }
     // Diagnostics and explicit lighting edits can request a fresh image.
@@ -179,4 +191,4 @@ async function boot() {
   }
 }
 
-void boot().catch(report)
+startup.start(boot)
