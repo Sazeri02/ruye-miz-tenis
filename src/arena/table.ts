@@ -221,7 +221,7 @@ export function makeTable(p: Parts, venue: Venue) {
   // buffer for colour and depth. The apron alone needs polygon offset.
   p.box('lacquer', venue.edge, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-frame', true)
   // Adjacent inlays finish at exactly the physics height. No coplanar decals.
-  p.registerPaint(inlaidPaint(paint, white, centre, length - 2 * border))
+  p.registerPaint(inlaidPaint(paint, white, TABLE))
   const field = W - border - centre / 2
   for (const s of [-1, 1]) {
     p.box(

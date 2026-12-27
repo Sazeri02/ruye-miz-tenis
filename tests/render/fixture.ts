@@ -298,3 +298,13 @@ export function rotateProbe(mode: 'original' | 'rotated' | 'fresh') {
   }
   return trace;
 }
+
+// Translate the projection by a fraction of one pixel. A stationary camera
+// and fixed lights isolate changes in raster coverage from physical motion.
+export function edgeFrame(offset: number, ballX = .32) {
+  camera.setViewOffset(innerWidth, innerHeight, offset, offset, innerWidth, innerHeight);
+  ball.position.x = ballX;
+  stack.present();
+  const p = ball.position.clone().project(camera);
+  return { ...stack.stats(), x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
+}
