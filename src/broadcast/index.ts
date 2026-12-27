@@ -41,10 +41,13 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
   if (!segment || segment.first >= segment.last || segment.frame.phase !== 'rally' ||
       segment.frame.tick !== hit.tick) return
   const impact = segment.recorded
-  const plan = planReplay(segment.first, impact, segment.last, hit.speed, extent)
+  const { closeIn, closeOut, ...plan } = planReplay(segment.first, impact, segment.last, hit.speed, extent)
   const clip = history.pin(plan.start, plan.end)
-  const approach = shotCoverage(clip, plan.start, Math.max(plan.start, impact - plan.halfSpan))
-  const follow = shotCoverage(clip, Math.min(plan.end, impact + plan.halfSpan), plan.end)
+  const approach = shotCoverage(clip, plan.start, closeIn)
+  const follow = shotCoverage(clip, closeOut, plan.end)
+  const insert = [closeIn, impact, closeOut].map(time => ({
+    ball: replayPose(clip.sample(time)!).ball.position, relativeTime: time - impact,
+  }))
   const centre = { ...hit.position }
   const finish = replayPose(clip.sample(plan.end)!).ball.position
   return {
@@ -56,6 +59,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
       const ball = state.ball.position
       const cue: CameraCue = {
         shot: edit.shot, halfSpan: plan.halfSpan, athletes: state.players,
+        insert: edit.shot === 'contact' ? insert : undefined,
         coverage: edit.shot === 'approach' ? approach : edit.shot === 'follow' ? follow : undefined,
         impact: centre, ball, finish, relativeTime: edit.sourceTime - impact,
       }
@@ -131,10 +135,12 @@ export const createModule = ((ctx: StudioContext) => {
   let titleChanged = false
   let pointTick = 0
   let lastTick = -1
+  let reviewedTick = -1
   let shot: CameraCue['shot'] = 'wide'
   const wide: Extract<CameraCue, { shot: 'wide' | 'sideline' }> = { shot: 'wide' }
 
   let selected: ReturnType<ReplayClip['frame']> | undefined
+  let selectedTick = -1
 
   // The host owns the replay clock and freezes the native game. Select
   // once before rendering scene layers. Keep HUD/score on the live state.
@@ -144,6 +150,7 @@ export const createModule = ((ctx: StudioContext) => {
         (live.phase === 'point' || live.phase === 'game' || live.phase === 'match') &&
         playback.elapsed >= 0 && playback.elapsed < playback.clip.duration) {
       selected = playback.clip.frame(playback.elapsed)
+      selectedTick = live.tick
     }
     return selected?.state ?? live
   }
@@ -156,6 +163,7 @@ export const createModule = ((ctx: StudioContext) => {
     const edit = selected
     selected = undefined
     if (edit && state === edit.state) {
+      reviewedTick = selectedTick
       winner = undefined
       head = undefined
       shot = edit.cue.shot
@@ -168,19 +176,22 @@ export const createModule = ((ctx: StudioContext) => {
       winner = undefined
       head = undefined
     }
+    if (live || state.tick !== reviewedTick) reviewedTick = -1
+    // Keep the landing in the master until the reaction cut. A replay can
+    // also end or be skipped while the ball is still parked on the floor.
+    // Once the host advances, the rig releases the lens in simulation time.
+    const hold = state.phase === 'point' ? 0.2 : 0.55
+    const elapsed = (state.tick - pointTick) / HZ
+    const landing = state.tick === reviewedTick || (winner !== undefined && elapsed < hold)
     // Small browser toolbar resizes must not cut back and forth mid-rally.
     const threshold = wide.shot === 'sideline' ? 1.10 : 1.15
     wide.shot = view === 'broadcast' && aspect >= threshold ? 'sideline' : 'wide'
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
-    wide.ball = state.phase === 'rally' ? state.ball.position : undefined
+    wide.ball = state.phase === 'rally' || landing ? state.ball.position : undefined
     wide.score = overlay.rect
     wide.titleBottom = overlay.titleBottom
     wide.subjects = state.players
     lastTick = state.tick
-    // A routine point has a 1 s break in the current native match loop.
-    // Let the ball land, then leave 0.8 s for a readable reaction.
-    const hold = state.phase === 'point' ? 0.2 : 0.55
-    const elapsed = (state.tick - pointTick) / HZ
     let cue: CameraCue = wide
     if (view === 'player') {
       cue = {
@@ -190,11 +201,9 @@ export const createModule = ((ctx: StudioContext) => {
     } else if (winner !== undefined && elapsed >= hold) {
       const player = state.players[winner].position
       const anchor = head?.getWorldPosition(face)
-      const panel = overlay.rect
-      const nearPanel = panel && panel.bottom < 0.5 && panel.right > (winner ? 0.47 : 0.31)
       cue = {
         shot: 'reaction', player, elapsed: elapsed - hold,
-        titleBottom: Math.max(overlay.titleBottom, nearPanel ? panel.bottom : 0),
+        titleBottom: wide.titleBottom, score: wide.score,
         head: anchor && anchor.y > player.y + 0.8 && anchor.y < player.y + 2.2 ? anchor : undefined,
       }
     }

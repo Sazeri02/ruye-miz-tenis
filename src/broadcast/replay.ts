@@ -133,25 +133,33 @@ export function planReplay(first: number, impact: number, last: number, speed = 
   // Budget about 0.46 m of travel either side of impact. Keep the on-air
   // duration stable by changing playback rate, never the source snapshots.
   const halfSpan = Number.isFinite(speed) && speed > 0 ? Math.min(0.175, Math.max(0.025, 0.46 / speed)) : 0.175
-  const closeIn = Math.max(start, impact - halfSpan)
-  const closeOut = Math.min(end, impact + halfSpan)
   const rate = halfSpan / 0.7
-  const approach = (closeIn - start) / 0.8
+  // Avoid single-frame cuts when a recording starts or ends just outside
+  // the insert. Keep a short remainder at insert speed, or slow the outer
+  // shot enough to give it at least five frames at 25 Hz.
+  const minimum = 0.2
+  const threshold = halfSpan + minimum * rate
+  const closeIn = impact - start <= threshold ? start : impact - halfSpan
+  const closeOut = end - impact <= threshold ? end : impact + halfSpan
+  const approach = closeIn === start ? 0 : Math.max(minimum, (closeIn - start) / 0.8)
+  const follow = closeOut === end ? 0 : Math.max(minimum, (end - closeOut) / 0.65)
   const cut = approach + (closeOut - closeIn) / rate
-  const duration = cut + (end - closeOut) / 0.65
+  const finish = cut + follow
+  // The host goes live at duration (exclusive). Hold the last legal pose
+  // briefly so a display callback needn't coincide with the landing tick.
+  const duration = finish + (extent === 'point' ? 0.16 : 0)
   const impactTime = approach + (impact - closeIn) / rate
   return {
-    start, end, duration, impactTime, halfSpan,
+    start, end, duration, impactTime, halfSpan, closeIn, closeOut,
     at(elapsed: number): { shot: ReplayShot; sourceTime: number; done: boolean } {
       if (!Number.isFinite(elapsed)) throw new RangeError('Invalid replay clock')
       const time = Math.max(0, Math.min(duration, elapsed))
       const done = elapsed >= duration
       if (time === impactTime) return { shot: 'contact', sourceTime: impact, done }
-      if (time < approach) return { shot: 'approach', sourceTime: start + time * 0.8, done }
-      if (time < cut || closeOut === end) {
-        return { shot: 'contact', sourceTime: done ? end : closeIn + (time - approach) * rate, done }
-      }
-      return { shot: 'follow', sourceTime: done ? end : closeOut + (time - cut) * 0.65, done }
+      if (time >= finish) return { shot: follow ? 'follow' : 'contact', sourceTime: end, done }
+      if (time < approach) return { shot: 'approach', sourceTime: start + (closeIn - start) * (time / approach), done }
+      if (time < cut) return { shot: 'contact', sourceTime: closeIn + (time - approach) * rate, done }
+      return { shot: 'follow', sourceTime: closeOut + (end - closeOut) * ((time - cut) / follow), done }
     },
   }
 }

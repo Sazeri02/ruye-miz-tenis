@@ -120,8 +120,8 @@ function court(root) {
 
 // Exercise native paddle responses through controls. No pose injection.
 function strike(command, step, mode) {
-  if (mode === 'high' && step === 401) Object.assign(command, { swing: true, power: 1, spin: 0.6, aimZ: 0.5 })
-  if (mode === 'wide' && step === 396) Object.assign(command, { swing: true, power: 0.75 })
+  if (mode === 'high' && step === 408) Object.assign(command, { swing: true, power: 0.5, spin: -0.6, aimZ: 0.5 })
+  if (mode === 'wide' && step === 399) Object.assign(command, { swing: true, power: 0.6, spin: -0.6, aimZ: 1 })
 }
 
 // Find sample times from a separate native run. Physics refinements can change
@@ -132,6 +132,7 @@ async function trace(mode) {
   let height = 0
   let apex = 0
   let point = 0
+  let lastStrike = 0
   for (let step = 1; step <= HZ * 6; ++step) {
     const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: step === 1 }
     strike(command, step, mode)
@@ -140,9 +141,12 @@ async function trace(mode) {
       height = state.ball.position.y
       apex = step
     }
+    if (events.some(e => e.kind === 'paddle')) lastStrike = step
     if (events.some(e => e.kind === 'point')) point = step
     if (point && state.phase === 'ready') {
-      if (apex <= 404 || apex >= point - 1) throw Error('Missing post-return apex')
+      if (mode === 'routine') {
+        if (!apex || apex >= lastStrike) throw Error('Missing serve apex for the short miss')
+      } else if (apex <= Math.max(404, lastStrike) || apex >= point - 1) throw Error('Missing post-return apex')
       return { apex, point, ready: step }
     }
   }
