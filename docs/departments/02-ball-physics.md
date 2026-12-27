@@ -15,6 +15,83 @@ For prediction or replay use `tt::ball::advance(ball, model, seconds)` on a
 copy. Its result includes sub-tick offsets, surface normals and incoming and
 outgoing velocities. No random, global or mutable clock state is involved.
 
+## Air model for fast shots
+
+The current [flight solver](../../native/ball/flight.hpp) evaluates drag and
+Magnus lift at each RK4 stage. The fit uses [Sakai et al., J2340102 (2016),
+Tables 1 and 2](https://www.jstage.jst.go.jp/article/jsmemecj/2016/0/2016_J2340102/_pdf#page=4).
+The measurements were made with a Nittaku 3-Star Premium ball in free flight.
+The table below uses the authors' front-camera means and standard deviations
+from the rows for their own study. The old and fitted columns are simulations.
+These comparisons use the calibration data itself.
+
+| Reynolds number | Spin ratio | Quantity | Reported mean ± SD | Old | Fitted |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| 40,000 | 0 | Cd | 0.421 ± 0.008 | 0.470 | 0.420 |
+| 40,000 | 1 | Cd | 0.419 ± 0.009 | 0.470 | 0.420 |
+| 40,000 | 1 | Cl | 0.322 ± 0.010 | 0.33282 | 0.32284 |
+| 90,000 | 0.48 | Cd | 0.354 ± 0.017 | 0.470 | 0.35072 |
+| 90,000 | 0.50 | Cd | 0.324 ± 0.012 | 0.470 | 0.32311 |
+| 90,000 | 0.50 | Cl | −0.005 ± 0.018 | 0.240 | 0.00055 |
+
+**Provisional assumptions.** Use Re = 2R |v| / ν with ν = 1.5 × 10⁻⁵ m²/s.
+For the game's diameter that places the two test speeds at 15 and 33.75 m/s.
+The backspin measurements are applied as local coefficients to either spin
+direction and to tilted axes using S = R |ω × v| / |v|². An axial component
+makes no instantaneous contribution. As the flight curves, the transverse
+component changes. The small negative lift in the table is consistent with
+zero. The model keeps lift in the direction of ω × v.
+
+The transition widths, depths and interpolation are engineering choices.
+The separate troughs follow the trend in the study's figures 7 and 8.
+Clamped cubic ramps leave the earlier model unchanged up to Re 30,000,
+blend in the low- and high-spin adjustments by 40,000 and deepen the
+troughs up to 90,000. Above that, the last profile is held. Beyond S = 1
+the correction factors stay fixed and the original lift saturation continues.
+The fit has no independent validation for other ball surfaces, axes or
+extrapolated speeds. The earlier air density and spin decay remain provisional.
+Decay of 0.082/s retains 95.983% of spin in 0.5 s without contact.
+
+For custom models and the offline review tool, `drag` now sets the upper
+coefficient. The fitted factors only reduce it and the bounded lift, preserving
+the acceleration limits used by the collision solver and plane bounds.
+
+### Reproducing the flight checks
+
+Run `npm test -- native/ball/tests/aerodynamics.test.mjs` with a C++17 compiler.
+With the SDK activated the test also runs the fixture under Emscripten.
+It recovers coefficients from acceleration, checks the side-camera drag
+measurements, tests 2,211 speed and spin combinations and compares 240
+oblique flights with 32 subdivisions per tick.
+
+The five planar endpoints in `aerodynamics.cpp` are numerical references.
+To recompute them, use forward speed u, upward speed w, speed V = hypot(u,w)
+and positive topspin Ω. Integrate positions with (u,w) and use
+K = ρA / (2m), S = RΩ / V and the fitted dimensionless coefficients.
+
+```text
+du/dt = K V ( Cl w − Cd u)
+dw/dt = K V (−Cl u − Cd w) − g
+dΩ/dt = −0.082 Ω
+```
+
+An independent DOP853 run used relative tolerance 1e−13, absolute tolerance
+1e−14 and a maximum step of 0.25 ms. Start 3 m above the floor with no
+vertical speed and Ω = S u / R. Sample at 20/240 s without contact.
+The largest position residual against the 240 Hz solver was 2.79 × 10⁻⁸ m.
+This measures numerical agreement only.
+
+For the [annotated counter-loop](../reference/calibration.md), retain the
+hypothetical 1.65 m launch depth, downward elevation and pure topspin of the
+existing test. The source angle convention and spin axes remain unknown.
+Minimizing tape separation across |z| ≤ R gives a simulated threshold of
+1.371267 m, previously 1.375799 m. From 1.40 m, the net-plane clearance
+changes from 25.689 to 30.172 mm. Six of 56 hypotheses still land first
+on the opposite court. At 80 ms, ten of 15 simulated air models now fit
+the synthetic broadside track within one pixel, previously nine. The
+candidate count at 240 ms stays at two. The historical cycles below
+describe the model versions available at the time.
+
 ## Cycle 1 · trajectory, contacts and calibration
 
 The blank baseline had no solver. Implemented RK4 at up to 1/480 s per
