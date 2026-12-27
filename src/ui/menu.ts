@@ -2,6 +2,7 @@ import type { CareerFeed } from './career'
 import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
+import { replayControls, type Review } from './replay'
 import { preferences } from './preferences'
 import { navigation, neighbor, type Direction } from './navigation'
 import { element, label } from './board'
@@ -21,7 +22,7 @@ function button(text: string, action: () => void, className = '') {
 }
 
 export function createMenu(
-  hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
+  hud: HTMLElement, names: Pair<string>, actions: MatchActions & { review?: Review }, stats: MatchStatistics,
   shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed, tap = false,
 ) {
   const prefs = preferences(hud)
@@ -63,8 +64,9 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' | 'replay' = 'match'
   let statsIndex = 0
+  let replayIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
     label(title, name)
@@ -81,6 +83,17 @@ export function createMenu(
     if (!stats.hasPoints) return
     statsIndex = buttons.length
     buttons.push(button('Match stats', () => review(), primary ? 'tt-primary' : ''))
+    const replay = actions.review
+    const clip = replay?.prepare()
+    if (!replay || !clip || !actions.setPaused) return
+    replayIndex = buttons.length
+    buttons.push(button('Replay last point', () => {
+      page = 'replay'
+      // The result modal normally leaves the completed match clock running.
+      if (!paused) actions.setPaused?.(true)
+      const { content, buttons } = replayControls(replay, clip, shortNames, button, back)
+      screen('Point replay', content, buttons)
+    }))
   }
 
   function review(offset = 0) {
@@ -502,9 +515,15 @@ export function createMenu(
     ])
   }
 
+  function stopReplay() {
+    actions.review?.stop()
+    if (!paused) actions.setPaused?.(false)
+  }
+
   function close() {
     if (!dialog.open) return
     if (page === 'circuit') { request++; season?.cancel() }
+    if (page === 'replay') stopReplay()
     dialog.close()
     if (paused) actions.setPaused?.(false)
     paused = false
@@ -522,6 +541,7 @@ export function createMenu(
     }
     else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
+    else if (page === 'replay') { stopReplay(); home(replayIndex) }
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
@@ -536,7 +556,7 @@ export function createMenu(
   }
 
   function move(direction: Direction, linear = false) {
-    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-actions button'))
+    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-review input, .tt-actions button'))
     const i = items.findIndex(item => item === document.activeElement)
     const paired = !linear && page === 'match' && items.length >= 5 &&
       items[0].offsetTop === items[1].offsetTop
@@ -556,6 +576,10 @@ export function createMenu(
     // Consume the final swing edge without activating a newly mounted result.
     if (!key || transition) return
     dialog.classList.add('tt-pad')
+    if (page === 'replay' && dialog.open) {
+      if (key === 'toggle') return back()
+      if (key === 'left' || key === 'right') return actions.review?.step(key === 'left' ? -1 : 1)
+    }
     if (key === 'toggle') return toggle()
     if (!dialog.open) return
     if (key === 'back') back()
@@ -573,6 +597,11 @@ export function createMenu(
       return
     }
     if (!dialog.open) return
+    if (page === 'replay' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault()
+      actions.review?.step(event.key === 'ArrowLeft' ? -1 : 1)
+      return
+    }
     if (page === 'registration' && event.target instanceof HTMLInputElement &&
         (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
     let direction: Direction | undefined

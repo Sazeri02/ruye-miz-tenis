@@ -25,8 +25,10 @@ try {
       const { tracking } = await import('/tests/vfx/tracking.ts')
       const { broadside } = await import('/tests/vfx/broadside.ts')
       const { screen } = await import('/tests/vfx/screen.ts')
-      const { tableFraction, changed, lostCore } = broadside()
-      return { tableFraction, changed, lostCore, portrait: portrait(), court: portrait(true), shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
+      const { tableFraction, changed, lostCore, drive, fastDrive } = broadside()
+      const compact = broadside(.8)
+      return { tableFraction, changed, lostCore, drive, fastDrive, compact: compact.changed,
+        portrait: portrait(), court: portrait(true), shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
     })
     console.log(reducedMotion, results)
   }
@@ -49,6 +51,18 @@ try {
       const { nativeReview } = await import('/tests/vfx/native.ts')
       return nativeReview()
     }))
+  }
+  if (process.argv.includes('--streak')) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    for (const shot of ['drive', 'impact']) {
+      const { frames, png } = await page.evaluate(async shot => {
+        const { streakFrames } = await import('/tests/vfx/streak.ts')
+        return streakFrames(shot)
+      }, shot)
+      console.log(shot, frames)
+      if (process.env.VFX_CAPTURE)
+        await writeFile(process.env.VFX_CAPTURE + shot + '.png', Buffer.from(png, 'base64'))
+    }
   }
   if (errors.length) throw new Error(errors.join('\n'))
 } finally {
