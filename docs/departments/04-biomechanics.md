@@ -777,3 +777,35 @@ The same opening delay applied even where the engine no longer rolls the wrist. 
 In the first 12 seeded matches, 2,466/3,424 low contacts were clean. In 24 additional seeds, 4,437/6,251 were clean vs 4,824/6,819 on base. Combined rates were 71.35% vs 71.24%. The sample paths differ, so there is no evidence for a material shift in clean-return rate. No sampled deck entries in 174,465 drive and 128,569 mixed live ticks. The independent engine post-point blend still put the handle in the deck in 237 and 246 ticks respectively. Share that result with core.
 
 In the Chromium low-drive view the player moved away from the table with bent knees, took the blade past the leading knee and missed the departing ball. The separate tick-374 return fixture remains the positive contact control. Next inspect hand and root motion as the core changes from point recovery to service positioning.
+
+## Cross-body reach and wrist roll
+
+The [movement ledger](../reference/movement.md) distinguishes compact counters
+from wide recoveries. It provides no measured arm span. The right shoulder
+offset (192 mm) and blade-to-palm distance (130 mm) come from
+[the rig](../../src/animation/rig.ts). The shoulder reference sits 180 mm above
+the existing reach centre and follows its depth, compression and lift. The
+1.18 m combined torso and arm allowance is a simulation choice. It includes
+trunk rotation and translation.
+
+`reach` first applies the balance ellipsoid. It then shortens the same ray
+to leave room for the full handle as the engine rotates the wrist. The
+shoulder reference stays over the lateral root offset so foot loading
+cannot add the same travel twice. `Reach::effort` still describes the
+ellipsoid alone. Use `reachable` for the full decision, including in
+`forecast`. This constraint covers a blade centre and its grip. Collision
+detection and the final pose remain with their respective solvers.
+
+Run `WASM=1 RELEASE=1 ENGINE=1 native/biomech/tests/run.sh` after a release.
+In the running backhand probe, maximum grip distance from the shoulder
+reference fell from 1.2504 m on `8f98c201` to 1.1792 m. Both runs retained
+one return contact.
+
+For a missed second attempt, run `node native/biomech/tests/court.mjs lunge`.
+Set `CAPTURE` to a path prefix outside the checkout for six Chromium frames
+and a JSON trace. With the same keyboard drives at ticks 340 and 385, the
+largest sampled hand displacement across the root fell from 1.043 m to
+0.928 m. The first sample back at least 200 mm on the racket side moved
+from tick 513 to 505. Both runs awarded the point to the far player on tick
+523. These values describe one 640 × 360 browser trace. Frame sampling
+can vary with scheduling.
