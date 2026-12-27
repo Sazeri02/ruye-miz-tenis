@@ -102,7 +102,9 @@ async function boot() {
           const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
             && !root.querySelector('dialog.tt-career')
           if (factories['../ui/index.ts'].handlesTournament) {
-            modules.push(install(ctx, { actions, competition: eligible }))
+            // The integrated v1 singles engine plays best of five. Partial
+            // hosts have no format to advertise to the exhibition scoreboard.
+            modules.push(install(ctx, { actions, competition: eligible, bestOf: engine.competition ? 5 : undefined }))
           } else {
             modules.push(installMatchMenu(ctx, actions, install, eligible ? tournament.openTournament : undefined))
           }
