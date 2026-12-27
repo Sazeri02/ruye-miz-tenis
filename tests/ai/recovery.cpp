@@ -24,6 +24,8 @@ static void exchange(Results& r, Skill skill, int side, int wing, double width,
     s.players[1-side].position = {rival, 0, -sign * 1.96};
     biomech::Motion motion{};
     Opponent cpu(seed * 7919, skill, side);
+    Opponent mirrored = cpu;
+    mirrored.changeEnds();
     const int ticks[]{141, outgoing, incoming};
     const double targets[]{wing * width, rival, wing * reply};
     double x = -wing * .72, height = .53;
@@ -46,6 +48,18 @@ static void exchange(Results& r, Skill skill, int side, int wing, double width,
             s.ball.position = {x + u * (targets[leg] - x), .76 + y,
                                sign * (leg == 1 ? -1 : 1) * (u - .5) * 3.12};
             const auto c = cpu.step(s);
+            // Rotate the observed court, including the moving root. Braking
+            // and cover must change sign without shifting the swing tick.
+            Snapshot other = s;
+            other.server = 1 - s.server;
+            for (int k : {0,1}) {
+                const auto& p = s.players[k].position;
+                other.players[1-k].position = {-p.x, p.y, -p.z};
+            }
+            other.ball.position.x *= -1;
+            other.ball.position.z *= -1;
+            const auto opposite = mirrored.step(other);
+            assert(c.moveX == -opposite.moveX && c.moveZ == -opposite.moveZ && c.swing == opposite.swing);
             if (c.swing) {
                 assert(leg != 1 && swing == -1);
                 swing = j;
@@ -53,6 +67,7 @@ static void exchange(Results& r, Skill skill, int side, int wing, double width,
             assert(c.moveX * c.moveX + c.moveZ * c.moveZ <= 1.000001);
             const bool split = (!leg && !j) || (leg == 2 && j == 1);
             biomech::step(motion, player, side, c, split);
+            assert(biomech::valid(motion));
             if (leg == 1) peak = std::max(peak, wing * player.position.x);
         }
         x = targets[leg];
