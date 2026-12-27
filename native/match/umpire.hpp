@@ -33,6 +33,51 @@ inline Pressure pressure(const Score& s, unsigned bestOf) {
 }
 
 namespace detail {
+// A coherent score alone cannot justify a call. Use only facts retained
+// by the singles record. A net service can end on a receiver obstruction
+// without ever getting a second bounce (ITTF 2.9.1.1).
+inline bool recordedDecision(const Replay& r) {
+    const auto server = r.before.server;
+    const auto receiver = other(server);
+    const bool point = r.call == Call::Point;
+    const bool let = r.call == Call::Let;
+    if (bool(r.serviceStrike) != bool(r.strokes) ||
+        r.receiverReturns != r.returns / 2 + r.returns % 2) return false;
+    const auto fault = r.serviceStrike ? reviewToss(r.strokeToss).primary : Reason::None;
+    if (fault != Reason::None) {
+        return r.reason == fault && r.serviceStrike == r.end && r.strokes == 1 &&
+               !r.lastBounce && !r.nets && ((point && r.winner == receiver) ||
+               (fault == Reason::Doubtful && r.call == Call::Warning));
+    }
+    const auto striker = r.strokes % 2 ? server : receiver;
+    const bool serving = r.strokes == 1 && !r.receiverBounce;
+    const bool returning = r.receiverBounce && r.strokes >= 2 && r.returns == r.strokes - 2;
+    switch (r.reason) {
+    case Reason::NetServe:
+        return let && r.strokes == 1 && r.nets && r.lastNet >= r.serviceStrike &&
+               (!r.receiverBounce || r.receiverBounce == r.end);
+    case Reason::MissedToss: return point && !r.strokes && r.winner == receiver;
+    case Reason::BadServe: return point && serving && r.winner == receiver;
+    case Reason::BadReturn: return point && returning && r.winner == other(striker);
+    case Reason::ThroughNet: return point && (serving || returning) && r.winner == other(striker);
+    case Reason::NoReturn:
+        return point && r.receiverBounce && r.strokes && r.returns == r.strokes - 1 &&
+               r.winner == striker;
+    case Reason::Obstruction:
+        return point && ((serving && !r.nets) || returning) && r.winner == striker;
+    case Reason::ReturnLimit:
+        return point && r.before.expedite && r.receiverReturns == 13 && r.returns == 25 &&
+               r.strokes == 26 && r.lastBounce == r.end && r.winner == receiver;
+    case Reason::DoubleHit: return point && r.strokes && r.winner == other(striker);
+    case Reason::NetTouch: case Reason::HandTouch: case Reason::Moved: case Reason::Blade:
+        return point;
+    case Reason::Unready: return let && r.strokes <= 1;
+    case Reason::WrongServer: return let && !r.strokes && r.begin == r.end;
+    case Reason::Expedite: case Reason::Interruption: return let;
+    default: return false;
+    }
+}
+
 inline Cue announce(const Score& s, const Decision& d, Player previousServer, unsigned bestOf) {
     Cue result{};
     const bool scorePoint = d.call == Call::Point;
@@ -73,6 +118,7 @@ inline std::optional<Cue> archivedCue(const Replay& r) {
         if (!valid(r.winner) || (r.matchWon && !r.gameWon)) return std::nullopt;
     } else if ((r.call != Call::Let && r.call != Call::Warning) ||
                r.winner != Player::None || r.gameWon || r.matchWon) return std::nullopt;
+    if (!detail::recordedDecision(r)) return std::nullopt;
     const auto& before = r.before;
     const auto& after = r.after;
     if (before.games.total() + 1 != before.game || valid(gameWinner(before.points)) ||

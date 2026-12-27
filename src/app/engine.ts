@@ -4,6 +4,7 @@ interface Wasm {
   HEAPF64: Float64Array
   _tt_hz(): number
   _tt_engine_features?(): number
+  _tt_engine_best_of?(): number
   _tt_reset(seed: number): number
   _tt_step(...input: number[]): number
 }
@@ -57,6 +58,7 @@ export async function loadEngine() {
   const load = (ptr: number) => decode(wasm.HEAPF64, ptr)
   return {
     competition: supportsCompetition(wasm._tt_engine_features?.()),
+    exhibitionBestOf: wasm._tt_engine_best_of?.(),
     reset: (seed: number) => load(wasm._tt_reset(seed)).state,
     step: (c: InputCommand) => load(wasm._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ,
       c.power, c.spin, +c.swing, +c.serve))

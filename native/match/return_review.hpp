@@ -8,8 +8,9 @@ namespace tt::match {
 
 // Frame measurements for a failed first return. The ball velocity is an
 // end-of-tick measurement, not an instantaneous post-impact velocity.
-// A raw net event in the same tick *after* the deciding bounce is not
-// a live net contact. Only the committed replay can establish that.
+// Verify the retained flight in order. Before the receiver strikes, a
+// tape touch belongs to the incoming ball. After a wrong-court bounce
+// any later contact in that frame belongs to the dead ball.
 struct FailedReturn {
     Tick bounceToStrike, strikeToDecision;
     double hitHeightMm, outgoingY;
@@ -17,35 +18,54 @@ struct FailedReturn {
 };
 
 template<class Read>
-std::optional<FailedReturn> failedReturnEvidence(const Replay& r, Tick oldest, Tick newest, Read read) {
+std::optional<FailedReturn> failedReturnEvidence(const Replay& r, Tick oldest, Tick newest,
+                                                Read read, View view = View::FollowA) {
     if (!completed(r) || opening(r) != Opening::Failed || !valid(r.before.server) ||
         r.winner != r.before.server || !r.lastStrike || *r.lastStrike < *r.receiverBounce ||
         oldest > *r.lastStrike || newest < r.end || r.end > UINT32_MAX) return std::nullopt;
-    Snapshot state{};
-    Events events{};
-    if (!read(r.end, state, events) || !rulingMatches(r, state, events)) return std::nullopt;
-    const bool ownHalf = r.lastBounce == r.end && *r.receiverBounce < r.end;
-    const bool liveNet = r.lastNet && *r.lastNet >= *r.lastStrike;
-    bool bounce = false, lateNet = false;
-    for (int i = 0; i < events.count; ++i) {
-        const auto& e = events.items[i];
-        if (e.kind == Kind::table && e.position.y > .76) bounce = true;
-        if (bounce && e.kind == Kind::net) lateNet = true;
+    const auto receiver = other(r.before.server);
+    const auto near = view == View::FollowA ? Player::A : r.before.nearEnd;
+    FailedReturn result{};
+    result.bounceToStrike = *r.lastStrike - *r.receiverBounce;
+    result.strikeToDecision = r.end - *r.lastStrike;
+    bool struck = false, dead = false;
+    std::optional<Tick> net;
+    for (Tick tick = *r.lastStrike; tick <= r.end; ++tick) {
+        Snapshot state{};
+        Events events{};
+        if (!read(tick, state, events) || state.tick != tick ||
+            !rallyFrameMatches(r, state, events)) return std::nullopt;
+        for (int i = 0; i < events.count; ++i) {
+            const auto& e = events.items[i];
+            if (e.kind == Kind::serve && (tick != r.begin || struck)) return std::nullopt;
+            if (!struck) {
+                if (e.kind != Kind::paddle || e.side != int(receiver)) continue;
+                result.hitHeightMm = 1000 * (e.position.y - .76);
+                result.outgoingY = state.ball.velocity.y;
+                if (!std::isfinite(result.hitHeightMm) || !std::isfinite(result.outgoingY))
+                    return std::nullopt;
+                struck = true;
+            } else if (dead) {
+                if (result.ownHalf && e.kind == Kind::net) result.netAfterBounce = true;
+            } else if (e.kind == Kind::net) {
+                net = tick;
+            } else if (e.kind == Kind::table || e.kind == Kind::floor ||
+                       (e.kind == Kind::paddle && e.side != int(receiver))) {
+                if (tick != r.end) return std::nullopt;
+                dead = true;
+                if (e.kind == Kind::table && e.position.y > .76) {
+                    if (!placementAt(e.position) || (e.position.z >= 0) != (receiver == near))
+                        return std::nullopt;
+                    result.ownHalf = true;
+                }
+            }
+        }
+        if (!struck) return std::nullopt;
     }
-    if (ownHalf && !bounce) return std::nullopt;
-    if (!read(*r.lastStrike, state, events) || state.tick != *r.lastStrike ||
-        events.count < 0 || events.count > static_cast<int>(std::size(events.items)) ||
-        !rallyFrameMatches(r, state, events) || !std::isfinite(state.ball.velocity.y)) return std::nullopt;
-    const int receiver = static_cast<int>(other(r.before.server));
-    for (int i = 0; i < events.count; ++i) {
-        const auto& e = events.items[i];
-        if (e.kind != Kind::paddle || e.side != receiver || e.tick != *r.lastStrike) continue;
-        const double height = 1000 * (e.position.y - .76);
-        if (!std::isfinite(height)) return std::nullopt;
-        return FailedReturn{*r.lastStrike - *r.receiverBounce, r.end - *r.lastStrike,
-                            height, state.ball.velocity.y, liveNet, ownHalf, ownHalf && lateNet};
-    }
-    return std::nullopt;
+    if (r.lastBounce != (result.ownHalf ? r.end : *r.receiverBounce) ||
+        bool(net) != r.firstReturnNet || (net && net != r.lastNet)) return std::nullopt;
+    result.liveNet = bool(net);
+    return result;
 }
 
 } // namespace tt::match

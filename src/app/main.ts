@@ -83,7 +83,7 @@ async function boot() {
           const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
             && !root.querySelector('dialog.tt-career')
           if (factories['../ui/index.ts'].handlesTournament) {
-            modules.push(install(ctx, { actions, competition: eligible }))
+            modules.push(install(ctx, { actions, competition: eligible, exhibitionBestOf: engine.exhibitionBestOf }))
           } else {
             modules.push(installMatchMenu(ctx, actions, install, eligible ? tournament.openTournament : undefined))
           }
