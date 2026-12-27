@@ -1,3 +1,4 @@
+import { applyTailoring } from './textile';
 import { combTwist } from './groom';
 import { trackHead, portraitVertex } from './portrait';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
@@ -8,23 +9,24 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
   const lambert = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
   const chunk = ShaderChunk.lights_physical_pars_fragment;
   if (!chunk.includes(lambert)) return;
-  // Integrating max(0, n.l + w) / (1+w)^2 over n.l from -1 to 1
-  // gives the same 1/2 as ordinary Lambert. Red travels farther than blue.
   const modified = chunk.replace(lambert, /* glsl */ `
-    vec3 wrapWidth = vec3(0.34, 0.155, 0.085);
-    vec3 widthScale = vec3(1.0) + wrapWidth;
+    // Average the clamped cosine over [-w,w] around each incidence.
+    // The quadratic shoulder meets the lit and shaded slopes continuously.
+    // Its integral adds w²/6 to Lambert's 1/2, so normalize each channel.
+    // Art-directed RGB widths, with a longer shoulder for red.
+    const vec3 width = vec3(0.65, 0.46, 0.245);
     float cosNL = dot(geometryNormal, directLight.direction);
-    vec3 diffuseWrap = max(vec3(0.0), cosNL + wrapWidth) / (widthScale * widthScale);
-    vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
+    vec3 shoulder = max(width - abs(cosNL), 0.0);
+    vec3 diffuseWrap = dotNL + shoulder * shoulder / (4.0 * width);
     #ifdef STUDIO_PROJECTED
-      // Thin cartilage redirects part of the incident lobe through the
-      // far side. Redistribute the lobe per channel without adding energy.
-      vec3 transmitted = directLight.color * max(-cosNL, 0.0);
-      scatteredLight = mix(scatteredLight, transmitted, max(0.0, faceZones.z) * vec3(0.18, 0.043, 0.018));
+      // Cartilage mixes in the reverse lobe. The shoulder is symmetric,
+      // so f(-cosNL) = f(cosNL) - cosNL before normalization.
+      diffuseWrap -= cosNL * max(0.0, faceZones.z) * vec3(0.18, 0.043, 0.018);
     #endif
-    reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
+    diffuseWrap /= 1.0 + width * width / 3.0;
+    reflectedLight.directDiffuse += directLight.color * diffuseWrap * BRDF_Lambert(material.diffuseColor);
   `);
-  material.customProgramCacheKey = () => 'studio.skin.diffusion.v3';
+  material.customProgramCacheKey = () => 'studio.skin.diffusion.v4';
   material.onBeforeCompile = shader => {
     shader.uniforms.studioMoisture = moisture;
     shader.fragmentShader = 'uniform float studioMoisture;\n' + shader.fragmentShader
@@ -52,14 +54,16 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
               // The brow and nose retain a slightly more continuous film.
               // Reuse the filtered surface field. Reduce the diffuse term
               // locally as light is redirected by the wet outer layer.
-              float retention = faceZones.x * studioMoisture;
+              float retention = max(faceZones.x, 0.30 * faceZones.y) * studioMoisture;
               spread *= mix(0.28, 0.82, pool) + 0.15 * retention;
-              material.diffuseColor *= 1.0 - 0.13 * retention * spread;
+              material.diffuseColor *= 1.0 - 0.09 * retention * spread;
             }
           #endif
-          material.clearcoat = mix(material.clearcoat, 0.46, spread);
+          // Spread reflected energy across the broad banks instead of
+          // concentrating it into pinpoints on a turning face.
+          material.clearcoat = mix(material.clearcoat, 0.56, spread);
           material.clearcoatF0 = mix(material.clearcoatF0, vec3(0.02037), spread);
-          float filmRoughness = min(1.0, 0.205 + 0.055 * grain + geometryRoughness);
+          float filmRoughness = min(1.0, 0.235 + 0.055 * grain + geometryRoughness);
           material.clearcoatRoughness = mix(material.clearcoatRoughness, filmRoughness, spread);
         #endif
       `);
@@ -107,11 +111,12 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
   const head = trackHead(material);
   const diffuse = material.onBeforeCompile;
   const varying = /* glsl */ `
+    #define STUDIO_PROJECTED
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
     varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v14';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v15';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -123,7 +128,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
       vec3 weights = normal * normal;
       skinPlaneWeight = weights * weights;
     `);
-    shader.fragmentShader = '#define STUDIO_PROJECTED\n' + varying + shader.fragmentShader
+    shader.fragmentShader = varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         vec3 axisWeight = skinPlaneWeight / max(dot(skinPlaneWeight, vec3(1.0)), 0.0001);
         vec4 side = texture2D(bumpMap, skinBindPosition.zy);
@@ -137,12 +142,17 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         // Vary dry roughness and the warm and cool reflectance together
         // to break up wide highlights in the broadcast contact shot.
         float variation = clamp(relief.g - 0.86, -0.08, 0.10);
-        float roughnessFactor = roughness * (0.92 + variation) * (1.0 - 0.18 * faceZones.x);
+        // The brow and nose carry the smoothest film. Let the cheekbone
+        // pick up the overhead banks without polishing the whole face.
+        float oil = 0.20 * faceZones.x + 0.09 * faceZones.y;
+        float roughnessFactor = roughness * clamp(0.885 + 1.45 * variation - oil, 0.58, 1.06);
         // Preserve the rig's original resting colour. A sustained exchange
         // warms the cheeks gradually through the existing activity signal.
         float exertion = smoothstep(0.06, 0.88, studioMoisture);
         float warmth = faceZones.y * exertion * (0.88 + variation);
         diffuseColor.rgb *= 1.0 + vec3(0.048, -0.105, -0.076) * warmth;
+        // Thin ear tissue absorbs more green than red even in gallery fill.
+        diffuseColor.rgb *= 1.0 - vec3(0.0, 0.15, 0.105) * max(0.0, faceZones.z);
         // The lip vermilion has a softer microrelief and fine vertical
         // furrows. Smooth them away when a pixel covers the spacing.
         float period = fwidth(skinBindPosition.x) * 103.0;
@@ -152,14 +162,19 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
           roughnessFactor *= 1.0 + faceZones.w * (-0.18 + 0.22 * fold);
           diffuseColor.rgb *= 1.0 - 0.13 * fold * faceZones.w;
         }
-        float poreHeight = relief.r - 0.5;
-        diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
-                            vec3(0.15, 0.56, 0.72) * variation;
+        // The relief bake lowers R by 0.42 and raises G by 0.08 inside
+        // a pore. Remove that correlation from the coarser tone field so
+        // an indentation cannot brighten its own floor. Longer wavelengths
+        // see less fine contrast. Both signals average away in the mip chain.
+        float poreHeight = relief.r - 0.47;
+        float tone = variation + (0.08 / 0.42) * poreHeight;
+        diffuseColor.rgb *= 1.0 + vec3(0.18, 0.25, 0.29) * poreHeight
+                               + vec3(0.26, 0.76, 0.94) * tone;
       `)
       .replace('#include <aomap_fragment>', /* glsl */ `
         #include <aomap_fragment>
-        // Gallery light has a smaller solid angle in the recessed
-        // concha. Preserve the lit ridge and all direct highlights.
+        // Restrict only the diffuse fill in the recessed facial areas.
+        // Preserve the lit ear ridge and all direct highlights.
         reflectedLight.indirectDiffuse *= 1.0 - 0.38 * max(0.0, -faceZones.z);
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -187,6 +202,7 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
       #endif
     `);
   };
+  applyTailoring(material);
 }
 
 // Preserve combed vertex tangents. On older meshes transport the bind-pose

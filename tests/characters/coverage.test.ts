@@ -1,10 +1,16 @@
 import { Ray, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { createAthlete } from '../../src/characters'
-it.each(['compact', 'match'] as const)(
-  'covers the %s eye during closure',
-  (detail) => {
-    const actor = createAthlete(0, detail)
+
+it.each([
+  ['compact', 0],
+  ['match', 0],
+  ['compact', 1],
+  ['match', 1],
+] as const)(
+  'covers the %s eye of athlete %i during closure',
+  (detail, side) => {
+    const actor = createAthlete(side, detail)
     const { eyes, skin } = actor.meshes
     const p = skin.geometry.attributes.position,
       index = skin.geometry.index!.array
@@ -28,12 +34,19 @@ it.each(['compact', 'match'] as const)(
     actor.root.updateMatrixWorld(true)
     for (const [i, v] of lids) skin.getVertexPosition(i, v)
     // Test all eye vertices, including the corners and glints at glancing angles.
-    for (const angle of [0, 35, 60, 75]) {
-      ray.direction.set(
-        -Math.sin((angle * Math.PI) / 180),
-        0,
-        -Math.cos((angle * Math.PI) / 180),
-      )
+    // Also look up under the closed margin and down over the upper lid.
+    const views = [0, 35, -35].flatMap((angle) =>
+      [0, -25, 25].map((elevation) => [angle, elevation]),
+    )
+    for (const angle of [60, 75, -60, -75]) views.push([angle, 0])
+    for (const [angle, elevation] of views) {
+      ray.direction
+        .set(
+          -Math.sin((angle * Math.PI) / 180),
+          -Math.tan((elevation * Math.PI) / 180),
+          -Math.cos((angle * Math.PI) / 180),
+        )
+        .normalize()
       let uncovered = 0,
         total = 0,
         peak = -Infinity,
@@ -48,9 +61,11 @@ it.each(['compact', 'match'] as const)(
             eyes.getVertexPosition(i, v)
             ray.origin.copy(v).addScaledVector(ray.direction, -0.2)
             let z = -Infinity
-            for (const { a, b, c } of faces)
-              if (ray.intersectTriangle(a, b, c, true, hit))
-                z = Math.max(z, hit.z)
+            for (const { a, b, c } of faces) {
+              if (!ray.intersectTriangle(a, b, c, true, hit)) continue
+              z = Math.max(z, hit.z)
+              if (z >= v.z) break
+            }
             if (v.z > z + 1e-9) uncovered++
             if (v.z - z > peak) {
               peak = v.z - z
@@ -60,7 +75,9 @@ it.each(['compact', 'match'] as const)(
           }
         }
       expect(total).toBeGreaterThan(2500)
-      expect(uncovered, JSON.stringify({ angle, peak, where })).toBe(0)
+      expect(uncovered, JSON.stringify({ angle, elevation, peak, where })).toBe(
+        0,
+      )
     }
     actor.dispose()
   },

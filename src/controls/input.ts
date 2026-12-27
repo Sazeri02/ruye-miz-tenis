@@ -353,9 +353,20 @@ export class PlayerInput {
     return this.axes;
   }
 
+  private progress(stroke: Stroke, time: number) {
+    return clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
+  }
+
+  /** Read the chosen backswing without sampling or consuming a queued shot. */
+  keyboardHold(time: number) {
+    const stroke = this.active;
+    return stroke?.source === 'keyboard'
+      ? { code: stroke.id, shot: stroke.shot, progress: this.progress(stroke, time) } : null;
+  }
+
   private charge(stroke: Stroke, time: number, depth: number) {
     const base = this.tuning.trigger === 'press' ? this.tuning.tapPower
-      : 0.28 + 0.72 * clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
+      : 0.28 + 0.72 * this.progress(stroke, time);
     // Bias effort toward the selected depth while preserving charge ordering.
     // Neither contact distance nor opponent position enters this mapping.
     const trim = depth * this.tuning.depthPower;
@@ -390,7 +401,7 @@ export class PlayerInput {
       time, power: this.charge(stroke, time, aim.y) };
   }
 
-  sample(time: number): Intent {
+  sample(time: number, onDecision?: (result: Readonly<InputTiming>) => void): Intent {
     let strike = null;
     if (this.pending && time >= this.pending.time) {
       const age = time - this.pending.time;
@@ -407,6 +418,7 @@ export class PlayerInput {
         this.counters.maxAgeMs = Math.max(age, this.counters.maxAgeMs);
       } else this.counters.expired++;
       this.pending = null;
+      onDecision?.({ ...this.lastTiming });
     }
     const { move, aim, trim } = this.controls();
     return { move: { ...move }, aim: { ...aim }, trim, preparing: this.active?.shot ?? null,

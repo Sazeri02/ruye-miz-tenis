@@ -1,8 +1,19 @@
 // Run with node tests/cloth/rally.mjs after npm run wasm.
 // Isolate the game loop and both skinned ensembles from arena rendering.
 import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+
+function checkLegs(data, samplesPerRing) {
+  const legs = JSON.parse(data.legs)
+  assert.equal(legs.length, 2)
+  for (const leg of legs) {
+    assert.equal(leg.checked, 4*samplesPerRing)
+    assert.ok(leg.minimumMm > 1)
+  }
+}
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 5189 } })
 let browser
@@ -22,7 +33,7 @@ try {
     [390, 640, 0, 'mixed&collar', 134, -36],
   ]) {
     await page.setViewportSize({ width, height })
-    const path = 'tests/cloth/?native&knit&audit&belt&side=' + side +
+    const path = 'tests/cloth/?native&knit&audit&legs&belt&side=' + side +
       '&' + cadence + '&angle=' + angle + '&frame=' + frame
     await page.goto(server.resolvedUrls.local[0] + path, { timeout: 90000 })
     assert.deepEqual(errors, [])
@@ -40,6 +51,7 @@ try {
       assert.equal(f.reversed + f.collapsed, 0)
     }
     const count = (frame+1)*(width >= 768 ? 48 : 32)
+    checkLegs(data, count)
     const {top, middle, lower} = JSON.parse(data.belt)
     assert.equal(top.checked, count)
     for (const row of [top, middle, lower]) {
@@ -54,7 +66,34 @@ try {
       assert.ok(neck.minimumMm > 1)
     }
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + width + '-' + side + '.png' })
-    console.log({ width, side, ticks, dropped: data.dropped, top, middle, lower, neck: data.neck })
+    console.log({ width, side, ticks, dropped: data.dropped, top, middle, lower, legs: data.legs, neck: data.neck })
+  }
+  // Optional 25 fps close-up. Capture the WebGL canvas immediately after
+  // drawing, before the browser discards the drawing buffer.
+  const dir = process.env.SEQUENCE
+  if (dir) {
+    await mkdir(dir, { recursive: true })
+    await page.setViewportSize({ width: 800, height: 680 })
+    await page.goto(server.resolvedUrls.local[0] +
+      'tests/cloth/?native&knit&audit&legs&sequence&rate=25&angle=-54&frame=0')
+    const canvas = page.locator('canvas[data-frame]')
+    const frames = []
+    for (let frame = 1; frame <= 64; frame++) {
+      const { png, data } = await canvas.evaluate(c => {
+        c.dispatchEvent(new Event('cloth:step'))
+        return { png: c.toDataURL('image/png'), data: { ...c.dataset } }
+      })
+      assert.equal(Number(data.frame), frame)
+      assert.equal(Number(data.dropped), 0)
+      checkLegs(data, (frame+1)*48)
+      for (const face of JSON.parse(data.audit)) assert.equal(face.reversed + face.collapsed, 0)
+      await writeFile(join(dir, String(frame).padStart(3,'0')+'.png'), Buffer.from(png.split(',')[1], 'base64'))
+      frames.push(data)
+    }
+    assert.ok(frames.at(-1).contacts.split(',').length >= 3)
+    assert.deepEqual(errors, [])
+    await writeFile(join(dir, 'data.json'), JSON.stringify(frames, null, 2))
+    console.log('Captured native sequence', dir, frames.length, frames.at(-1))
   }
 } finally {
   await browser?.close()
