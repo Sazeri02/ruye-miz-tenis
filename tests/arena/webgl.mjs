@@ -33,6 +33,7 @@ try {
       'galleryUploads',
       'ribbon',
       'thread',
+      'weave',
       'ink',
       'stripe',
       'apron',
@@ -65,6 +66,15 @@ try {
           [0, 0],
           [1, 1120],
         ])
+      } else if (shot === 'weave') {
+        assert.equal(result.first.visible, 51)
+        assert.equal(result.first.segments, 1)
+        assert.ok(result.first.triangles < 62000)
+        assert.deepEqual(result.last, result.first)
+        assert.equal(result.segments, 15)
+        assert.ok(result.displaced > 500)
+        assert.equal(result.held, 0)
+        assert.equal(result.settled, 0)
       } else if (shot === 'ink') {
         assert.equal(result.samples, 66)
         assert.ok(result.worst > 8)

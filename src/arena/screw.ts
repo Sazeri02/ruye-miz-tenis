@@ -41,9 +41,9 @@ export function screwThread() {
   return geometry
 }
 
-// Only the two helices use this batch. Keep both shaft cores in the visible
+// Suppress an entire detail batch below a pixel. Keep the shaft cores in the visible
 // alloy batch. Camera and target size may change between draws of one frame.
-export function filterThread(mesh: InstancedMesh) {
+export function filterThread(mesh: InstancedMesh, featureHeight = pitch) {
   const count = mesh.count
   const viewport = new Vector4(),
     m = new Matrix4(),
@@ -55,9 +55,14 @@ export function filterThread(mesh: InstancedMesh) {
     for (let i = 0; i < count; i++) {
       mesh.getMatrixAt(i, m)
       m.premultiply(mesh.matrixWorld)
-      a.set(0, 0, 0).applyMatrix4(m).project(camera)
+      // Both the vertical shaft pitch and the eyelet diameter are measured
+      // along world Y. The eyelet's local Y points through the cloth.
+      a.setFromMatrixPosition(m)
+      b.copy(a)
+      b.y += featureHeight
+      a.project(camera)
       if (a.z > 1 || a.z < -1) continue
-      b.set(0, pitch, 0).applyMatrix4(m).project(camera)
+      b.project(camera)
       const dx = ((a.x - b.x) * viewport.z) / 2,
         dy = ((a.y - b.y) * viewport.w) / 2
       if (dx * dx + dy * dy >= 1) {

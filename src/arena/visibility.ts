@@ -1,5 +1,6 @@
 import {
   type Camera,
+  type WebGLRenderer,
   type Vector3,
   type Sphere,
   DynamicDrawUsage,
@@ -10,6 +11,7 @@ import {
   LOD,
   Matrix4,
 } from 'three'
+import { bindWeave } from './thread'
 
 // Pose writers register the instances they can move before the first
 // render. Static chairs, clothes, structures and inactive arms need only
@@ -148,7 +150,11 @@ export class ArenaLOD extends LOD {
   private readonly frustum = new Frustum()
   private readonly banks: ReturnType<typeof bank>[] = []
   private mounted = false
-  constructor(group: Group) {
+  private weave?: ReturnType<typeof bindWeave>
+  constructor(
+    group: Group,
+    private readonly renderer?: WebGLRenderer,
+  ) {
     super()
     this.name = group.name
     this.add(...group.children)
@@ -159,11 +165,12 @@ export class ArenaLOD extends LOD {
         if (
           !(child instanceof InstancedMesh) ||
           (child.count < 128 && !signs.has(child.name)) ||
-          child.castShadow ||
-          child.name === 'net-threads'
+          child.castShadow
         )
           continue
         const layer = bank(child)
+        if (child.name === 'net-threads' && this.renderer)
+          this.weave = bindWeave(layer.draw, this.renderer)
         this.banks.push(layer)
         this.remove(child)
         this.add(layer.draw)
@@ -179,9 +186,12 @@ export class ArenaLOD extends LOD {
       this.frustum.setFromProjectionMatrix(this.view, camera.coordinateSystem)
     }
     for (const layer of this.banks) layer.select(this.frustum, moved)
+    this.weave?.select(camera)
     this.mounted = true
   }
   disposeBuffers() {
+    this.weave?.dispose()
+    this.weave = undefined
     for (const layer of this.banks) layer.source.dispose()
     this.banks.length = 0
   }

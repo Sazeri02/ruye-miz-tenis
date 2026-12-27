@@ -7,6 +7,7 @@ import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
 import { portrait, officialSkin } from './portrait'
+import { eyeletGeometry, postFinish, postGeometry } from './net'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
 import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
@@ -32,6 +33,7 @@ export type Finish =
   | 'channel'
   | 'wardrobe'
   | 'binding'
+  | 'post'
   | 'seating'
   | 'yarn'
   | 'paint'
@@ -70,6 +72,8 @@ type Shape =
   | 'hair'
   | 'block'
   | 'round'
+  | 'post'
+  | 'eyelet'
   | 'wire'
   | 'head'
 
@@ -121,6 +125,10 @@ function makeGeometry(shape: Shape): BufferGeometry {
       return new BoxGeometry()
     case 'limb':
       return roundedLimb()
+    case 'post':
+      return postGeometry()
+    case 'eyelet':
+      return eyeletGeometry()
     case 'wire':
       return new CylinderGeometry(0.5, 0.5, 1, 5, 1, true)
     case 'round':
@@ -139,6 +147,7 @@ function makeSurface(finish: Finish) {
   if (finish === 'channel') return channelLens()
   if (finish === 'hand') return handSkin()
   if (finish === 'complexion') return gallerySkin()
+  if (finish === 'post') return postFinish()
   if (finish === 'binding') return tapeCloth()
   if (finish === 'wardrobe') return spectatorCloth()
   if (finish === 'yarn') return netYarn()

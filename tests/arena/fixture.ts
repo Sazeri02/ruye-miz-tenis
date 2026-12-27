@@ -6,6 +6,7 @@ import {
   stripeCoverage,
   apronOcclusion,
 } from './probe'
+import { netProbe } from './netProbe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -246,6 +247,9 @@ switch (location.hash) {
     renderer.setSize(640, 360, false)
     camera.position.set(0, 3.05, 5.1)
     camera.lookAt(0, 0.836, 0)
+    break
+  case '#weave':
+    canvas.dataset.weave = JSON.stringify(netProbe(scene, camera, renderer, arena))
     break
   case '#thread': {
     const screws = scene.getObjectByName('alloy-screw')!

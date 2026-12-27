@@ -1,4 +1,5 @@
 import { bindBlink } from './portrait'
+import { bindTension } from './thread'
 import { filterThread } from './screw'
 import { bindHead, bindSignal } from './official'
 import { venueFor, type ArenaOptions } from './venue'
@@ -16,7 +17,7 @@ import { makeCourt } from './court'
 import { makeTable } from './table'
 
 export function createModule(
-  { scene, canvas }: StudioContext,
+  { scene, canvas, renderer }: StudioContext,
   options: ArenaOptions = {},
 ): StudioModule {
   const venue = venueFor(canvas, options)
@@ -32,6 +33,8 @@ export function createModule(
   const { head, arms: signals } = makeProduction(parts)
   const root = parts.build()
   filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)
+  filterThread(root.getObjectByName('alloy-eyelet') as InstancedMesh, 0.006)
+  const tension = bindTension(root.getObjectByName('net-threads') as InstancedMesh)
   const signal = bindSignal(root, signals)
   const blink = bindBlink(root.getObjectByName('face-head') as InstancedMesh)
   const watch = bindHead(root, head)
@@ -39,16 +42,18 @@ export function createModule(
   const galleryApplause = bindApplause(root, gallery, true)
   const animate = bindAudience(root, locks, scalps, gaze)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
-  const arena = new ArenaLOD(root)
+  const arena = new ArenaLOD(root, renderer)
   arena.userData.venue = venue.name
   scene.add(arena)
   return {
     event(e) {
+      tension.event(e)
       signal.event(e)
       applause?.event(e)
       galleryApplause?.event(e)
     },
     frame(state) {
+      tension.frame(state.tick)
       blink(state.tick)
       animate?.(state)
       watch(state, signal.frame(state))
