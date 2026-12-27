@@ -3,6 +3,29 @@ import { HZ, type Vec3 } from '../contracts'
 
 export const ankleHeight = 0.083
 const toeOut = 0.14
+const splitDepth = 0.023
+const splitWindow = 36
+const takeoff = 10
+const flightTicks = 16
+const landing = takeoff + flightTicks
+const launchSpeed = (0.5 * 9.81 * flightTicks) / HZ
+
+// Match the velocity of the ballistic lift at both ends. The knees
+// extend just before liftoff, hold through flight and yield on landing.
+// The extra settling time affects only posture, never foot placement.
+function splitCompression(age: number, from: number) {
+  if (age < 0) return 0
+  if (age < takeoff) {
+    const u = age / takeoff
+    const launch = (launchSpeed * takeoff) / HZ
+    return from + u * u * ((splitDepth - from) * (3 - 2 * u) + launch * (1 - u))
+  }
+  if (age <= landing) return splitDepth
+  const settle = 26
+  const u = Math.max(0, 1 - (age - landing) / settle)
+  return u * u * (splitDepth * (3 - 2 * u) + ((launchSpeed * settle) / HZ) * (1 - u))
+}
+
 class Foot {
   readonly anchor = new Vector3()
   readonly goal = new Vector3()
@@ -99,6 +122,7 @@ export class Footwork {
   load = 0
   #next = 1
   #split = -Infinity
+  #splitFrom = 0
   #plantedUntil = -Infinity
   #cancelled = -Infinity
   #cancelLoad = 0
@@ -110,12 +134,14 @@ export class Footwork {
   split(tick: number) {
     if (
       tick < this.#plantedUntil ||
-      tick - this.#split <= 36 ||
+      tick - this.#split <= splitWindow ||
       this.left.swing ||
       this.right.swing ||
       Math.hypot(this.#vx, this.#vz) >= 1.2
     )
       return
+    // Continue from the knee bend already visible before the strike.
+    this.#splitFrom = this.splitLoad
     this.#split = tick
   }
 
@@ -124,20 +150,33 @@ export class Footwork {
     this.#cancelSplit(tick)
   }
 
+  #loadAt(tick: number) {
+    const release = Math.max(0, Math.min(1, 1 - (tick - this.#cancelled) / 16))
+    return Math.max(
+      splitCompression(tick - this.#split, this.#splitFrom),
+      this.#cancelLoad * release * release * (3 - 2 * release),
+    )
+  }
+
   #cancelSplit(tick: number) {
-    if (tick < this.#split || tick > this.#split + 10) return
+    if (tick < this.#split || tick > this.#split + takeoff) return
     // An early return command can interrupt the compression before
-    // takeoff. Decay from the last load instead of snapping upright.
-    this.#cancelLoad = this.splitLoad
+    // takeoff. Both events may fall between the same pair of frames.
+    this.#cancelLoad = this.#loadAt(tick)
     this.#cancelled = tick
     this.#split = -Infinity
   }
+
   reset() {
     this.#time = this.#split = this.#plantedUntil = this.#cancelled = -Infinity
-    this.splitLift = this.splitLoad = 0
+    this.#splitFrom = this.#cancelLoad = this.splitLift = this.splitLoad = 0
+    // An event can precede the first pose after a replay rewind. Do
+    // not let stale sprint velocity or a raised foot veto that split.
+    this.#vx = this.#vz = 0
+    this.left.swing = this.right.swing = false
   }
 
-  update(root: Vec3, dir: number, tick: number) {
+  update(root: Vec3, dir: number, tick: number, brace = 0) {
     // Bound the gait evaluation interval, including after a slow render.
     // Interpolate only presentation positions between observed roots.
     const dt = tick - this.#time * HZ
@@ -158,6 +197,11 @@ export class Footwork {
       }
     }
     this.#advance(root, dir, tick)
+    this.splitLoad = this.#loadAt(tick)
+    // A cancelled launch still consumes the read. Keep it out for the
+    // full split window so the knees cannot dip twice on the same ball.
+    if (tick - Math.max(this.#split, this.#cancelled) > splitWindow)
+      this.splitLoad = Math.max(this.splitLoad, brace * (1 - this.load))
   }
 
   #advance(root: Vec3, dir: number, tick: number) {
@@ -201,15 +245,9 @@ export class Footwork {
     const r = right.sample(root, dir, t, this.#vx, this.#vz, dt)
     const speed = Math.hypot(this.#vx, this.#vz)
     const age = tick - this.#split
-    const flight = Math.max(0, Math.min(16, age - 10)) / HZ
-    this.splitLift = 0.5 * 9.81 * flight * (16 / HZ - flight)
-    const compress = Math.max(0, Math.min(1, age / 10, (36 - age) / 10))
-    const recovery = Math.max(0, Math.min(1, 1 - (tick - this.#cancelled) / 16))
-    this.splitLoad = Math.max(
-      0.023 * compress * (2 - compress),
-      this.#cancelLoad * recovery * recovery * (3 - 2 * recovery),
-    )
-    if (age > 10 && age < 26) return
+    const flight = Math.max(0, Math.min(flightTicks, age - takeoff)) / HZ
+    this.splitLift = 0.5 * 9.81 * flight * (flightTicks / HZ - flight)
+    if (age > takeoff && age < landing) return
     const threshold = speed > 0.15 ? 0.048 : 0.078
     const release = Math.max(0.145, 0.2 - speed * 0.013)
     let foot: Foot | undefined
