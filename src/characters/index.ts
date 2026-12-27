@@ -6,6 +6,7 @@ import { gaze, blinkAt } from './gaze'
 import { head } from './head'
 import { bindRig, sides } from './rig'
 import { Surface } from './surface'
+import { ShoeSurface } from './shoeSurface'
 import { finishesFor, type Finishes } from './finishes'
 export type Detail = 'match' | 'compact'
 export type { AthleteBones, Joint } from './rig'
@@ -27,7 +28,7 @@ export function createAthlete(
     const skin = layer(),
       jersey = layer(true),
       shorts = layer(true),
-      shoes = layer(),
+      shoes = new ShoeSurface(skeleton, skin.detail),
       hair = layer(),
       eyes = layer()
     // Cloth samples the first six skin rings at either detail level.
@@ -46,7 +47,7 @@ export function createAthlete(
     skin: skin.finish('skin', 0.54, finish('skin')),
     jersey: jersey.finish('jersey', 0.77, finish('textile')),
     shorts: shorts.finish('shorts', 0.83, finish('textile')),
-    shoes: shoes.finish('shoes', 0.62),
+    shoes: shoes.finishShoes(),
     hair: hair.finish('hair', 0.69, finish('hair')),
     eyes: eyes.finish('eyes', 0.27, finish('eye')),
   }
