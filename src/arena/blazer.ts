@@ -1,5 +1,6 @@
 import { Color, Float32BufferAttribute } from 'three'
 import { profile } from './crowd'
+import { appendSeatedLegs } from './umpireChair'
 
 // Seated umpire in local desk metres. The shirt insert, tie knot and
 // notched lapels share the coat buffer and the same neutral cloth finish.
@@ -29,13 +30,13 @@ export function blazer() {
   // Bottom to top. The y, left, right and front depth of each station
   // follow the chest profile as the shirt turns back into the collar.
   type Row = [number, number, number, number]
-  function panel(tint: number, rows: Row[], sign = 1) {
+  function panel(tint: number, rows: Row[], sign = 1, bend = 1.67) {
     const base = xyz.length / 3
     for (const [height, left, right, z] of rows) {
       const n = xyz.length / 3
       for (const offset of [left, right]) {
         const x = offset * sign
-        xyz.push(x, height, z - 1.67 * x * x)
+        xyz.push(x, height, z - bend * x * x)
         colors.push(...dye.setHex(tint).toArray())
       }
       if (n === base) continue
@@ -100,10 +101,51 @@ export function blazer() {
       s,
     )
   }
-  panel(0x5e6d83, [
-    [1.274, 0.088, 0.158, 0.342],
-    [1.28, 0.088, 0.158, 0.342],
+  // The breast pocket turns away more sharply than the lapels. Follow
+  // that curve with a bound badge, carrying the three bars of the boards.
+  function patch(color: number, rows: Row[]) {
+    panel(
+      color,
+      rows.map(([y, l, r, z]) => [y, l, (l + r) / 2, z]),
+      1,
+      2.8,
+    )
+    panel(
+      color,
+      rows.map(([y, l, r, z]) => [y, (l + r) / 2, r, z]),
+      1,
+      2.8,
+    )
+  }
+  patch(0x52657f, [
+    [1.274, 0.084, 0.158, 0.346],
+    [1.281, 0.084, 0.158, 0.347],
   ])
+  patch(0xb5af90, [
+    [1.191, 0.113, 0.118, 0.332],
+    [1.208, 0.088, 0.143, 0.336],
+    [1.227, 0.081, 0.15, 0.341],
+    [1.265, 0.081, 0.15, 0.347],
+  ])
+  patch(0x174760, [
+    [1.196, 0.114, 0.117, 0.336],
+    [1.211, 0.092, 0.14, 0.34],
+    [1.228, 0.086, 0.145, 0.344],
+    [1.26, 0.086, 0.145, 0.35],
+  ])
+  for (const i of [-1, 0, 1]) {
+    const x = 0.115 + i * 0.012
+    panel(
+      i ? 0xbfd9de : 0x46bdc4,
+      [
+        [1.223, x - 0.011, x - 0.003, 0.347],
+        [1.249, x + 0.003, x + 0.011, 0.352],
+      ],
+      1,
+      2.8,
+    )
+  }
+  appendSeatedLegs(xyz, colors, indices)
   mesh.setIndex(indices)
   mesh.setAttribute('position', new Float32BufferAttribute(xyz, 3))
   mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))

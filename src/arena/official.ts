@@ -48,6 +48,7 @@ export function bindHead(root: Group, pieces: Joint[]) {
 export interface SignalArm {
   upper: number
   lower: number
+  cuff: number
   fingers: number[]
 }
 
@@ -58,16 +59,17 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
   hands.boundingSphere!.radius += 1.1
   // The point gesture travels farther than the spectator applause arc.
   // Only these instances need space for an overhead reach in tight cuts.
-  for (const { upper, lower } of arms) {
+  for (const { upper, lower, cuff } of arms) {
     allowMotion(limbs, upper, 1.1)
     allowMotion(limbs, lower, 1.1)
+    allowMotion(limbs, cuff, 1.1)
   }
   const rest = (mesh: InstancedMesh, index: number) => {
     const matrix = new Matrix4()
     mesh.getMatrixAt(index, matrix)
     return matrix
   }
-  const bind = arms.map(({ upper, lower, fingers }, side) => {
+  const bind = arms.map(({ upper, lower, cuff, fingers }, side) => {
     const a = rest(limbs, upper),
       b = rest(limbs, lower)
     const shoulder = new Vector3(0, -0.5, 0).applyMatrix4(a)
@@ -81,6 +83,8 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
       b,
       upper,
       lower,
+      cuff,
+      cuffRest: rest(limbs, cuff),
       shoulder,
       elbow,
       forearm,
@@ -138,6 +142,7 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
     pivot.copy(arm.elbow).applyMatrix4(turn)
     turn.setPosition(pivot.subVectors(end, pivot))
     limbs.setMatrixAt(arm.lower, w ? pose.multiplyMatrices(turn, arm.b) : arm.b)
+    limbs.setMatrixAt(arm.cuff, w ? pose.multiplyMatrices(turn, arm.cuffRest) : arm.cuffRest)
     // Curl the four fingers toward the palm after the hand leaves the desk.
     const close = ease((w - 0.26) / 0.74)
     for (const digit of arm.digits) {

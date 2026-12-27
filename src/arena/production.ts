@@ -1,8 +1,9 @@
 import { overlap } from './digit'
+import { treadHeight } from './umpireChair'
 import type { Joint, SignalArm } from './official'
 import { Color, type InstancedMesh } from 'three'
 import type { Snapshot } from '../contracts'
-import type { Parts } from './batches'
+import type { Parts, Point } from './batches'
 import { boundaries } from './court'
 
 const black = 0x111827,
@@ -48,13 +49,30 @@ function cameraPlatform(p: Parts) {
   p.span('alloy', steel, [0.124, deck + 1.026, -2.496], [0.37, deck + 0.984, -2.889], 0.024)
 }
 
+function chair(p: Parts) {
+  p.solid('umpire-chair', 'seating', 0xffffff, [0, 0, 0], [1, 1, 1], undefined, 'umpire-chair')
+  // The sliding column sits inside a fixed footrest carrier.
+  p.solid('round', 'lacquer', black, [0, 0.022, 0.251], [0.47, 0.044, 0.47])
+  p.box('lacquer', 0x1e2b3c, [0, 0.269, 0.195], [0.132, 0.46, 0.132])
+  p.box('alloy', 0x8b96a0, [0, 0.637, 0.195], [0.083, 0.318, 0.083])
+  p.box('alloy', 0x83909c, [0, 0.489, 0.195], [0.142, 0.022, 0.142])
+  p.box('lacquer', black, [0, 0.796, 0.185], [0.298, 0.036, 0.217])
+  // Tread at 458 mm, under both soles and short of the fascia at 580 mm.
+  p.box('alloy', steel, [0, treadHeight - 0.02, 0.444], [0.436, 0.026, 0.266])
+  p.box('vinyl', 0x202837, [0, treadHeight - 0.0035, 0.444], [0.422, 0.007, 0.258])
+  p.box('alloy', steel, [0, 0.439, 0.283], [0.098, 0.031, 0.11])
+  for (const s of [-1, 1]) {
+    p.span('alloy', steel, [s * 0.134, 0.83, 0.069], [s * 0.156, 1.055, 0.047], 0.032, 0.025)
+    p.span('alloy', steel, [s * 0.053, 0.284, 0.234], [s * 0.154, 0.433, 0.468], 0.028)
+    p.span('alloy', 0x778590, [s * 0.218, 0.842, 0.123], [s * 0.24, 1.071, 0.19], 0.027, 0.046)
+    p.box('vinyl', 0x293c50, [s * 0.24, 1.07275, 0.2], [0.076, 0.037, 0.207])
+  }
+}
+
 function official(p: Parts, head: Joint[], arms: SignalArm[]) {
   const skin = 0x996447,
     suit = 0x222e43
-  p.box('lacquer', black, [0, 0.88, 0.19], [0.46, 0.079, 0.386])
-  p.box('lacquer', suit, [0, 1.142, 0.031], [0.443, 0.503, 0.058])
-  p.box('alloy', steel, [0, 0.456, 0.19], [0.119, 0.84, 0.119])
-  p.solid('round', 'lacquer', black, [0, 0.03, 0.251], [0.479, 0.06, 0.479])
+  chair(p)
   p.solid('blazer', 'face', 0xffffff, [0, 0, 0], [1, 1, 1], undefined, 'official-coat')
   p.solid('limb', 'fabric', skin, [0, 1.478, 0.22], [0.121, 0.139, 0.11])
   head.push([
@@ -75,27 +93,22 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       p.solid('oval', 'fabric', skin, [s * 0.076, 1.593, 0.227], [0.026, 0.058, 0.034]),
     ])
   }
-  // Keep both ear matrices adjacent for gaze-only updates between claps.
-  for (const s of [-1, 1]) {
-    p.solid('leg', 'fabric', black, [s * 0.111, 0.455, 0.12], [1, 1, 1])
-    const upper = p.span(
-      'fabric',
-      suit,
-      [s * 0.177, 1.42, 0.202],
-      [s * 0.229, 1.135, 0.266],
-      0.121,
-      0.139,
-      'limb',
-    )
-    const lower = p.span(
-      'fabric',
-      suit,
-      [s * 0.229, 1.135, 0.266],
-      [s * 0.13, 1.108, 0.477],
-      0.096,
-      0.091,
-      'limb',
-    )
+  const sleeves = [-1, 1].map((s) => {
+    const elbow: Point = [s * 0.229, 1.135, 0.266]
+    // Follow the forearm axis so the rounded jacket end stays inside
+    // the cuff and the hand can rotate without opening a wrist seam.
+    const along = (t: number): Point => [
+      elbow[0] - s * 0.099 * t,
+      elbow[1] - 0.02 * t,
+      elbow[2] + 0.211 * t,
+    ]
+    const upper = p.span('fabric', suit, [s * 0.177, 1.42, 0.202], elbow, 0.121, 0.139, 'limb')
+    const lower = p.span('fabric', suit, elbow, along(0.875), 0.096, 0.086, 'limb')
+    return { s, upper, lower, along }
+  })
+  // Keep shirt cuffs in the same moving batch, after the two sleeve pairs.
+  for (const { s, upper, lower, along } of sleeves) {
+    const cuff = p.span('fabric', 0xb9c8d1, along(0.82), along(1.025), 0.073, 0.068, 'limb')
     const fingers = [p.solid('digit', 'hand', skin, [s * 0.127, 1.105, 0.5], [0.084, 0.048, 0.103])]
     const lengths = [
       [0.032, 0.022, 0.017],
@@ -128,10 +141,8 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
     fingers.push(
       p.solid('digit', 'hand', skin, [s * 0.088, 1.096, 0.553], [0.022, 0.022, overlap * 0.032]),
     )
-    arms.push({ upper, lower, fingers })
+    arms.push({ upper, lower, cuff, fingers })
   }
-  p.box('alloy', steel, [0, 0.449, 0.521], [0.463, 0.036, 0.214])
-  p.box('alloy', steel, [0, 0.449, 0.342], [0.041, 0.032, 0.284])
 }
 
 const segments = [
@@ -215,11 +226,30 @@ function consoleTop(p: Parts) {
 
 function desk(p: Parts, head: Joint[], arms: SignalArm[]) {
   official(p, head, arms)
-  p.box('lacquer', black, [0, 1.06, 0.493], [0.921, 0.044, 0.355])
+  // Worktop above a narrow alloy edge and recessed subframe.
+  p.box('lacquer', 0x202b39, [0, 1.067, 0.493], [0.935, 0.03, 0.355])
+  p.box('alloy', 0x778490, [0, 1.048, 0.493], [0.931, 0.008, 0.353])
+  p.box('lacquer', black, [0, 1.036, 0.493], [0.907, 0.016, 0.337])
   p.box('lacquer', 0x192d42, [0, 0.519, 0.616], [0.898, 1.038, 0.072], undefined, 'umpire-desk')
+  // Three raised bars on the lower door, kept below the games display.
+  for (const i of [-1, 0, 1]) {
+    const x = i * 0.085
+    p.span(
+      'lacquer',
+      i ? 0x637889 : cyan,
+      [x - 0.038, 0.301, 0.655],
+      [x + 0.038, 0.415, 0.655],
+      0.039,
+      0.01,
+    )
+  }
   p.box('lacquer', cyan, [0, 0.148, 0.656], [0.893, 0.019, 0.013])
   for (const s of [-1, 1]) {
-    p.box('alloy', steel, [s * 0.431, 0.526, 0.472], [0.034, 1.05, 0.317])
+    const x = s * 0.431
+    p.box('alloy', steel, [x, 0.54, 0.547], [0.034, 1.006, 0.075])
+    p.box('alloy', 0x657381, [s * 0.445, 0.547, 0.652], [0.017, 0.952, 0.026])
+    p.span('alloy', steel, [x, 0.737, 0.532], [x, 1.047, 0.346], 0.033, 0.046)
+    p.span('alloy', steel, [x, 0.05, 0.342], [x, 0.456, 0.537], 0.033, 0.045)
     p.box('lacquer', black, [s * 0.431, 0.032, 0.479], [0.075, 0.064, 0.385])
   }
   // Recessed instrument surround with a narrow shadow gap.
