@@ -4,11 +4,12 @@ interface LowReplay {
   seed: number
   edge: number
   tick: number
+  aimX?: number
 }
 
-export function lowReplay(step: number, { edge }: LowReplay): InputCommand {
+export function lowReplay(step: number, { edge, aimX = -0.55 }: LowReplay): InputCommand {
   return {
-    moveX: 0, moveZ: 0, aimX: -0.55, aimZ: -0.5, power: 0.85, spin: 0.1,
+    moveX: 0, moveZ: 0, aimX, aimZ: -0.5, power: 0.85, spin: 0.1,
     serve: step === 1, swing: (step - 1) % 80 === edge,
   }
 }
@@ -22,9 +23,11 @@ export function findLowReplay(engine: {
 }): LowReplay {
   let best: LowReplay | undefined
   let lowest = Infinity
-  for (const [seed, edge] of [[2, 6], [0, 16], [2, 18], [2, 19]]) {
+  // The original four serves no longer produce a trailing grip on 8f98c20.
+  // Keep those inputs and include a serve down the opposite lane.
+  for (const [seed, edge, aimX = -0.55] of [[2, 6], [0, 16], [2, 18], [2, 19], [4, 73, 0.8]]) {
     engine.reset(seed)
-    const candidate = { seed, edge, tick: 0 }
+    const candidate = { seed, edge, tick: 0, aimX }
     for (let tick = 1; tick <= 880; tick++) {
       const { state } = engine.step(lowReplay(tick, candidate))
       if (state.phase !== 'rally') break
