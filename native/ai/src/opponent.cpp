@@ -2,6 +2,9 @@
 
 namespace tt::ai {
 namespace {
+constexpr int contactTicks = 18; // 75 ms at the shared 240 Hz
+constexpr int recoveryTicks = 31;
+
 float axis(float x) { return std::clamp(x, -1.f, 1.f); }
 float approach(float delta, float speed) {
     // Reserve braking distance for a diagonal stop and leave room for
@@ -9,6 +12,25 @@ float approach(float delta, float speed) {
     float distance = std::max(0.f, std::abs(delta) - .012f);
     float velocity = std::min(13.f * distance, std::sqrt(15.f * distance));
     return std::copysign(velocity / speed, delta);
+}
+
+// Estimate how far the outside leg will carry the root before contact
+// even if it starts braking now. Use less than the full 14 m/s² brake
+// to reserve some support for the simultaneous change in depth.
+float plantX(float target, float ballX, float x, float vx) {
+    const float outward = std::copysign(1.f, ballX);
+    const float speed = outward * vx;
+    if (speed <= 0 || outward * (target - x) <= 0) return target;
+    constexpr float deceleration = 12.f;
+    const float brake = std::min(float(contactTicks * Dt), speed / deceleration);
+    const float carry = (speed - .5f * deceleration * brake) * brake;
+    const float reach = outward * (ballX - x) - carry;
+    const float wide = std::clamp((std::abs(ballX) - .72f) * 5.f, 0.f, 1.f);
+    const float reserve = std::clamp((.65f - reach) * 6.f, 0.f, 1.f);
+    // Let the ordinary approach finish small shuffles. Blend in the
+    // extra braking over 4–10 cm of predicted travel before contact.
+    const float carryWeight = std::clamp((carry - .04f) / .06f, 0.f, 1.f);
+    return target + (x - target) * wide * reserve * carryWeight;
 }
 }
 
@@ -58,6 +80,8 @@ float Opponent::placementBias() const {
 
 void Opponent::clearPoint() {
     samples = readyTicks = recovery = 0;
+    coastTicks = 0;
+    previousX = 0;
     flight = {};
     output = {};
     servicePlan = {};
@@ -245,7 +269,11 @@ InputCommand Opponent::step(const Snapshot& state) {
     const auto& root = state.players[side].position;
     float sign = side ? -1.f : 1.f;
     const float x = static_cast<float>(root.x), z = static_cast<float>(root.z);
+    const float vx = samples && std::isfinite(previousX)
+        ? std::clamp((x - previousX) * Hz / elapsed, -4.2f, 4.2f) : 0.f;
+    previousX = x;
     if (!std::isfinite(x) || !std::isfinite(z)) {
+        coastTicks = 0;
         output = {};
         return output;
     }
@@ -299,6 +327,17 @@ InputCommand Opponent::step(const Snapshot& state) {
         const double expected = (state.tick - unsigned(ability.latencyTicks)) * Dt;
         const bool visible = seen.seconds == expected && std::isfinite(p.x) &&
                              std::isfinite(p.y) && std::isfinite(p.z);
+        if (plannedDepth > 0.f) {
+            // Project the midpoint between the two end-line corners out
+            // to our usual strike depth. Approximate the far contact by
+            // the delayed rival position at the same depth. A consistent
+            // repeat or switch pattern can override this neutral cover.
+            constexpr float projection = (1.56f - 1.37f) / (1.56f + 1.37f);
+            const float centre = seen.seconds == expected
+                ? -projection * std::clamp(seen.rivalX, -1.25f, 1.25f) : 0.f;
+            const float trust = std::min(1.f, .2f + 1.6f * std::abs(repetition));
+            desiredX = centre + (desiredX - centre) * trust;
+        }
         const int reversal = visible ? flight.observe(seen) : 0;
         if (reversal) {
             sampled = committed = false;
@@ -313,8 +352,16 @@ InputCommand Opponent::step(const Snapshot& state) {
         }
         // Once moving in the exchange, take the counter near the table.
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
+        float prepareX = 0;
         auto hit = visible && !committed && !recovery
-            ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+            ? flight.predict(state.tick * Dt, 1.56f - stepIn,
+                             flight.countering() ? &prepareX : nullptr) : detail::Intercept{};
+        // Start a short lateral weight shift on a marginal wide ball.
+        // Wait for a clear flight before planting, learning or swinging.
+        if (prepareX != 0) {
+            const float lane = prepareX + error - desiredX;
+            desiredX += std::copysign(std::clamp(std::abs(lane) - .55f, 0.f, .18f), lane);
+        }
         // A short service may already be falling steeply by the usual
         // contact depth. Advance the target towards the estimated apex
         // and re-evaluate the flight before stepping inside the baseline.
@@ -381,6 +428,9 @@ InputCommand Opponent::step(const Snapshot& state) {
             const float reachX = sign * std::clamp(sign * hit.ball.x, across, .36f + extra);
             desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
+            targetX = desiredX;
+            targetZ = desiredZ;
+            coastTicks = 3;
             if (!sampled && hit.eta <= .16f) {
                 sampled = true;
                 observePlacement(axis(hit.ball.x + error));
@@ -407,15 +457,26 @@ InputCommand Opponent::step(const Snapshot& state) {
                 load = std::min(3.f, load + float(.12 + .35 * output.power * output.power +
                                                  .09 * std::abs(output.spin)));
                 output.swing = committed = true;
-                recovery = 31;
-                targetX = desiredX;
-                targetZ = desiredZ;
+                recovery = recoveryTicks;
+                coastTicks = 0;
+                targetX = plantX(targetX, hit.ball.x + error, x, vx);
             }
-        }
+        } else if (!visible && elapsed <= coastTicks) {
+            // Keep braking towards the last stance through at most three
+            // missing observations. Never issue a stroke on a stale read.
+            coastTicks -= elapsed;
+            desiredX = targetX;
+            desiredZ = targetZ;
+        } else coastTicks = 0;
     }
     if (recovery > 0) {
+        const int age = recoveryTicks - recovery;
         --recovery;
-        desiredX = targetX;
+        // Hold the lateral plant through contact (18 ticks). A wide
+        // reach can start loading the return step during follow-through.
+        const float wide = std::clamp((std::abs(targetX) - .25f) * 5.f, 0.f, 1.f);
+        const float release = std::clamp((age - contactTicks + 1) * .2f, 0.f, 1.f);
+        desiredX = targetX + (desiredX - targetX) * wide * release;
         desiredZ = targetZ;
     }
     move(desiredX - x, desiredZ - z);
