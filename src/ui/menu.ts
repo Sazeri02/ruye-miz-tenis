@@ -63,7 +63,7 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' | 'draw' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -368,6 +368,21 @@ export function createMenu(
         button('Replace circuit', () => { page = 'circuit'; void launch(true) }),
       ])
     }))
+    const report = view.report
+    if (report) {
+      content.append(report.overview)
+      const inspect = (focus = 0) => {
+        page = 'draw'
+        const entry = report.read()
+        label(kicker, entry.kicker)
+        const controls = entry.actions.map((action, i) => button(action.label, () => {
+          action.select()
+          inspect(action.retain ? i + 1 : 0)
+        }))
+        screen(entry.title, entry.content, [button('Back', back, 'tt-primary'), ...controls], focus)
+      }
+      buttons.push(button('Draw & results', () => inspect(), 'tt-draw-open'))
+    }
     if (failure) content.append(element('p', '', failure))
     buttons.push(button('Back', back))
     screen(view.issue ? 'Circuit unavailable' : view.event, content, buttons)
@@ -515,6 +530,10 @@ export function createMenu(
   function back() {
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
+    else if (page === 'draw') {
+      tournament()
+      list.querySelector<HTMLButtonElement>('.tt-draw-open')?.focus()
+    }
     else if (page === 'replace') tournament()
     else if (page === 'registration') {
       tournament()
@@ -538,8 +557,11 @@ export function createMenu(
   function move(direction: Direction, linear = false) {
     const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-actions button'))
     const i = items.findIndex(item => item === document.activeElement)
-    const paired = !linear && page === 'match' && items.length >= 5 &&
-      items[0].offsetTop === items[1].offsetTop
+    const singleRow = page === 'draw' && items.length > 1 && items[0].offsetTop === items.at(-1)!.offsetTop
+    if (singleRow && direction === 'left') direction = 'previous'
+    if (singleRow && direction === 'right') direction = 'next'
+    const paired = !linear && ((page === 'match' && items.length >= 5) ||
+      (page === 'draw' && !singleRow && items.length > 2)) && items[0].offsetTop === items[1].offsetTop
     if (i < 0) items[0]?.focus()
     else items[neighbor(i, items.length, direction, paired)].focus()
   }
