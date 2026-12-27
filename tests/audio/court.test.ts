@@ -55,6 +55,40 @@ describe('court cues', () => {
     expect(clock.at(244, 10)).toBeCloseTo(10.007)
     expect(clock.at(9700, 10)).toBeLessThan(10.055)
   })
+
+  it('keeps catch-up cues in sample order even with one stale clock read', () => {
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      // First run with a stationary clock, then replay one old quantum
+      // at each possible position in the host's maximum batch.
+      for (let stale = 0; stale <= 16; stale++) {
+        const clock = new EventClock()
+        clock.frame(0, 0)
+        let previous = -1
+        for (let tick = 1; tick <= 16; tick++) {
+          const now = 0.067 - (tick === stale ? 128 / rate : 0)
+          const start = clock.at(tick, now)
+          expect(start).toBeGreaterThanOrEqual(now)
+          expect(start).toBeLessThanOrEqual(now + 0.055)
+          expect(Math.round(start * rate)).toBeGreaterThan(Math.round(previous * rate))
+          previous = start
+        }
+      }
+    }
+  })
+
+  it('keeps a buffered tick aligned across a frame correction, but releases it on reset', () => {
+    const clock = new EventClock()
+    clock.frame(0, 0)
+    clock.frame(8, 0.033)
+    clock.at(16, 0.066)
+    clock.frame(16, 0.066)
+    const start = clock.at(17, 0.067)
+    clock.frame(17, 0.067)
+    expect(clock.at(17, 0.067)).toBe(start)
+    clock.frame(0, 0.068)
+    expect(clock.at(17, 0.068)).toBeCloseTo(0.075, 8)
+    expect(clock.at(17, 5)).toBeCloseTo(5.007, 8)
+  })
 })
 
 describe('original synthesis bank', () => {
