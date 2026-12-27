@@ -2,6 +2,29 @@
 
 namespace tt::ai {
 namespace {
+std::uint32_t mixSeed(std::uint32_t seed) {
+    // Adjacent tournament seeds otherwise start xorshift with almost
+    // identical high bits, synchronising the first service across matches.
+    auto rng = seed + 0x9e3779b9u;
+    rng = (rng ^ (rng >> 16)) * 0x7feb352du;
+    rng = (rng ^ (rng >> 15)) * 0x846ca68bu;
+    rng ^= rng >> 16;
+    return rng ? rng : 0x91e10da5u;
+}
+
+float drawNoise(std::uint32_t& rng) {
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return static_cast<float>(rng >> 8) * (1.f / 8388608.f) - 1.f;
+}
+
+// Two uniform draws give small execution errors more weight than extremes.
+float motorError(std::uint32_t& rng) {
+    const float first = drawNoise(rng);
+    return .5f * (first + drawNoise(rng));
+}
+
 float axis(float x) { return std::clamp(x, -1.f, 1.f); }
 float approach(float delta, float speed) {
     // Reserve braking distance for a diagonal stop and leave room for
@@ -15,13 +38,9 @@ float approach(float delta, float speed) {
 void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
     ability = profile(skill);
     side = player == 0 ? 0 : 1;
-    // Adjacent tournament seeds otherwise start xorshift with almost
-    // identical high bits, synchronising the first service across matches.
-    rng = seed + 0x9e3779b9u;
-    rng = (rng ^ (rng >> 16)) * 0x7feb352du;
-    rng = (rng ^ (rng >> 15)) * 0x846ca68bu;
-    rng ^= rng >> 16;
-    if (!rng) rng = 0x91e10da5u;
+    rng = mixSeed(seed);
+    // Extra motor draws must not reshuffle tactic or service choices.
+    motorRng = mixSeed(seed ^ 0x85ebca6bu);
     active = false;
     learnedX = lastSide = repetition = spread = 0;
     lastZone = 0;
@@ -57,7 +76,7 @@ float Opponent::placementBias() const {
 }
 
 void Opponent::clearPoint() {
-    samples = readyTicks = recovery = 0;
+    samples = readyTicks = recovery = deciding = 0;
     flight = {};
     output = {};
     servicePlan = {};
@@ -68,10 +87,7 @@ void Opponent::clearPoint() {
 }
 
 float Opponent::noise() {
-    rng ^= rng << 13;
-    rng ^= rng >> 17;
-    rng ^= rng << 5;
-    return static_cast<float>(rng >> 8) * (1.f / 8388608.f) - 1.f;
+    return drawNoise(rng);
 }
 
 void Opponent::move(float dx, float dz) {
@@ -128,22 +144,32 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
+    const auto loop = [&] {
+        shot = Stroke::loop;
+        output.power = .73 + .08f * attack;
+        output.spin = .73f - .06 * attack + .06f * choice;
+        // On a low counter a full loop closes the face too early. Use
+        // a compact stroke until the delayed estimate clears the tape.
+        if (flight.countering()) {
+            const float compact = std::clamp((.26f - hit.ball.y) / .08f, 0.f, 1.f);
+            output.power += compact * (.64f + .08f * choice - output.power);
+            output.spin += compact * (.30f + .08f * choice - output.spin);
+        }
+    };
     // A fast counter already supplies the pace. Hold the blade
     // steady and absorb it with a short, almost neutral block.
     if (flight.countering() && hit.speed >= 5.f && hit.ball.y < .24f) {
         shot = Stroke::block;
         output.power = .14f + .05f * choice;
         output.spin = .035f * choice;
-    } else if (flight.countering() && hit.speed < 3.6f && hit.ball.y < .24f) {
+    } else if (flight.countering() && hit.speed < 4.1f && hit.ball.y < .24f) {
         // A slow, low return needs a short forward touch. Preserve
         // the upward brush available from the open-face push.
         shot = Stroke::push;
         output.power = .26f + .03f * choice;
         output.spin = -.18f + .02f * choice;
     } else if (flight.countering() && hit.ball.y < .20f) {
-        shot = Stroke::loop;
-        output.power = .64f + .08f * choice;
-        output.spin = .30f + .08f * choice;
+        loop();
     } else if (flight.receiving() && hit.ball.z > 1.625f) {
         // A deep contact does not imply a fast serve. Carry the
         // ball on a compact loop when it arrives gently and take
@@ -196,9 +222,7 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         output.power = .90;
         output.spin = .26;
     } else {
-        shot = Stroke::loop;
-        output.power = .73 + .08f * attack;
-        output.spin = .73f - .06 * attack + .06f * choice;
+        loop();
     }
     // Vary a wide angle into open space with a jam at the playing elbow.
     const float direction = side ? 1.f : -1.f;
@@ -227,6 +251,17 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     // Give a braking bounce more depth margin and keep short-ball touches short.
     const float depth = shortBall ? .32f : .80f + .09f * choice + .06f * hit.spinCue;
     output.aimZ = direction * depth;
+
+    // A player can misjudge a routine stroke even from a good stance.
+    // Perturb the committed controls once, leaving the outcome to contact
+    // and flight. Long exchanges already contribute to local motor load.
+    const float strain = std::max(0.f, load - .65f);
+    const float pace = std::clamp((hit.speed - 2.5f) * .4f, 0.f, 1.f);
+    // Holding the blade for a block needs less motor travel than a drive.
+    const float demand = .6f + .4f * float(output.power);
+    const float deviation = ability.strokeError * demand * (.55f + .45f * pace + .35f * strain);
+    output.power = std::clamp(output.power + deviation * motorError(motorRng), 0., 1.);
+    output.spin = std::clamp(output.spin + deviation * motorError(motorRng), -1., 1.);
 }
 
 InputCommand Opponent::step(const Snapshot& state) {
@@ -300,13 +335,21 @@ InputCommand Opponent::step(const Snapshot& state) {
         const bool visible = seen.seconds == expected && std::isfinite(p.x) &&
                              std::isfinite(p.y) && std::isfinite(p.z);
         const int reversal = visible ? flight.observe(seen) : 0;
+        if (deciding) deciding = std::max(0, deciding - int(elapsed));
         if (reversal) {
+            deciding = 0;
             sampled = committed = false;
             if (reversal > 0) {
+                // Keep sampling at the fixed visual latency while deciding.
+                // Most reads are quick, with a longer tail for occasional
+                // hesitation. The next sample completes the initial fit.
+                const float pause = .5f + .5f * drawNoise(motorRng);
+                deciding = 1 + int(pause * pause * (ability.decisionSpread + 1));
                 // Error stays correlated throughout this stroke.
                 const float strain = std::max(0.f, load - .65f);
                 error = -sign * noise() * ability.readError * (1.f + .30f * strain);
-                jitter = noise() * ability.timingError * (1.f + .53f * strain);
+                const float timing = .5f * (noise() + drawNoise(motorRng));
+                jitter = timing * ability.timingError * (1.f + .53f * strain);
                 choice = noise();
                 targetError = -sign * noise() * ability.aimError * (1.f + .35f * strain);
             }
@@ -315,6 +358,14 @@ InputCommand Opponent::step(const Snapshot& state) {
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
         auto hit = visible && !committed && !recovery
             ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+        // A clear crossover calls for an immediate first step. Allow
+        // more time to choose a wing when the delayed read is close
+        // to the body. Once moving, never hesitate again on this ball.
+        if (hit.playable && deciding > 0) {
+            const float wide = std::clamp((std::abs(hit.ball.x - x) - .58f) * 5.f, 0.f, 1.f);
+            if (deciding <= wide * ability.decisionSpread) deciding = 0;
+            else hit = {};
+        }
         // A short service may already be falling steeply by the usual
         // contact depth. Advance the target towards the estimated apex
         // and re-evaluate the flight before stepping inside the baseline.

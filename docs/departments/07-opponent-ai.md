@@ -787,3 +787,60 @@ below 1 m and 1,184/1,353 at or above it. For the paired release run
 native/match/tests/replies.cpp --keyboard and pipe its output to
 node native/match/tests/replies.mjs --keyboard. See PR #64 for final
 parity and pressure results.
+
+## Tier calibration on the integrated engine
+
+The visual history still runs at a fixed delay. At the first observed incoming
+reversal, draw a short additional decision time. Keep observing during that
+interval. A projected crossover can shorten the hesitation, with the same
+observation floor and movement limits as any other ball. The motor stream is
+seeded separately so extra draws leave the sequence of tactical draws intact.
+Reset both streams for a new match and copy both with a rollback.
+
+| Preset | Observation delay at 240 Hz | Extra decision ticks | Power and spin error scale |
+|---|---:|---:|---:|
+| Club | 54 | 0–8 | 0.120 |
+| Advanced | 39 | 0–5 | 0.065 |
+| Elite | 27 | 0–3 | 0.035 |
+
+These are gameplay assumptions. The [reference ledger](../reference/calibration.md)
+supplies three phase spacings for the existing cadence stress test. Its 40 ms
+frame interval and occlusions cannot establish player reaction distributions.
+
+Swing timing now favors small errors within its existing bounds. At commitment,
+scale independent triangular power and brush offsets by observed pace, planned
+power and the existing rally load. The normal input limits apply. Low counters
+use a compact push below 4.1 m/s, or blend compact and full loop controls over
+18–26 cm of predicted height when looping. The controller never selects an
+outcome. No extra error depends on which player is ahead.
+
+### Checks
+
+Run `INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh` with the README
+toolchain. For the additional native panels run `build/ai/counters --holdout`,
+`build/ai/matches --league` and `build/ai/matches --holdout`.
+
+- `reaction.cpp` compares 512 seeds per tier on one synthetic feed. It
+  changes the visible path and rival position in a second stream and requires
+  identical commands until the observation delay expires. First lateral input
+  on 8f98c201 was always tick 56, 41 or 29. Mean onset is now 58.45, 42.49
+  and 29.86 ticks, with standard deviations of 2.55, 1.66 and 1.05 ticks.
+- `counters.cpp` uses a scripted serve, a production advanced reply and a
+  near-side pilot at each skill. It checks the reply contact position across
+  tiers before comparing third balls. A clean return reaches the far table
+  first. A loss after contact requires an actual point against the pilot
+  before a legal return. A playable net clip can belong to neither category.
+  These controlled openings provide an execution-error proxy. They cannot
+  separate forced errors from unforced errors in live matches.
+
+| Tier | Clean / 384 on 8f98c201 → now | Losses / 384 on 8f98c201 → now | Holdout losses / 768 | Match wins / 96, seeds 1–96 | Match wins / 96, seeds 97–192 |
+|---|---:|---:|---:|---:|---:|
+| Club | 226 → 300 | 138 → 75 | 160 | 7 | 9 |
+| Advanced | 245 → 331 | 112 → 51 | 107 | 51 | 49 |
+| Elite | 261 → 350 | 100 → 34 | 69 | 64 | 67 |
+
+Each opening panel includes neutral, varied and short serves. Short openings
+still produced 56 of the 69 elite losses in the larger panel. The match
+columns use an advanced opponent. These seeded results do not predict human
+win rates. The integrated host at the base revision selects advanced. Tier
+selection for the other rows uses the existing native opponent constructor.
