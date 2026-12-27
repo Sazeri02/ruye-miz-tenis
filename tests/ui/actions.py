@@ -25,7 +25,8 @@ with sync_playwright() as api:
     page.keyboard.press('Escape')
     page.get_by_role('button',name='Resume',exact=True).wait_for()
     with_career = bool(page.get_by_role('button', name='Career', exact=True).count())
-    for width,height in [(640,360),(568,320),(740,450),(1024,540),(320,568)]:
+    for width,height in [(640,360),(568,320),(480,320),(740,450),(960,520),
+                         (1024,540),(1280,720),(360,640),(320,568)]:
         page.set_viewport_size(dict(width=width,height=height))
         metrics = page.locator('dialog').evaluate("""d => {
           const rect = d.getBoundingClientRect()
@@ -48,7 +49,10 @@ with sync_playwright() as api:
         ('ArrowDown', 'Match stats'), ('ArrowRight', 'Career' if with_career else 'Tournament'),
     ])
     if with_career:
-        route.append(('ArrowDown', 'Tournament'))
+        # Tournament spans both columns. Reversing or wrapping should stay on the right.
+        route.extend([('ArrowDown', 'Tournament'), ('ArrowUp', 'Career'),
+                      ('ArrowDown', 'Tournament'), ('ArrowDown', 'How to play'),
+                      ('ArrowUp', 'Tournament')])
     route.extend([('Tab', 'Resume'), ('Shift+Tab', 'Tournament')])
     for direction, target in route:
         page.keyboard.press(direction)
