@@ -2,6 +2,7 @@ import type { StudioContext, StudioModule } from '../contracts';
 import { commandFor, allowedShots } from './commands';
 import { bindKeys, gamepadReader, type Bindings, type PadAxes } from './devices';
 import { PlayerInput, type InputMetrics, type Tuning } from './input';
+import { mountKeyboardCue } from './keyboardCue';
 import { mountTouch } from './touch';
 
 export { commandFor, profiles } from './commands';
@@ -47,7 +48,8 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
   const win = doc.defaultView!;
   const options = controlOptions(win.location.search, overrides);
   const player = new PlayerInput(options.tuning);
-  const keyboard = bindKeys(player, win, options.keys);
+  const cue = mountKeyboardCue(ctx.root, player);
+  const keyboard = bindKeys(player, win, options.keys, cue.onStrokeChange);
   const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
   const coarse = options.touch === 'always' || options.touch === 'never'
     ? null : win.matchMedia('(any-pointer: coarse)');
@@ -73,6 +75,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       touch = null;
       host.remove();
     }
+    cue.setTouch(!!touch);
   }
   syncTouch();
   coarse?.addEventListener('change', syncTouch);
@@ -137,11 +140,13 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       refresh();
       syncShots(allowedShots(state));
       if (enabled) pollPad(now);
-      Object.assign(command, commandFor(player.sample(now), state));
+      Object.assign(command, commandFor(player.sample(now, cue.onDecision), state));
     },
     frame(state) {
       // Input events between renders must use the latest post-step phase.
-      if (!disposed) syncShots(allowedShots(state));
+      if (disposed) return;
+      syncShots(allowedShots(state));
+      cue.frame(state.phase === 'rally');
     },
     dispose() {
       if (disposed) return;
@@ -157,6 +162,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       doc.removeEventListener('close', trackModal, true);
       coarse?.removeEventListener('change', syncTouch);
       keyboard.dispose();
+      cue.dispose();
       pad.cancel();
       touch?.dispose();
       host.remove();

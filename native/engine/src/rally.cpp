@@ -164,6 +164,34 @@ void service_pose(const Components& c, Snapshot& s) {
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }
 
+constexpr int swingTicks = 33;
+
+// Lateral component of the commanded blade quaternion. Aim and intercept
+// both use world X. Keep the committed intercept even if the player moves
+// or the ball changes course. Blend distances and gains are gameplay tuning.
+double return_yaw(const Components::Stroke& stroke, double nearTable) {
+    const double x = stroke.target.x, aim = stroke.command.aimX;
+    constexpr double centre = .16; // metres, same central lane as service
+    constexpr double wide = 2*ball::halfWidth/3;
+    constexpr double turn = .11;
+    if (std::abs(x) <= centre) return turn*aim;
+
+    const auto ease = [](double u) { return u*u*(3 - 2*u); };
+    const double weight = ease(std::min(1., (std::abs(x) - centre)/(wide - centre)));
+    // Less room to turn outward, more to play across the table. Soften
+    // the transition at neutral. The slope stays at least .2 even at
+    // full deflection. Shorten the cross-court turn on an extended reach.
+    const double crossGain = .50 - .08*nearTable;
+    const double bias = .16 + crossGain*std::sqrt(aim*aim + .20*.20);
+    const double wideAim = (.20 + crossGain)*aim - std::copysign(bias, x);
+    const double yaw = turn*(aim + weight*(wideAim - aim));
+
+    // Ease the wider wrist movement over six ticks in and ten out.
+    // Hold through tick 18. The normal pose filter still acts every tick.
+    const double phase = std::min({1., stroke.age/6., (swingTicks + 1 - stroke.age)/10.});
+    return yaw*(1 - weight*(1 - ease(phase)));
+}
+
 // A swing chooses a reachable target once. There is no homing after
 // commitment. The solver can miss a late, early or out-of-reach attempt.
 void returns(Components& c, Snapshot& s) {
@@ -250,8 +278,8 @@ void returns(Components& c, Snapshot& s) {
             pitch += drive*(std::min(.075, .053*fall) - closing)
                    + push*std::clamp(.048*(fall - 1.26), 0., .055);
             pitch += slice*std::clamp(.015 + .083*fall - .024*pickup, 0., .215);
-            yaw = .11*shot.aimX;
-            if (++stroke.age > 33) stroke = {};
+            yaw = return_yaw(stroke, nearTable);
+            if (++stroke.age > swingTicks) stroke = {};
         }
 #ifdef TT_ENGINE_MOVEMENT
         target = biomech::reach(c.motion[side], player, side, target).closest;

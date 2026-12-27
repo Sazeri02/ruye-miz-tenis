@@ -26,6 +26,8 @@ export const kits = [
 ] as const
 export type Kit = (typeof kits)[number]
 const ivory = 0xe8ede8
+// Outer rise in millimetres. Ease the tilted cuff into the sloping cap.
+const sleeveRise = [16, 16, 16, 16, 16, 16, 14, 9, 3, -3, -7, -8, -6, 0]
 
 export function body(
   skin: Surface,
@@ -46,24 +48,24 @@ export function body(
     dark.clone().lerp(light, Math.max(0, Math.min(1, (y - 1.356) / 0.112)))
   jersey.loft(
     [
-      [0.944, 0.184, 0.142, 0, -0.009],
-      [0.949, 0.185, 0.143, 0, -0.009],
-      [0.96, 0.183, 0.141, 0, -0.009],
-      [0.98, 0.17, 0.127, 0, -0.006],
-      [1.022, 0.164, 0.123],
-      [1.058, 0.159, 0.119],
-      [1.092, 0.157, 0.116],
-      [1.124, 0.154, 0.114],
-      [1.155, 0.152, 0.111],
-      [1.19, 0.155, 0.111],
-      [1.25, 0.168, 0.116],
-      [1.3, 0.182, 0.126],
-      [1.335, 0.188, 0.127],
-      [1.344, 0.192, 0.125],
-      [1.349, 0.194, 0.124],
-      [1.354, 0.196, 0.123],
-      [1.4, 0.212, 0.112],
-      [1.432, 0.22, 0.1],
+      [0.944, 0.179, 0.137, 0, -0.009],
+      [0.949, 0.18, 0.138, 0, -0.009],
+      [0.96, 0.179, 0.135, 0, -0.008],
+      [0.98, 0.175, 0.129, 0, -0.004],
+      [1.022, 0.169, 0.122, 0, 0.002],
+      [1.058, 0.165, 0.118, 0, 0.006],
+      [1.092, 0.163, 0.114, 0, 0.009],
+      [1.124, 0.163, 0.111, 0, 0.01],
+      [1.155, 0.165, 0.11, 0, 0.009],
+      [1.19, 0.17, 0.111, 0, 0.006],
+      [1.25, 0.185, 0.118],
+      [1.3, 0.196, 0.124, 0, -0.003],
+      [1.335, 0.201, 0.125, 0, -0.004],
+      [1.344, 0.202, 0.124, 0, -0.004],
+      [1.349, 0.203, 0.123, 0, -0.004],
+      [1.354, 0.204, 0.122, 0, -0.004],
+      [1.4, 0.214, 0.113, 0, -0.004],
+      [1.432, 0.22, 0.101, 0, -0.002],
       [1.459, 0.202, 0.088],
       [1.476, 0.153, 0.08],
       [1.487, 0.09, 0.078],
@@ -84,6 +86,16 @@ export function body(
         (i < 12 ? 1 : 0.22)
       p[2] += wrinkle * Math.cos(a)
       p[0] += wrinkle * Math.sin(a)
+      // Round the rib cage toward the armpit. Keep the sternum and
+      // spine shallower than the paired chest and scapular planes.
+      if (i >= 8 && i <= 18) {
+        const chest =
+          MathUtils.smoothstep(p[1], 1.155, 1.335) *
+          (1 - MathUtils.smoothstep(p[1], 1.37, 1.476))
+        const depth = Math.cos(a)
+        const relief = (depth > 0 ? 0.036 : 0.044) * side ** 2
+        p[2] += chest * depth * (relief - 0.003 * depth ** 10)
+      }
       if (i >= 16) {
         // Ease the chest down to the neckline before turning under the
         // binding. Dropping only the collar pushes its trim into the body.
@@ -252,31 +264,27 @@ export function body(
         [1.264, 0.061, 0.068, 0.234],
         [1.265, 0.061, 0.067, 0.234],
         [1.272, 0.062, 0.067, 0.233],
-        [1.29, 0.061, 0.069, 0.229],
-        [1.325, 0.067, 0.074, 0.22],
-        [1.355, 0.069, 0.082, 0.21],
-        [1.405, 0.078, 0.085, 0.193],
-        [1.432, 0.073, 0.078, 0.186],
-        [1.453, 0.062, 0.067, 0.177],
+        [1.296, 0.0645, 0.071, 0.227],
+        [1.325, 0.069, 0.076, 0.219],
+        [1.36, 0.072, 0.079, 0.209],
+        [1.398, 0.072, 0.08, 0.197],
+        [1.431, 0.069, 0.076, 0.187],
+        [1.452, 0.057, 0.064, 0.177],
         [1.465, 0.034, 0.045, 0.168],
         [1.468, 0.002, 0.004, 0.16],
       ]),
       (y) => {
-        const f = MathUtils.smoothstep(y, 1.285, 1.49)
+        const f = MathUtils.smoothstep(y, 1.282, 1.494)
         const helper: SkinJoint = `${side}Deltoid`
         // Keep a direct arm-to-chest contribution across the cap. This
         // lets the whole sleeve follow shoulder roll and receive the
         // garment's posed normal correction, including the upper rows.
-        const support = 1.88 * Math.min(f, 1 - f)
+        const support = 1.86 * Math.min(f, 1 - f)
         return [upper, helper, support, 'chest', f - 0.5 * support]
       },
       k.shirt,
       (p, a, i) => {
-        // Tip the sleeve cap down across the deltoid. Bury the inner seam
-        // behind the shoulder yoke while preserving the folded outer cuff.
-        if (i >= 9 && i <= 12)
-          p[1] -= s * [0.004, 0.006, 0.009, 0.006][i - 9] * Math.sin(a)
-        if (i < 7) p[1] += s * 0.016 * Math.sin(a)
+        p[1] += s * 0.001 * sleeveRise[i] * Math.sin(a)
         if (i === 2 || i === 3) return k.trim
         if (i < 6) return k.ink
         return i > 7 ? panel(p[1]) : undefined
@@ -285,30 +293,59 @@ export function body(
     jersey.closeTop()
     if (side === 'right') gripHand(skin, k)
     else freeHand(skin, k)
-    const leg = (y: number) =>
-      y > 0.707
-        ? mix(thigh, 'hips', y, 0.738, 0.92)
-        : mix(shin, thigh, y, 0.447, 0.578)
+    const leg = (y: number, angle: number) => {
+      if (y > 0.707) return mix(thigh, 'hips', y, 0.738, 0.92)
+      // The skin behind the knee compresses as the front stretches.
+      // Spread that fold farther along the calf and hamstrings.
+      const rear = (1 - Math.cos(angle)) * 0.5
+      const span = 0.115 + 0.04 * rear
+      return mix(shin, thigh, y, 0.511 - span, 0.511 + span)
+    }
     skin.loft(
       mirror([
         [0.166, 0.036, 0.038, 0.14, -0.001],
         [0.225, 0.041, 0.046, 0.137, -0.006],
-        [0.29, 0.052, 0.061, 0.135, -0.015],
-        [0.334, 0.059, 0.068, 0.134, -0.015],
-        [0.373, 0.06, 0.067, 0.132, -0.011],
-        [0.424, 0.05, 0.055, 0.129, -0.005],
-        [0.466, 0.046, 0.05, 0.127, 0.005],
-        [0.496, 0.05, 0.055, 0.125, 0.011],
-        [0.516, 0.051, 0.054, 0.124, 0.014],
-        [0.541, 0.052, 0.056, 0.122, 0.011],
-        [0.575, 0.056, 0.062, 0.12, 0.004],
-        [0.62, 0.064, 0.075, 0.118, 0.002],
+        [0.29, 0.048, 0.057, 0.135, -0.01],
+        [0.334, 0.053, 0.063, 0.134, -0.012],
+        [0.373, 0.055, 0.064, 0.132, -0.009],
+        [0.424, 0.051, 0.058, 0.129, -0.002],
+        [0.466, 0.049, 0.054, 0.127, 0.005],
+        [0.496, 0.053, 0.056, 0.125, 0.008],
+        [0.516, 0.055, 0.058, 0.124, 0.009],
+        [0.541, 0.056, 0.06, 0.122, 0.008],
+        [0.575, 0.06, 0.065, 0.12, 0.006],
+        [0.62, 0.068, 0.077, 0.118, 0.003],
         [0.691, 0.076, 0.087, 0.112, 0.002],
         [0.752, 0.081, 0.096, 0.107, 0.002],
         [0.8, 0.081, 0.099, 0.104, 0.002],
       ]),
       leg,
       k.tone,
+      (p, a) => {
+        const y = p[1]
+        if (y <= 0.225 || y >= 0.691) return
+        const outer = s * Math.sin(a)
+        const front = Math.cos(a)
+        const band = (centre: number, width: number) =>
+          Math.exp(-(((y - centre) / width) ** 2))
+        // The inner calf extends lower than the outer head. Carry the
+        // tibial edge forward and the medial quadriceps down to the knee.
+        const calf =
+          0.006 *
+            band(0.332, 0.057) *
+            Math.max(0, -0.8 * outer - 0.6 * front) ** 4 +
+          0.004 * band(0.38, 0.05) * Math.max(0, 0.8 * outer - 0.6 * front) ** 4
+        const tibia = 0.003 * band(0.368, 0.096) * Math.max(0, front) ** 10
+        const patella = 0.004 * band(0.514, 0.044) * Math.max(0, front) ** 6
+        const quad =
+          0.005 *
+          band(0.585, 0.044) *
+          Math.max(0, 0.6 * front - 0.8 * outer) ** 4
+        const relief = calf + tibia + patella + quad
+        p[0] += relief * Math.sin(a)
+        p[2] += relief * front
+        return undefined
+      },
     )
     shorts.loft(
       mirror([
@@ -448,53 +485,130 @@ export function body(
 function freeHand(surface: Surface, k: Kit) {
   const joint = 'leftHand'
   const point = (x: number, y: number, z: number): Point => [
-    0.305 + x,
-    0.887 + y,
-    0.02 + z,
+    0.305 + x / 1000,
+    0.887 + y / 1000,
+    0.02 + z / 1000,
   ]
-  surface.oval(
-    point(-0.0001, -0.048, 0.002),
-    [0.0255, 0.061, 0.045],
-    joint,
-    k.tone,
-    16,
-  )
-  for (const { z, length: len, y, knuckle, middle } of fingers) {
-    const path = [
-      point(0.006, y + 0.017, z),
-      point(0.006, y, z),
-      point(0.006, y - len * 0.31, z),
-      point(0.006, y - len * 0.42, z),
-      point(0.006, y - len * 0.54, z),
-      point(0.005, y - len * 0.74, z),
-      point(0.004, y - len * 0.93, z),
-      point(0.004, y - len * 0.98, z),
-      point(0.004, y - len, z),
-    ]
-    surface.cord(
-      path,
-      [0.009, 0.011, 0.0098, 0.01, 0.0093, 0.009, 0.007, 0.0045, 0.001],
-      (i) =>
-        i < 2 ? mix(joint, knuckle, i, 0, 2) : mix(knuckle, middle, i, 2, 4),
-      k.tone,
-      8,
-    )
-    surface.closeTop(8)
+  // Follow the -X service pad around to the back of the hand. Each
+  // finger spans three edges on either side and shares its web edge
+  // with the next finger. Dimensions in millimetres from the wrist.
+  const palm = [
+    // y, dorsal extent, palmar extent, half-breadth, centre z,
+    // little finger rise, cutback for the base of the thumb
+    [-84, 16, 9, 42, 2.5, 11, 0],
+    [-76, 17, 19, 43, 2, 8, 2],
+    [-68, 17, 24, 44, 1, 4, 9],
+    [-53, 18, 23, 44, 1, 0, 20],
+    [-35, 20, 23, 40, 2, 0, 20],
+    [-18, 21, 21, 33, 3, 0, 10],
+    [-6, 17, 15, 24, 3, 0, 2],
+    [4, 0, 0, 0, 3, 0, 0],
+  ]
+  // There are 13 points on each face. Leave out the closing edge
+  // between 25 and 0 where the thumb joins the palm.
+  function band(start: number, rows: number, closed = true) {
+    const spans = closed ? 26 : 25
+    return surface.grid(
+      spans,
+      rows,
+      (u, v) => {
+        const row = start + Math.round(v * rows)
+        const [y, back, pad, width, z, lift, inset] = palm[row]
+        const i = Math.round(u * spans)
+        const col = Math.min(i, 25 - i)
+        const lateral = (6 - col) / 6
+        const rise =
+          lift *
+          (lateral < 0
+            ? MathUtils.smoothstep(-lateral, 0.18, 0.92)
+            : 0.35 * lateral ** 2)
+        const dorsal = i < 13
+        const extent = dorsal ? back : -pad
+        const offset = !dorsal && lateral > 0 ? inset * lateral : 0
+        const across = width * lateral - offset
+        const fraction = width ? across / width : 0
+        let x = extent * Math.sqrt(1 - 0.91 * fraction ** 2)
+        if (row === 0) x = col % 3 ? extent : dorsal ? 10 : -3
+        const web = row === 0 && col % 3 === 0 && col > 0 && col < 12
+        return [point(x, y + rise - (web ? 2 : 0), z + across), joint, k.tone]
+      },
+      closed,
+    ).ids
   }
-  surface.cord(
-    [
-      point(0, -0.021, 0.018),
-      point(-0.012, -0.032, 0.041),
-      point(-0.028, -0.05, 0.056),
-      point(-0.038, -0.073, 0.058),
-      point(-0.04, -0.08, 0.055),
-    ],
-    [0.019, 0.017, 0.013, 0.01, 0.001],
-    joint,
-    k.tone,
-    9,
+  // Leave the radial side open for the thumb socket.
+  const knuckles = band(0, 1)
+  const centre = band(2, 3, false)
+  const heel = band(6, 1)
+  surface.stitch(knuckles.subarray(-26), centre.subarray(0, 26))
+  surface.stitch(centre.subarray(-26), heel.subarray(0, 26))
+
+  const sections = [
+    // Distance from knuckle as a fraction of length, radius in mm.
+    [1, 0],
+    [0.975, 5],
+    [0.91, 7.4],
+    [0.75, 8.2],
+    [0.55, 8.8],
+    [0.42, 9.8],
+    [0.3, 9.4],
+    [0.16, 9.5],
+  ]
+  for (const [index, { z, length, y, knuckle, middle }] of fingers.entries()) {
+    const scale = [1, 1.02, 0.94, 0.82][index]
+    const spread = [4, 1.5, -1, -5][index]
+    const digit = surface.grid(8, sections.length - 1, (u, v) => {
+      const [distance, radius] = sections[Math.round(v * (sections.length - 1))]
+      // Leave room for the higher web of the shorter little finger.
+      const t = index === 3 && v === 1 ? 0.235 : distance
+      const r = scale * radius
+      const a = (u + 1 / 16) * Math.PI * 2
+      const p = point(
+        6 - 3 * t ** 2 + r * Math.sin(a),
+        1000 * (y - t * length),
+        1000 * z + t * spread + r * Math.cos(a),
+      )
+      return [p, mix(knuckle, middle, t, 0.3, 0.55), k.tone]
+    })
+    // Walk across the back of the knuckle, then back along the pad.
+    const first = index * 3
+    const web = Uint32Array.from(
+      { length: 8 },
+      (_, j) => knuckles[j < 4 ? first + j : 25 - first - (7 - j)],
+    )
+    surface.stitch(digit.ids.subarray(-8), web)
+  }
+
+  // Sweep the thumb away from the palm in a plane diagonal to X/Z.
+  // The sections rotate as the thumb turns back toward the fingertips.
+  const thumb = [
+    // distance along diagonal, y, radii, inclination in radians
+    [18, -41, 14, 18, 0.26],
+    [28, -46, 13, 14, 0.55],
+    [36, -54, 11, 11, 0.94],
+    [41, -65, 10, 10, 1.27],
+    [43, -74, 9, 9, 1.48],
+    [43, -79, 7.6, 7.6, 1.6],
+    [42, -82, 4.6, 4.6, 1.7],
+    [41, -83.5, 0, 0, 1.7],
+  ]
+  const digit = surface.grid(8, thumb.length - 1, (u, v) => {
+    const [along, y, r, h, tilt] = thumb[Math.round(v * (thumb.length - 1))]
+    const a = (u - 3 / 16) * Math.PI * 2
+    const across = r * Math.cos(a)
+    const up = h * Math.sin(a)
+    const d = along + up * Math.sin(tilt)
+    const p = point(
+      (across - d) * Math.SQRT1_2,
+      y + up * Math.cos(tilt),
+      33 + (across + d) * Math.SQRT1_2,
+    )
+    return [p, joint, k.tone]
+  })
+  const socket = Uint32Array.from(
+    { length: 8 },
+    (_, i) => centre[i < 4 ? i * 26 : (7 - i) * 26 + 25],
   )
-  surface.closeTop(9)
+  surface.stitch(socket, digit.ids.subarray(0, 8))
 }
 
 // The right-hand bone sits at the handle centre, 130 mm below the blade.

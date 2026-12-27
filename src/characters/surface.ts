@@ -15,8 +15,17 @@ import type { SkinJoint as Joint } from './rig'
 export type Point = [number, number, number]
 export type Pigment = number | Color
 export type Weight =
-  Joint | [Joint, Joint, number] | [Joint, Joint, number, Joint, number]
-type Sample = (u: number, v: number) => [Point, Weight, Pigment]
+  | Joint
+  | [Joint, Joint, number]
+  | [Joint, Joint, number, Joint, number]
+// Optional normal transfer for overlapping skin patches. The three
+// indices refer to an existing triangle on this same surface.
+export interface NormalBlend {
+  triangle: [number, number, number]
+  weights: Point
+  strength: number
+}
+type Sample = (u: number, v: number) => [Point, Weight, Pigment, NormalBlend?]
 // Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
 export type Ring = [number, number, number, number?, number?]
 export const mix = (
@@ -40,6 +49,7 @@ export class Surface {
   private boneIndices: Map<string, number>
   private color = new Color()
   private flow: Array<{ ids: Uint32Array; stride: number }> = []
+  private normalBlends: [number, NormalBlend][] = []
 
   constructor(
     private skeleton: Skeleton,
@@ -80,7 +90,7 @@ export class Surface {
     }
     for (let i = 0; i <= rows; i++)
       for (let j = 0; j < stride; j++) {
-        const [point, weight, tint] = sample(
+        const [point, weight, tint, blend] = sample(
           split && j === around ? 0 : j / around,
           i / rows,
         )
@@ -98,6 +108,7 @@ export class Surface {
           }
         }
         map[key] = this.positions.length / 3
+        if (blend) this.normalBlends.push([map[key], blend])
         if (this.unwrap) {
           this.coordinates.push(j / around, i / rows)
           if (split && j === 0)
@@ -287,6 +298,25 @@ export class Surface {
     g.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
     g.computeVertexNormals()
+    // Resolve after stitching but before skinning. Blending in bind space
+    // preserves the roll of the moving lids without work on each frame.
+    if (this.normalBlends.length) {
+      const normals = g.attributes.normal
+      const base = new Vector3(),
+        n = new Vector3()
+      for (const [id, { triangle, weights, strength }] of this.normalBlends) {
+        base.set(0, 0, 0)
+        for (let i = 0; i < 3; i++)
+          base.addScaledVector(
+            n.fromBufferAttribute(normals, triangle[i]),
+            weights[i],
+          )
+        n.fromBufferAttribute(normals, id)
+          .lerp(base.normalize(), strength)
+          .normalize()
+        normals.setXYZ(id, n.x, n.y, n.z)
+      }
+    }
     if (this.unwrap) {
       g.setAttribute('uv', new Float32BufferAttribute(this.coordinates, 2))
       // Independent UVs on both sides of the seam require matching normals.

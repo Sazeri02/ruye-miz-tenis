@@ -44,9 +44,9 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   const pad = fabric.travel / Math.min(scale.x, scale.y, scale.z)
   geometry.boundingSphere!.radius += pad
   mesh.geometry = geometry
-  const drive = motion(mesh, fabric.rest, fabric.particle, fabric.weight)
-  if (drive.bend.lengthSq() || drive.arms.left.lengthSq() || drive.arms.right.lengthSq()) {
-    fabric.publish(drive.bend, drive.arms)
+  const drive = motion(mesh, fabric.rest, fabric.particle, fabric.weight, kind === 'shorts')
+  if (drive.bend.lengthSq() || drive.limbs.left.lengthSq() || drive.limbs.right.lengthSq()) {
+    fabric.publish(drive.bend, drive.limbs)
   }
   const lastPosition = mesh.getWorldPosition(new Vector3())
   const position = new Vector3()
@@ -67,14 +67,17 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   let remainder = 0
   let disposed = false
   let quiet = 1
-  const lastBend = drive.bend.clone()
-  const lastLeft = drive.arms.left.clone(), lastRight = drive.arms.right.clone()
+  // Filter pose loads before projecting vertices. This lets the joints
+  // release a fold gradually while keeping the contact limits intact.
+  const bend = drive.bend.clone()
+  const limbs = { left: drive.limbs.left.clone(), right: drive.limbs.right.clone() }
+  const relaxation = kind === 'jersey' ? 0.030 : 0.022
   function settle() {
-    lastBend.copy(drive.bend)
-    lastLeft.copy(drive.arms.left)
-    lastRight.copy(drive.arms.right)
+    bend.copy(drive.bend)
+    limbs.left.copy(drive.limbs.left)
+    limbs.right.copy(drive.limbs.right)
     average.fill(0)
-    fabric.reset(drive.bend, drive.arms)
+    fabric.reset(drive.bend, drive.limbs)
   }
 
   function reset() {
@@ -96,17 +99,23 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
     interval = dt
     const nextStep = quality === 'distant' ? 2*STEP : STEP
     if (nextStep !== stepSize) {
+      // Preserve solver phase and the accumulated change in velocity.
+      // "average" is already divided by the old step duration.
+      if (remainder) {
+        const ratio = stepSize / nextStep
+        for (let i = 0; i < average.length; i++) average[i] *= ratio
+      }
       remainder *= nextStep / stepSize
       stepSize = nextStep
     }
     const wasAsleep = quiet >= 1
-    quiet = moving ? 0 : quiet + dt
+    const newPose = wasAsleep && (bend.distanceToSquared(drive.bend) > 1e-10 ||
+      limbs.left.distanceToSquared(drive.limbs.left) > 1e-10 ||
+      limbs.right.distanceToSquared(drive.limbs.right) > 1e-10)
+    quiet = moving || newPose ? 0 : quiet + dt
     if (quiet >= 1) {
-      if (!wasAsleep || lastBend.distanceToSquared(drive.bend) > 1e-10 ||
-          lastLeft.distanceToSquared(drive.arms.left) > 1e-10 ||
-          lastRight.distanceToSquared(drive.arms.right) > 1e-10) {
-        settle()
-      } else if (drive.poseChanged) fabric.shade()
+      if (!wasAsleep) settle()
+      else if (drive.poseChanged) fabric.shade()
       // A sleeping garment still shares the simulation phase, so an
       // impulse on the next display frame lands in the correct tick.
       remainder = (remainder + dt) % stepSize
@@ -139,14 +148,18 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
       }
       available -= slice
     }
-    if (steps) fabric.publish(drive.bend, drive.arms)
+    // Integrate even a partial display interval, but upload positions
+    // only when the fabric solver advances. Cuts bypass this lag in reset.
+    const response = 1 - Math.exp(-dt / relaxation)
+    bend.lerp(drive.bend, response)
+    limbs.left.lerp(drive.limbs.left, response)
+    limbs.right.lerp(drive.limbs.right, response)
+    if (steps) fabric.publish(bend, limbs)
     else if (drive.poseChanged) {
       // A faster display still skins the mesh every frame. Reorient
       // the visible normals without advancing inertia or uploading positions.
       fabric.shade()
     }
-    lastLeft.copy(drive.arms.left)
-    lastRight.copy(drive.arms.right)
   }
 
   function dispose() {
