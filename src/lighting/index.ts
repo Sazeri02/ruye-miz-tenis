@@ -27,7 +27,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   const wash = palette.ribbon
   const releaseCeiling = hangCeiling(rig, !!wash)
   const releaseGallery = wash ? lightGallery(scene, wash.color.b > wash.color.r ? 2 : 0.25) : undefined
-  const contacts = contactShadows(rig)
+  const contacts = contactShadows(rig, scene, palette.floor)
   const impact = ballOcclusion(rig)
   const previous = {
     mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
@@ -66,11 +66,9 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   key.target.position.y = fill.target.position.y = TABLE.height
   key.shadow.camera.near = 3
   key.shadow.camera.far = 18
-  key.shadow.bias = -0.00012
-  key.shadow.normalBias = 0.003
   // Keep the broad floor component in the contact pass. A concentrated
   // depth silhouette alone gives the banks a hard point-source edge.
-  key.shadow.intensity = 0.30
+  key.shadow.intensity = 0.275
   // Warm return from the matte boards fills the shadowed half of faces
   // without changing upward-facing paint. Mix the same absolute contribution
   // into the fallback, which also replaces the overhead probe.
@@ -110,7 +108,16 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     key.shadow.map = null
     const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
     key.shadow.mapSize.set(size, size)
-    key.shadow.radius = 3.35 * size / 1024
+    // Spot depth is perspective. Convert a fraction of a shadow texel
+    // at court centre to depth bias using d(depth)/d(distance). Higher
+    // tiers can seat the contact closer without changing its filter width.
+    const { near, far } = key.shadow.camera
+    const distance = key.position.length()
+    const texel = 2 * distance * Math.tan(key.angle * key.shadow.focus) / size
+    const depthSlope = near * far / ((far - near) * distance * distance)
+    key.shadow.bias = -Math.min(0.0012, 0.05 * texel) * depthSlope
+    key.shadow.normalBias = Math.min(0.003, 0.12 * texel)
+    key.shadow.radius = 0.057 / texel
     renderer.shadowMap.enabled = key.castShadow = quality !== 'low'
     contacts.setMapped(key.castShadow)
 
