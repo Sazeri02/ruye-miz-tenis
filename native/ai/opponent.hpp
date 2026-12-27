@@ -10,12 +10,14 @@ enum class Stroke { none, serve, push, block, loop, smash };
 struct Profile {
     int latencyTicks;
     float readError, timingError, aimError, attack, learning, agility;
+    int decisionSpread; // maximum extra ticks after the first flight estimate
+    float strokeError; // normalized power and brush variation
 };
 constexpr Profile profile(Skill skill) {
     switch (skill) {
-    case Skill::club: return {54, .090f, .032f, .31f, .30f, .14f, .68f};
-    case Skill::elite: return {27, .019f, .007f, .07f, .86f, .42f, .98f};
-    default: return {39, .045f, .015f, .16f, .61f, .27f, .86f};
+    case Skill::club: return {54, .090f, .032f, .31f, .30f, .14f, .68f, 8, .12f};
+    case Skill::elite: return {27, .019f, .007f, .07f, .86f, .42f, .98f, 3, .035f};
+    default: return {39, .045f, .015f, .16f, .61f, .27f, .86f, 5, .065f};
     }
 }
 
@@ -49,8 +51,8 @@ private:
     detail::Flight flight{};
     InputCommand output{}, servicePlan{};
     Profile ability{};
-    std::uint32_t rng{}, lastTick{};
-    int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
+    std::uint32_t rng{}, motorRng{}, lastTick{};
+    int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{}, deciding{};
     float load{}, learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
     float laneX{}, plannedDepth{}, lastSide{}, repetition{}, spread{};
     Stroke shot{};
