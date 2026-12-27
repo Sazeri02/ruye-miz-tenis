@@ -53,33 +53,83 @@ export function edgeWeight(point: Vec3, player?: PlayerState) {
   return t * t * (3 - 2 * t)
 }
 
-// V1 reports outgoing speed on the blade. A reversal has greater
-// compression than a glancing stroke at the same exit speed. Use the
-// change along the rotated local Z axis, retaining some shell excitation.
-function bladeLoading(event: StudioEvent, before: Vec3, state: Snapshot) {
-  const q = state.players?.[event.side]?.rotation
-  const after = state.ball?.velocity
-  if (!q || !after) return event.speed
-  const exit = Math.hypot(after.x, after.y, after.z)
-  // The end-of-tick velocity may belong to a second collision.
-  if (Math.abs(exit - event.speed) > Math.max(0.3, 0.05 * event.speed)) return event.speed
+// Rotated local Z. V1 supplies the end-of-tick pose, so this is an
+// estimate of the contact normal, especially near the blade rim.
+function bladeNormal(player?: PlayerState) {
+  const q = player?.rotation
+  if (!q) return
   const { x, y, z, w } = q
   const k = 2 / (x * x + y * y + z * z + w * w)
-  const normal = (after.x - before.x) * k * (x * z + w * y)
-    + (after.y - before.y) * k * (y * z - w * x)
-    + (after.z - before.z) * (1 - k * (x * x + y * y))
-  return Number.isFinite(normal) ? Math.hypot(0.86 * normal, 0.28 * event.speed) : event.speed
+  if (!Number.isFinite(k) || !k) return
+  return { x: k * (x * z + w * y), y: k * (y * z - w * x), z: 1 - k * (x * x + y * y) }
+}
+
+// A reversal has greater compression than a glancing stroke at the same
+// exit speed. Retain some shell excitation even for weak normal impulses.
+function bladeLoading(speed: number, before: Vec3, after: Vec3, n: Vec3) {
+  const normal = (after.x - before.x) * n.x + (after.y - before.y) * n.y + (after.z - before.z) * n.z
+  return Number.isFinite(normal) ? Math.hypot(0.86 * normal, 0.28 * speed) : speed
+}
+
+// Retain the original linear response through 70% of nominal load. Ease
+// the slope to zero at 130% so hard reversals still have contrast.
+function softLimit(load: number) {
+  if (load <= 0.7) return Math.max(0, load)
+  const t = Math.min(1, (load - 0.7) / 0.6)
+  return 0.7 + 0.3 * t * (2 - t)
+}
+
+function brushLoad(before: Vec3, after: Vec3, n?: Vec3) {
+  const x = after.x - before.x, y = after.y - before.y, z = after.z - before.z
+  // |Δω × r| estimates tangential transfer. Twist about the normal adds
+  // no speed at the contact point. Use the total change without a pose.
+  const change = n ? Math.hypot(y * n.z - z * n.y, z * n.x - x * n.z, x * n.y - y * n.x)
+    : Math.hypot(x, y, z)
+  return Number.isFinite(change) ? softLimit((change * TABLE.ballRadius - 0.3) / 5) : 0
+}
+
+// The solver supplies the ball centre even when its closest point on the
+// playing surface is on an end, sideline or corner.
+function tableApproach(event: StudioEvent, v: Vec3) {
+  const p = event.position
+  const x = p.x - clamp(p.x, -TABLE.width / 2, TABLE.width / 2)
+  const y = p.y - TABLE.height
+  const z = p.z - clamp(p.z, -TABLE.length / 2, TABLE.length / 2)
+  const d = Math.hypot(x, y, z)
+  if (y < 0 || Math.abs(d - TABLE.ballRadius) > 0.002) return
+  const approach = -(v.x * x + v.y * y + v.z * z) / d
+  // Gravity alone changes vertical speed by about 0.041 m/s per tick.
+  // Allow a little lift as well so a near-tangent skim stays a skim.
+  if (approach >= -0.06 && Math.abs(Math.hypot(v.x, v.y, v.z) - event.speed) < 0.5) {
+    return { x: x / d, y: y / d, z: z / d, approach }
+  }
+}
+
+// Use tangential travel plus ω × r at the contact point as in the solver.
+// A given impulse does less sliding work when the ball is nearly rolling.
+function tableBrush(event: StudioEvent, v: Vec3, before: Vec3, after: Vec3) {
+  const n = tableApproach(event, v)
+  if (!n) return 0
+  const r = TABLE.ballRadius
+  const slip = Math.hypot(
+    v.x + n.approach * n.x - r * (before.y * n.z - before.z * n.y),
+    v.y + n.approach * n.y - r * (before.z * n.x - before.x * n.z),
+    v.z + n.approach * n.z - r * (before.x * n.y - before.y * n.x))
+  // The texture reaches full weight at 6 m/s of slip. This is a mix
+  // setting and leaves the native friction response alone.
+  const t = Math.min(1, slip / 6)
+  return 0.38 * brushLoad(before, after, n) * t * (2 - t)
 }
 
 export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): Sound | undefined {
   const { kind, position, tick } = event
   let speed = event.speed
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
-  // The engine reports total incoming speed for board events. Estimate
-  // compression from its vertical component. Preserve a little tangential
-  // excitation from fast skimming balls. Never modify the source event.
-  if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
-    speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
+  // Keep a little tangential excitation for skims. As with the net, only
+  // trust a previous velocity that agrees with the reported incoming speed.
+  if (kind === 'table' && incoming) {
+    const n = tableApproach(event, incoming)
+    if (n) speed = Math.min(speed, Math.hypot(1.52 * Math.max(0, n.approach), 0.18 * speed))
   }
   if (kind === 'net' && incoming) {
     // The event point is the ball centre. Recover the normal of the
@@ -96,7 +146,7 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
     }
   }
   const { pan, level, room, trebleDb } = location(position, view)
-  const force = Math.sqrt(clamp(speed / 22, 0, 1))
+  const force = Math.sqrt(kind === 'paddle' ? softLimit(speed / 22) : clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
   const x = clamp((speed - 2) / 16, 0, 1)
   const hardness = x * x * (3 - 2 * x)
@@ -104,7 +154,12 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
-    case 'table': return { ...base, cue: 'table', gain: gain * 0.76 }
+    case 'table': {
+      // Board compression is typically much lower than a blade reversal.
+      // Use a softer knee (half blend at 6.5 m/s) with room for steep hits.
+      const board = 1 - 1 / (1 + (speed / 6.5) ** 2)
+      return { ...base, cue: 'table', hardness: board, gain: gain * 0.76 }
+    }
     case 'floor': return { ...base, cue: 'floor', gain: gain * 0.5 }
     case 'net': {
       // The solver reports the ball centre for both mesh and top tape.
@@ -176,22 +231,22 @@ export class Court {
       return
     }
     const incoming = this.velocityTick >= 0 && this.velocityTick === e.tick - 1 ? this.incoming : undefined
-    const loaded = e.kind === 'paddle' && incoming ? { ...e, speed: bladeLoading(e, incoming, state) } : e
+    const face = e.kind === 'paddle' ? bladeNormal(state.players?.[e.side]) : undefined
+    // V1 reports outgoing speed on the blade. A mismatched snapshot may
+    // already include a second collision, invalidating both impulse estimates.
+    const after = state.ball?.velocity
+    const matched = state.tick === e.tick && (e.kind !== 'paddle' || (after &&
+      Math.abs(Math.hypot(after.x, after.y, after.z) - e.speed) <= Math.max(0.3, 0.05 * e.speed)))
+    const loaded = face && incoming && matched ? { ...e, speed: bladeLoading(e.speed, incoming, after, face) } : e
     const sound = contact(loaded, incoming, this.view)
     // Only the first physical event can trust the previous tick's velocity.
     if (sound && e.kind !== 'let') {
       const spin = state.ball?.spin
-      if (this.spinTick >= 0 && this.spinTick === e.tick - 1 && spin &&
+      if (matched && incoming && this.spinTick === e.tick - 1 && spin &&
           (e.kind === 'paddle' || e.kind === 'table')) {
-        // Angular impulse is an indicator of tangential traction. A ball
-        // already spinning rapidly without a change should not hiss.
-        const change = Math.hypot(spin.x - this.previousSpin.x,
-          spin.y - this.previousSpin.y, spin.z - this.previousSpin.z)
-        const transfer = change * TABLE.ballRadius
-        if (Number.isFinite(transfer)) {
-          const load = clamp((transfer - 0.3) / 5, 0, 1)
-          if (load > 0) sound.brush = load * (e.kind === 'table' ? 0.38 : 1)
-        }
+        const load = e.kind === 'table' ? tableBrush(e, incoming, this.previousSpin, spin)
+          : brushLoad(this.previousSpin, spin, face)
+        if (load > 0) sound.brush = load
       }
       this.velocityTick = this.spinTick = -1
     }
