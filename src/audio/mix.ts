@@ -1,3 +1,4 @@
+import { createSurrounds } from './reflections'
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
 import { earlyClaps, onsetWash, prepareSpace, renderSpace, type Space } from './space'
@@ -48,6 +49,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     channels[name].gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
   }
   // Attenuate dry and wet together so a court mute also silences room tails.
+  const surrounds = createSurrounds(ctx, channels.court)
   let reverb = ctx.createConvolver()
   reverb.normalize = false
   reverb.connect(channels.court)
@@ -296,6 +298,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       send.gain.value = (sound.room ?? 0.3) * Math.SQRT1_2
       fader.connect(send).connect(reverb)
     }
+    const disconnectReturns = send && sound.returns && surrounds.connect(send, sound.returns)
     const release = () => {
       source.onended = null
       source.disconnect()
@@ -304,6 +307,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       stereoPan.disconnect()
       colour?.disconnect()
       send?.disconnect()
+      disconnectReturns?.()
       voices.delete(source)
     }
     source.onended = release
@@ -378,6 +382,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (ready) bed.stop()
     stopVoices()
     for (const node of [drift, depth, bed, bedGain, audience, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    surrounds.dispose()
     buffers.clear()
   }
 

@@ -74,37 +74,105 @@ function impact(out: Float32Array, random: () => number, racket: boolean, hard: 
   burst(out, random, 0.0028, 0.003, 0.18, 0.19);
 }
 
+// A band of noise for rubbing tread and groups of spectators. Compensate
+// for the changing centre frequency and bandwidth so neither controls
+// the layer's volume. Each patch or group owns its own two filter samples.
+function resonance(frequency: number, bandwidth: number) {
+  const step = TAU * frequency / BANK_RATE;
+  const pole = Math.exp(-Math.PI * bandwidth / BANK_RATE);
+  const feedback = 2 * pole * Math.cos(step);
+  const loss = pole * pole;
+  const gain = Math.sin(step) * Math.sqrt(2 * (1 - loss));
+  let previous = 0, current = 0;
+  return (sample: number) => {
+    const next = sample + feedback * current - loss * previous;
+    previous = current;
+    current = next;
+    return next * gain;
+  };
+}
+
 function slide(out: Float32Array, random: () => number, loaded: boolean) {
   // The sole compresses, rolls to the ball of the foot, then releases.
   const sole = 129 + random() * 20;
-  const roll = 0.019 + random() * 0.007;
-  mode(out, sole, 0.018, 0.49);
-  mode(out, sole * 2.3, 0.006, 0.28);
-  mode(out, sole * 1.4, 0.012, 0.31, roll);
-  burst(out, random, 0, 0.018, 0.52, 0.13);
-  burst(out, random, roll, 0.022, 0.37, 0.19);
+  const roll = 0.021 + random() * 0.008;
+  const weight = 1 + 0.24 * random();
+  mode(out, sole, 0.014, 0.44);
+  mode(out, sole * 2.3, 0.008, 0.27);
+  mode(out, sole * 4.7, 0.005, 0.13, 0.0017);
+  mode(out, sole * 1.7, 0.011, 0.29 * weight, roll);
+  burst(out, random, 0, 0.013, 0.43, 0.13);
+  burst(out, random, roll, 0.024, 0.36 * weight, 0.19);
   let low = 0;
-  let phase = 0;
-  const center = 1210 + random() * 230;
-  const length = 0.101 + random() * 0.016;
-  const slip = 0.015 + 0.007 * random();
   for (let i = 0; i < out.length; i++) {
-    const t = i / BANK_RATE;
-    low += 0.39 * (out[i]! - low);
+    low += 0.25 * (out[i]! - low);
     out[i] = low;
-    if (!loaded || t < slip || t > slip + length) continue;
-    const u = (t - slip) / length;
-    // Only heavier lateral transfers and braking break traction. A series
-    // of irregular adhesion pulses breaks up the whistle into rubber chirps.
-    phase += TAU * (center + 98 * Math.sin(16 * u) + random() * 158) / BANK_RATE;
-    const press = Math.sin(Math.PI * u) ** 2;
-    const grip = (0.49 + 0.36 * Math.sin(29 * u + 1.6 * Math.sin(44 * u)));
-    out[i] = low + press * grip * (0.21 * Math.sin(phase) + 0.053 * Math.sin(phase * 2.17) + 0.14 * random());
+  }
+  if (!loaded) return;
+
+  // A planted sole catches, slides and catches again as the weight rolls
+  // across its tread. Give each patch its own duration and pressure curve.
+  // Keep the first compression identical in both layers for the load blend.
+  const pitch = 1160 + 220 * random();
+  const patches = random() < 0 ? 2 : 3;
+  const bias = 0.32 * random();
+  let start = Math.round((roll + 0.004) * BANK_RATE);
+  for (let j = 0; j < patches; j++) {
+    const n = Math.round((0.085 + 0.027 * random()) * BANK_RATE / patches);
+    const level = 0.115 * (1 + (j === 0 ? bias : -bias));
+    const center = pitch * (1 + 0.085 * random());
+    const sweep = 140 * random();
+    const tread = resonance(center * 1.1, 310);
+    let phase = 0, chatter = 0, rub = 0;
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      const pressure = 4 * u * (1 - u);
+      chatter += 0.08 * (random() - chatter);
+      const grit = random();
+      rub += 0.44 * (grit - rub);
+      const hz = center + 150 * pressure + sweep * (2 * u - 1) + 510 * chatter;
+      phase += TAU * hz / BANK_RATE;
+      const squeak = Math.sin(phase) + 0.51 * Math.sin(2 * phase);
+      out[start + i] += level * pressure * (squeak * (0.52 + chatter) + 0.45 * rub + 0.74 * tread(grit));
+    }
+    start += n + Math.round(0.007 * random() * BANK_RATE);
   }
 }
 
+// Let independent pockets of spectators stir and fall quiet. Each is a
+// short band of resonant noise, with no pitched oscillator or voice sample.
+// Hold the filter steady within a pocket so its motion comes from the
+// changing crowd, without an audible sweep between frequencies.
+function* row(data: Float32Array, seed: number, band: number, level: number) {
+  const random = noise(seed * 13171);
+  for (let start = 0; start < data.length;) {
+    const n = Math.round((0.285 + 0.145 * random()) * BANK_RATE);
+    const group = resonance(band * (1 + 0.31 * random()), band * 0.13);
+    const gain = level * (1 + 0.28 * random());
+    const end = Math.min(n, data.length - start);
+    for (let i = 0; i < end;) {
+      yield;
+      const stop = Math.min(end, i + 4096);
+      for (; i < stop; i++) {
+        const u = i / n;
+        data[start + i] += group(random()) * gain * 4 * u * (1 - u);
+      }
+    }
+    start += Math.round(n * (0.74 + 0.18 * random()));
+  }
+}
+
+// Uncorrelated loop heads and tails need a constant-power splice.
+export function spliceLoop(data: Float32Array, overlap: number) {
+  const count = data.length - overlap;
+  for (let i = 0; i < overlap; i++) {
+    const angle = Math.PI * i / (2 * overlap);
+    data[count + i] = data[count + i] * Math.cos(angle) + data[i] * Math.sin(angle);
+  }
+  return data.subarray(overlap);
+}
+
 // Diffuse, speech-free spectator wash. Use independent seeds for each ear.
-// Crossfade the loop end into the preceding noise history at the start.
 export function* audience(seed: number, seconds: number, loop: boolean): Generator<void, Float32Array> {
   const overlap = loop ? BANK_RATE / 8 : 0;
   const count = Math.round(seconds * BANK_RATE);
@@ -126,16 +194,20 @@ export function* audience(seed: number, seconds: number, loop: boolean): Generat
     // Distant spectators lose high frequencies behind the front rows.
     // A small direct component retains air above the low murmur.
     const wash = mid - low + 0.12 * (air - mid);
-    distant += 0.26 * (wash - distant);
-    seats += 0.15 * (distant - seats);
-    const murmur = loop ? 1.14 * seats + 0.55 * distant + 0.082 * wash : wash;
-    data[i] = murmur * (0.72 + swell * 19);
+    if (loop) {
+      distant += 0.26 * (wash - distant);
+      seats += 0.15 * (distant - seats);
+      data[i] = (1.14 * seats + 0.55 * distant + 0.082 * wash) * (0.51 + swell * 7);
+    } else data[i] = wash * (0.72 + swell * 19);
   }
-  for (let i = 0; i < overlap; i++) {
-    const weight = i / overlap;
-    data[count + i] = data[count + i]! * (1 - weight) + data[i]! * weight;
-  }
-  return data.subarray(overlap);
+  if (!loop) return data;
+  // A common low band anchors the stands when folded down to mono.
+  // The higher rustle and nearby groups remain independent in stereo.
+  yield* row(data, 7151, 295, 0.089);
+  yield* row(data, seed + 1834, 520, 0.092);
+  yield* row(data, seed + 7932, 945, 0.071);
+  yield* row(data, seed + 4560, 1680, 0.04);
+  return spliceLoop(data, overlap);
 }
 
 export function finish<T>(job: Generator<void, T>): T {
@@ -233,20 +305,29 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
         const t = i / BANK_RATE;
         upper += 0.24 * (body - upper);
         lower += 0.073 * (upper - lower);
-        out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
+        out[i] = (upper - lower) * (0.96 + 0.22 * Math.sin(6 * t)) + 0.12 * body;
       }
+      yield* row(out, seed + 5336, 425, 0.057);
+      yield* row(out, seed + 1022, 795, 0.047);
+      // Keep hand timing independent of the number of noise samples
+      // in each impact. random() is signed, so offset the first clap.
+      const texture = noise(seed + 17173);
       for (let person = 0; person < 39; person++) {
         yield;
         const step = 0.248 + 0.079 * random();
-        const level = person < 4 ? 0.52 : 0.265 + 0.09 * random();
-        const palm = 1160 + 620 * random();
-        const end = 1.55 + 0.56 * random();
-        for (let t = 0.11 + 0.31 * random(); t < end; t += step + 0.041 * random()) {
+        const near = person < 5;
+        const level = near ? 0.46 : 0.24 + 0.056 * random();
+        const palm = 1360 + 630 * random();
+        const end = 1.59 + 0.58 * random();
+        const first = near ? 0.15 + 0.095 * random() : 0.31 + 0.2 * random();
+        for (let t = first; t < end; t += step + 0.041 * random()) {
           const volume = level * (0.9 + 0.15 * random());
-          burst(out, random, t, 0.0063, volume, 0.09);
-          burst(out, random, t + 0.0031, 0.011, 0.63 * volume, 0.11);
-          mode(out, palm * (1 + random() * 0.065), 0.0056, 0.49 * volume, t);
-          mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
+          // A short hand closure and staggered finger contact excite a
+          // lower cupped palm. More distant impacts spread in the room.
+          burst(out, texture, t, near ? 0.0028 : 0.0044, volume, 0.09);
+          burst(out, texture, t + 0.003 + 0.0017 * texture(), 0.0064, 0.49 * volume, 0.11);
+          mode(out, palm * (1 + texture() * 0.065), 0.005, 0.51 * volume, t);
+          mode(out, palm * 1.72, 0.003, 0.44 * volume, t + 0.001);
         }
       }
       // Distance rolls off the top end and softens the individual transients.
@@ -257,7 +338,10 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
         if ((i & 4095) === 4095) yield;
         near += 0.65 * (out[i]! - near);
         far += 0.51 * (near - far);
-        out[i] = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
+        const level = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
+        // Keep a coincident group of palms from setting the level of
+        // the entire stand during the sustained-energy match below.
+        out[i] = level / Math.sqrt(1 + 1.8 * level * level);
       }
     }
   }
