@@ -22,6 +22,47 @@ node tests/qa/play.cjs http://127.0.0.1:5173/
 
 For installed Chromium omit the browser download and export `QA_CHROMIUM=/usr/bin/chromium`. Use `QA_SOFTWARE=1` only for trusted local content on a headless machine. Software rasterization says nothing about physical GPU performance. Browser samples stay in memory. The runner accepts loopback URLs, sends Space and ArrowRight, and samples four frames. A visual pass alone does not establish that input reached the simulation.
 
+### Exhibition from first serve to rematch
+
+Run the frame boundary tests with `npm test -- tests/qa/serveWindow.test.ts`.
+To exercise the integrated release, use the browser setup above and run
+`npm run release`, then `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`.
+In a second terminal, run both keyboard modes, the touch variant and the simulated controller point.
+
+```sh
+node tests/qa/exhibition.cjs http://127.0.0.1:4173/
+node tests/qa/exhibition.cjs 'http://127.0.0.1:4173/?controlMode=tap'
+node tests/qa/exhibition.cjs 'http://127.0.0.1:4173/?controlMode=tap' --touch
+node tests/qa/point.cjs http://127.0.0.1:4173/
+```
+
+The exhibition starts at seed zero. Press Space on the first ready frame.
+After the opponent strikes and the ball lands on the near half, drive with J.
+Pause, cancel a restart, then confirm one. The opening must repeat. Continue
+with a short topspin serve using Down, E and Space. Hold Space for 75 ms in
+release mode, or tap each key separately in tap mode. Try Space while receiving
+and step right with D. The CPU must remain the only server on that point.
+The runner cycles through drive, block and push on the first playable return
+of each rally. It compares the scoreboard and announcement with point awards,
+checks service rotation and game boundaries, then uses **Play again** and
+checks the opening and fresh statistics.
+
+With `--touch`, Chromium emulates a touch screen. The runner taps the on-screen
+serve and return buttons. For the short serve, it taps low on Place and selects
+Topspin, then returns both settings to neutral. It still uses the keyboard
+for the sidestep, invalid service attempt and pause, and clicks menu buttons.
+
+Playwright controls key timing and batches at most 16 simulation steps per
+frame. The observer reads the shipped WASM packets. It never sets scores,
+replaces controls or retries missed serves. Each wait is bounded to 12 seconds
+of simulation time and the match to 160 decisions. These are QA limits.
+The reported contact counts group rallies with a near paddle contact after
+a swing by server, near then far. Contacts can include misses off the table.
+Only the opening requires two returns to land. The timing and outcomes describe
+the game under scripted input and provide no hardware latency or footage
+measurements. Set `QA_CAPTURE` to a path prefix outside the checkout for
+Chromium captures ending in `.result.png` and `.rematch.png`.
+
 ## Acceptance matrix
 
 | Area | Release criterion | Verification |

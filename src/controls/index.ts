@@ -1,4 +1,4 @@
-import type { StudioContext, StudioModule } from '../contracts';
+import type { Snapshot, StudioContext, StudioModule } from '../contracts';
 import { commandFor, allowedShots } from './commands';
 import { bindKeys, gamepadReader, type Bindings, type PadAxes } from './devices';
 import { PlayerInput, type InputMetrics, type Tuning } from './input';
@@ -94,15 +94,24 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
     try { pad.poll(win.navigator.getGamepads?.() ?? [], now, resuming); }
     catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
   }
-  function refresh() {
+  function refresh(reset = false) {
     if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
     const next = !doc.hidden && focused && playing && !modal && !contextLost;
-    if (next === enabled) return;
+    if (next === enabled && !reset) return;
     enabled = next;
     keyboard.setEnabled(enabled);
     host.hidden = !enabled;
     clear();
     if (enabled) pollPad(win.performance.now(), true);
+  }
+  // A break can end on the last tick of a frame. A restart can render tick
+  // zero without polling input at all. Clear the old match before the new
+  // serve cue, so an edge between that cue and the next poll survives.
+  function syncState(state: Snapshot) {
+    playing = state.phase === 'ready' || state.phase === 'rally';
+    refresh(state.tick < lastTick);
+    lastTick = state.tick;
+    syncShots(allowedShots(state));
   }
   // The menu can continue polling the same controller, even with the simulation paused.
   function trackModal() {
@@ -130,18 +139,13 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
     metrics: () => player.metrics(),
     input(command, state) {
       if (disposed) return;
-      if (state.tick < lastTick) clear();
-      lastTick = state.tick;
+      syncState(state);
       const now = win.performance.now();
-      playing = state.phase === 'ready' || state.phase === 'rally';
-      refresh();
-      syncShots(allowedShots(state));
       if (enabled) pollPad(now);
       Object.assign(command, commandFor(player.sample(now), state));
     },
     frame(state) {
-      // Input events between renders must use the latest post-step phase.
-      if (!disposed) syncShots(allowedShots(state));
+      if (!disposed) syncState(state);
     },
     dispose() {
       if (disposed) return;
