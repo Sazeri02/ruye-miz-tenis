@@ -45,7 +45,9 @@ with sync_playwright() as api:
     }''')
     assert count == 0
     page.evaluate('fixture.state.score[1]++; fixture.paint()')
-    assert 'Deuce' in page.get_by_role('status').text_content()
+    score, retry = board.get_by_role('status').all_text_contents()
+    assert 'Deuce' in score and 'A. Kaya 10, S. Ventura 10' in score
+    assert retry == ''
     assert page.locator('.tt-cue').text_content() == 'Serve · Space'
     page.evaluate("fixture.ui.input({power:.5,serve:false}, fixture.state); fixture.paint()")
     assert page.locator('.tt-cue').text_content() == 'Release'
