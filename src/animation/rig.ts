@@ -26,6 +26,7 @@ function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
 
 const yAxis = new Vector3(0, 1, 0)
 const xAxis = new Vector3(1, 0, 0)
+const zAxis = new Vector3(0, 0, 1)
 const identity = new Quaternion()
 // Long axis of the open hand after the character's bind correction.
 const palmAxis = new Vector3(0, -Math.cos(1.1), -Math.sin(1.1))
@@ -558,7 +559,10 @@ export class PlayerRig {
       const sole = this.#rotation
         .setFromAxisAngle(yAxis, foot.yaw)
         .multiply(this.#tilt.setFromAxisAngle(xAxis, foot.pitch))
-      this.#pole.set(sign * 0.27, 0, -1)
+        .multiply(this.#tilt.setFromAxisAngle(zAxis, foot.roll))
+      // Let the knee follow the opening toe, retaining the ready
+      // stance's 0.27 bend direction at the neutral 0.14 rad toe-out.
+      this.#pole.set(sign * 0.2 - 0.5 * foot.yaw, 0, -1)
       this.#apply(
         sign < 0 ? this.leftLeg : this.rightLeg,
         this.hips.position,
