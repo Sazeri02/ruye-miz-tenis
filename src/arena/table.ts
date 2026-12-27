@@ -1,5 +1,6 @@
 import type { Venue } from './venue'
 import { inlaidPaint } from './inlay'
+import { lacePost, NET } from './net'
 import { nameplate } from './marks'
 import { TABLE as SPEC } from '../contracts'
 import type { Parts } from './batches'
@@ -9,7 +10,7 @@ export const TABLE = Object.freeze({
   ...SPEC,
   border: 0.02,
   centre: 0.003,
-  overhang: 0.1525,
+  overhang: NET.overhang,
 })
 
 const black = 0x151b25,
@@ -21,41 +22,47 @@ const W = TABLE.width / 2,
   H = TABLE.height
 const top = H + TABLE.netHeight
 
-function makeNet(p: Parts) {
-  const outer = W + TABLE.overhang,
-    radius = 0.009
-  const sleeve = outer - radius * 2 + 0.0004
+function makeNet(p: Parts, accent: number) {
+  const outer = W + TABLE.overhang
   const capHeight = 0.009
-  const binding = 0.014,
-    tape = 0.015,
-    half = sleeve - binding
-  const strands = 192,
-    rows = 15
+  const {
+    postRadius: radius,
+    bindingWidth: binding,
+    tapeHeight: tape,
+    meshHalfWidth: half,
+    sleeve,
+    stayHeights,
+    meshBottom,
+    meshHeight,
+    columns,
+    rows,
+    diameter,
+  } = NET
   p.solid('tape', 'binding', white, [0, top - tape / 2, 0], [2 * sleeve, 1, 1], undefined, 'net-tape')
   p.box('fabric', black, [0, H + 0.0015, 0], [2 * sleeve, 0.003, 0.0018])
-  for (let i = 1; i < strands; i++) {
-    const x = half * ((2 * i) / strands - 1)
+  for (let i = 1; i < columns; i++) {
+    const x = half * ((2 * i) / columns - 1)
     p.span(
       'yarn',
       black,
-      [x, H + 0.002, 0.00032],
-      [x, top - tape, 0.00032],
-      0.00088,
-      0.00088,
+      [x, meshBottom, 0],
+      [x, top - tape, 0],
+      diameter,
+      diameter,
       'wire',
       false,
       'net-threads',
     )
   }
   for (let i = 1; i < rows; i++) {
-    const y = H + 0.002 + ((TABLE.netHeight - tape - 0.002) * i) / rows
+    const y = meshBottom + (meshHeight * i) / rows
     p.span(
       'yarn',
       black,
-      [-half, y, -0.00032],
-      [half, y, -0.00032],
-      0.00088,
-      0.00088,
+      [-half, y, 0],
+      [half, y, 0],
+      diameter,
+      diameter,
       'wire',
       false,
       'net-threads',
@@ -65,13 +72,13 @@ function makeNet(p: Parts) {
     const x = s * (outer - radius)
     p.box(
       'fabric',
-      0x233246,
+      0x263956,
       [s * (sleeve - binding / 2), H + (TABLE.netHeight - tape + 0.001) / 2, 0],
       [binding, TABLE.netHeight - tape + 0.001, 0.0018],
     )
     p.solid(
-      'round',
-      'alloy',
+      'post',
+      'post',
       silver,
       [x, H + (TABLE.netHeight - capHeight + 0.001) / 2, 0],
       [0.0176, TABLE.netHeight - capHeight + 0.001, 0.0176],
@@ -79,14 +86,37 @@ function makeNet(p: Parts) {
       'net-posts',
     )
     p.solid(
-      'round',
-      'alloy',
+      'post',
+      'post',
       black,
       [x, top - capHeight / 2, 0],
       [0.018, capHeight, 0.018],
       undefined,
       'net-posts',
     )
+    // The straight suspension cord continues through the end cap. Keep the
+    // open gap below so the side stays are visible from either end of the table.
+    p.span(
+      'vinyl',
+      0xd6dad5,
+      [s * (sleeve - 0.001), top - 0.0016, 0],
+      [x, top - 0.0016, 0],
+      0.0026,
+      0.0026,
+      'wire',
+      false,
+      'net-cords',
+    )
+    for (const offset of stayHeights) lacePost(p, x, H + offset)
+    for (const edge of [0.001, binding - 0.001]) {
+      p.box(
+        'fabric',
+        0x415068,
+        [s * (sleeve - edge), H + (TABLE.netHeight - tape) / 2, 0],
+        [0.0009, TABLE.netHeight - tape, 0.0022],
+      )
+    }
+    p.solid('round', 'lacquer', accent, [x, top - capHeight - 0.0013, 0], [0.018, 0.0024, 0.018])
     // Cantilever, jaw, rubber pad and height adjuster.
     p.box(
       'lacquer',
@@ -115,7 +145,7 @@ function makeNet(p: Parts) {
       )
     }
     p.solid('round', 'alloy', silver, [axis, knob - 0.006, 0], [0.017, 0.004, 0.017])
-    p.solid('round', 'lacquer', jade, [axis, knob - 0.008, 0], [0.013, 0.002, 0.013])
+    p.solid('round', 'lacquer', accent, [axis, knob - 0.008, 0], [0.013, 0.002, 0.013])
     p.solid('round', 'alloy', silver, [axis, knob, 0.003], [0.004, 0.055, 0.004], [Math.PI / 2, 0, 0])
     for (const end of [-1, 1])
       p.solid(
@@ -129,8 +159,8 @@ function makeNet(p: Parts) {
     // Move the collar inboard by the difference in radii and overlap the
     // underside of the cantilever by 1 mm. Its outside face stays on limit.
     p.solid(
-      'round',
-      'alloy',
+      'post',
+      'post',
       silver,
       [s * (outer - 0.0135), H - 0.012, 0],
       [0.027, 0.026, 0.027],
@@ -288,5 +318,5 @@ export function makeTable(p: Parts, venue: Venue) {
     nameplate(p, 'RUYE MIZ', 0, H - 0.055, 0.0005, 0.032)
   }
   p.at(0, 0)
-  makeNet(p)
+  makeNet(p, jade)
 }
