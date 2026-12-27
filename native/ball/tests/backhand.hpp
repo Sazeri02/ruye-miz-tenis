@@ -61,7 +61,10 @@ inline double threshold(Annotation a, double z) {
 inline void sensitivity() {
     const double base=threshold(outgoing,1.65);
     std::printf("Minimum launch height %.7f m\n",base);
-    assert(base>1.3757 && base<1.3759);
+    // Independent DOP853 integration of the assumed launch, minimizing
+    // separation from the tape across |z| <= radius. The bracket width
+    // after 20 halvings is 0.35/2^20 m.
+    assert(std::abs(base-1.371266743)<4e-7);
     double previous = 0;
     for(double dz:{0.,0.03,0.10}) {
         double lo=2.,hi=0.;
@@ -110,7 +113,7 @@ inline void evaluate() {
     }
     std::printf("Backhand hypotheses landing first on far court %d/56, min gap %.6f m\n",
                 landed,minGap);
-    assert(landed == 6 && std::abs(minGap-0.02569)<1e-5);
+    assert(landed == 6 && std::abs(minGap-0.030172437)<1e-7);
 }
 
 } // namespace backhand

@@ -120,10 +120,16 @@ void cameraChecks() {
             m.air.liftSlope=slope;
             const auto result = compare(camera,frames,b,m,120);
             assert(result.verdict!=Verdict::invalid);
+            // Independent pre-bounce integration and projection at 80 ms.
+            // These two models straddle the unchanged 1 px acceptance radius.
+            if (k==2 && slope==.60 && (cd==.4 || cd==.54)) {
+                const double expectedPx = cd==.4 ? 1.002865 : .972215;
+                assert(std::abs(result.worstPixelError-expectedPx)<1e-6);
+            }
             retained+=result.verdict==Verdict::withinBounds;
         }
         std::printf("Broadside at frame %d retained %d/15 models\n",k,retained);
-        constexpr int expected[]{15,9,5,2,2,2};
+        constexpr int expected[]{15,10,5,2,2,2};
         assert(retained==expected[k-1]);
     }
     auto invalid=frames;
