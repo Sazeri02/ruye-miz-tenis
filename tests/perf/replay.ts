@@ -6,17 +6,25 @@ interface Engine {
   step(command: InputCommand): { state: Snapshot; events: StudioEvent[] };
 }
 
-/** Requires a separate engine instance. Never reset the player's match. */
-export function measureReplay(engine: Engine, seed = 42) {
+/** The returned sampler reuses its command. Copy it to retain a trace. */
+export function createReplayInput() {
   const command: InputCommand = {
     moveX: 0, moveZ: 0, aimX: 0, aimZ: -1, power: 0.6, spin: 0, swing: false, serve: false,
   };
-  function advance(i: number) {
+  return (i: number) => {
     command.moveX = (i % 240) / 120 - 1;
     command.spin = i % 60 < 30 ? -0.5 : 0.5;
     command.swing = i % 60 === 30;
     command.serve = i % 240 === 0;
-    const result = engine.step(command);
+    return command;
+  };
+}
+
+/** Requires a separate engine instance. Never reset the player's match. */
+export function measureReplay(engine: Engine, seed = 42) {
+  const input = createReplayInput();
+  function advance(i: number) {
+    const result = engine.step(input(i));
     if (result.state.tick !== i + 1) throw Error('Non-consecutive tick at ' + i);
     return result;
   }
