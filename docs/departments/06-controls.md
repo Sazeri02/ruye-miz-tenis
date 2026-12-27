@@ -14,6 +14,8 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms in a rally and is superseded by a newer release. The toss deadline defaults to 250 ms. The integrated game configures 400 ms, plus up to 600 ms of measured event dispatch delay only while waiting to serve. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
+Hold a keyboard shot to see the release key and backswing bar. Release earlier for a shorter backswing or press R to cancel. A full bar means the hold has reached its limit. Contact still depends on the rally. **Input expired** means the command missed the sampling deadline and no swing was sent. Make a fresh press to try again. Tap mode skips the hold prompt.
+
 The touch panel dims unavailable strokes and removes them from tab order. A focused active shot accepts Enter or Space. After the toss its focus clears so movement keys work immediately. Rotating or resizing the viewport during a drag cancels the gesture. Start a fresh drag in the new layout. Selected spin and the last completed tap-mode placement survive the layout change.
 
 Move gently within the inner half of the pad for precise footwork. The outer tick marks give full travel in any direction. A second finger can select spin on contact while you keep moving. When holding a shot, the dot shows the touch aim after the response curve and margin. The bar along the lower edge fills over the configured hold time. With reduced motion it appears only at full hold. Lift to commit. The bar does not predict the resulting speed or contact.
@@ -37,6 +39,8 @@ Use `readInputTiming(canvas)` from `src/controls` inside the app to read the mos
 - `CONTROLS_PORT=4199 python tests/controls/clocks.py` injects synthetic clock domains for compatibility. Keep this separate from latency tests.
 
 ## Verification
+
+After `npm run release`, run `node tests/controls/keyboard.mjs`. It starts a local production preview, checks the keyboard cue through touch attachment and cancellation, then follows a serve, an aimed Drive, an expired Loop and a fresh Block into the real WASM step. The rally probes use controlled event timestamps to test ordering and deadlines. Use the separate latency probe above for unscheduled input.
 
 Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
 

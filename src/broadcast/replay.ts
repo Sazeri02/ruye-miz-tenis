@@ -136,22 +136,33 @@ export function planReplay(first: number, impact: number, last: number, speed = 
   const closeIn = Math.max(start, impact - halfSpan)
   const closeOut = Math.min(end, impact + halfSpan)
   const rate = halfSpan / 0.7
-  const approach = (closeIn - start) / 0.8
+  const approachRate = 0.8
+  const followRate = 0.65
+  const approach = (closeIn - start) / approachRate
   const cut = approach + (closeOut - closeIn) / rate
-  const duration = cut + (end - closeOut) / 0.65
+  const duration = cut + (end - closeOut) / followRate
   const impactTime = approach + (impact - closeIn) / rate
   return {
     start, end, duration, impactTime, halfSpan,
-    at(elapsed: number): { shot: ReplayShot; sourceTime: number; done: boolean } {
+    // Invert the edit for exact native tick stepping and event marks.
+    timeAt(source: number) {
+      if (!Number.isFinite(source)) throw new RangeError('Invalid source clock')
+      if (source <= start) return 0
+      if (source >= end) return duration
+      if (source < closeIn) return (source - start) / approachRate
+      if (source < closeOut) return approach + (source - closeIn) / rate
+      return cut + (source - closeOut) / followRate
+    },
+    at(elapsed: number): { shot: ReplayShot; sourceTime: number; rate: number; done: boolean } {
       if (!Number.isFinite(elapsed)) throw new RangeError('Invalid replay clock')
       const time = Math.max(0, Math.min(duration, elapsed))
       const done = elapsed >= duration
-      if (time === impactTime) return { shot: 'contact', sourceTime: impact, done }
-      if (time < approach) return { shot: 'approach', sourceTime: start + time * 0.8, done }
+      if (time === impactTime) return { shot: 'contact', rate, sourceTime: impact, done }
+      if (time < approach) return { shot: 'approach', rate: approachRate, sourceTime: start + time * approachRate, done }
       if (time < cut || closeOut === end) {
-        return { shot: 'contact', sourceTime: done ? end : closeIn + (time - approach) * rate, done }
+        return { shot: 'contact', rate, sourceTime: done ? end : closeIn + (time - approach) * rate, done }
       }
-      return { shot: 'follow', sourceTime: done ? end : closeOut + (time - cut) * 0.65, done }
+      return { shot: 'follow', rate: followRate, sourceTime: done ? end : closeOut + (time - cut) * followRate, done }
     },
   }
 }
