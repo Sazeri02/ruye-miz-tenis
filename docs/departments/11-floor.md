@@ -22,7 +22,7 @@ The images are documentation only.
 The 12 mm slab keeps the existing 8.55 × 15.55 m footprint. Four shallow
 welds follow the five roll positions in the original dye map. Top vertices
 and end caps share the same profile. The shoulders stay at Y = 0 and the
-centre of each 12 mm wide weld sits 0.24 mm below the surface. When a pixel
+centre of each 24 mm wide transition sits 0.24 mm below the surface. When a pixel
 covers both slopes, the shader blends their normals back towards vertical
 to avoid alternating bright and dark lines as the camera moves.
 

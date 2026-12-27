@@ -14,7 +14,9 @@ import { COURT, MAT } from './court'
 // The 0.24 mm recess is an art choice. All shoulders stay on the Y=0 datum.
 export function weldedMat() {
   const { width, length, thickness, roll } = MAT
-  const halfWidth = 0.006
+  // Feather each shoulder across the dyed heat zone. Narrower 3 mm
+  // facets lost MSAA coverage on the grazing follow camera.
+  const halfWidth = 0.012
   const depth = 0.00024
   const profile = [{ x: -width / 2, drop: 0, slope: 0 }]
   for (const offset of [-1.5, -0.5, 0.5, 1.5]) {
