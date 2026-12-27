@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2 } from 'three';
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
+import { withBroadcastGrade } from './grade';
 import { IncompleteTarget, Optics } from './optics';
 import { commonSamples, requestedEV, requestedMinDpr, requestedOcclusion, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
 
@@ -135,6 +136,10 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function present(stillId?: StillId) {
     if (disposed || device.gl.isContextLost()) return;
+    withBroadcastGrade(renderer, submit, stillId);
+  }
+
+  function submit(stillId?: StillId) {
     const info = renderer.info;
     const reset = info.autoReset;
     if (reset) info.reset();
