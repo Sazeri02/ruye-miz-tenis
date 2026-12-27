@@ -2,7 +2,8 @@ import { Bone, Group, Quaternion, Skeleton, Vector3 } from 'three'
 import { HZ, type Side, type Snapshot, type StudioEvent } from '../contracts'
 import { Footwork } from './feet'
 import { Limb } from './limb'
-import { Motion } from './strokes'
+import { ServicePose } from './service'
+import { Motion, tossToStrike } from './strokes'
 
 function joint(parent: Bone | Group, name: string, x: number, y: number, z = 0) {
   const bone = new Bone()
@@ -52,20 +53,16 @@ export class PlayerRig {
   #restUntil = Infinity
   #limbDt = 0
   #lastPose = -Infinity
-  #presentation = 0
+  readonly #service = new ServicePose()
   readonly #look = new Quaternion()
   readonly #nod = new Quaternion()
-  #nextService = Infinity
-  #released = -Infinity
   #serviceClear = 0
   #passed = 0
   #trailing = 0
   #crossLoad = 0
   #withdraw = 0
-  readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
-  readonly #wrist = new Vector3()
   readonly #openPalm = new Quaternion()
     .setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
     .multiply(new Quaternion().setFromAxisAngle(xAxis, Math.PI / 2 - 1.1))
@@ -190,8 +187,7 @@ export class PlayerRig {
     for (const limb of [this.leftArm, this.rightArm, this.leftLeg, this.rightLeg]) limb.solve.reset()
     this.motion.reset()
     this.feet.reset()
-    this.#nextService = Infinity
-    this.#released = -Infinity
+    this.#service.reset()
     this.#serviceClear = 0
     this.#passed = 0
     this.#trailing = 0
@@ -200,7 +196,6 @@ export class PlayerRig {
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
-    this.#presentation = 0
   }
 
   endPoint(tick: number) {
@@ -209,12 +204,11 @@ export class PlayerRig {
   }
 
   prepareService(tick: number) {
-    this.#nextService = tick
+    this.#service.readyAt = tick
   }
 
-  release(event: StudioEvent) {
-    this.#released = event.tick
-    this.#releasePoint.copy(event.position)
+  release(event: StudioEvent, rootZ = this.root.position.z) {
+    this.#service.release(event, rootZ)
   }
 
   update(state: Snapshot, tick: number) {
@@ -240,9 +234,12 @@ export class PlayerRig {
     const relax = this.#rest * this.#rest * (3 - 2 * this.#rest)
     this.feet.update(player.position, direction, tick)
     const { drive, depth, load } = this.feet
+    const serve = this.#service
+    serve.sample(state, this.side, tick, this.#limbDt, load, action)
+    const sinceRelease = tick - serve.released
     // Move the pelvis back over the heels as the paddle draws across
     // the abdomen. Keep the racket elbow in front of the ribcage.
-    const service = (tick - this.#released - 95) / HZ
+    const service = (sinceRelease - tossToStrike) / HZ
     const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.06 - service) / 0.16))
     // When a moving forehand closes against the shirt, draw the
     // racket elbow around the front of the ribs. Taper the adjustment
@@ -328,27 +325,29 @@ export class PlayerRig {
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = step * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
-      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 +
+      0.245 * relax + 0.3 * chase + 0.09 * support + serve.trunkExtension
     this.hips.position.set(
       action.shift + 0.035 * drive - 0.12 * hipRoom,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
       0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * tuck,
-    )
+    ).add(serve.hipOffset)
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
-    const turn = -action.yaw * (1 - 1.22 * room)
-    this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
+    const turn = -action.yaw * (1 - 1.22 * room) - 0.36 * serve.setup
+    this.hips.rotation.set(serve.pitch, -0.38 * action.pelvis - 0.14 * serve.setup, 0, 'YXZ')
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, turn * 0.42 + 0.48 * cross, -0.185 * drive - 0.37 * chase, 'YXZ')
+    const roll = -0.185 * drive - 0.37 * chase + 0.12 * serve.setup
+    this.spine.rotation.set(lean, turn * 0.42 + 0.48 * cross, roll, 'YXZ')
     this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2 + 0.25 * cross, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
       .applyQuaternion(q)
-      .add(this.spine.position)
+      .add(this.#target.copy(this.spine.position).applyQuaternion(this.hips.quaternion))
       .add(this.hips.position)
     q.multiply(this.chest.quaternion)
     const target = this.#target
@@ -408,17 +407,17 @@ export class PlayerRig {
     this.#pole.set(
       0.63 + rear * 0.52 - 0.9 * chase,
       -1,
-      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase - 2.6 * cross - 1.9 * shorten * preload,
+      0.48 + action.elevation + rear * 0.48 - 2 * room - 1.6 * serve.trunkExtension +
+        3.2 * chase - 2.6 * cross - 1.9 * shorten * preload,
     )
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open
     // toward that line slightly ahead of the blade so the guide wrist
     // does not reverse abruptly when the blade stops moving sideways.
     let crossing = -this.gripTarget.x
-    const sinceRelease = tick - this.#released
     if (action.stroke === 'serve' && sinceRelease >= 0 && sinceRelease <= 70) {
       const open = Math.max(0, (sinceRelease - 42) / 28)
-      const lane = direction * (player.position.x - this.#releasePoint.x)
+      const lane = direction * (player.position.x - serve.point.x)
       crossing = Math.max(crossing, lane * open * open * (3 - 2 * open))
     }
     const across = Math.max(0, Math.min(1, (crossing - 0.015) / 0.42))
@@ -487,40 +486,8 @@ export class PlayerRig {
     target.x -= 0.105 * extend
     target.y -= 0.045 * extend
     target.z -= 0.04 * extend
-    // The engine emits serve on toss release. The free hand starts beneath
-    // the ball, rises briefly from the release point, then clears the line.
-    const holding = state.server === this.side && state.phase === 'ready'
-    // During the last part of the one-second point pause, prepare the
-    // next server's hand before the ball reappears in the ready packet.
-    if (state.phase !== 'point') this.#nextService = Infinity
-    const preparing = state.server === this.side && tick >= this.#nextService - 0.2 * HZ
-    const age = holding || preparing ? 0 : (tick - this.#released) / HZ
-    const remaining = 1 - Math.max(0, Math.min(1, age / 0.235))
-    if (holding || preparing)
-      this.#presentation = seek ? 1 : Math.min(1, this.#presentation + dt / 0.18)
-    else if (age >= 0.235) this.#presentation = 0
-    else this.#presentation = Math.min(1, this.#presentation + Math.max(0, dt) / 0.08)
-    const present = this.#presentation * this.#presentation * (3 - 2 * this.#presentation)
-    const weight = present * remaining * remaining * (3 - 2 * remaining)
-    if (weight > 0) {
-      const wrist = this.#wrist.subVectors(
-        holding ? state.ball.position : this.#releasePoint,
-        player.position,
-      )
-      if (preparing)
-        wrist.set(
-          -direction * 0.16,
-          1.02 - player.position.y,
-          direction * Math.max(1.54, direction * player.position.z - 0.38) - player.position.z,
-        )
-      wrist.x *= direction
-      // Lift away from rest and roll off the vertical speed before the
-      // arm opens laterally. A clamped ramp made both ends snap.
-      const lift = Math.max(0, Math.min(1, age / 0.12))
-      wrist.y += 0.09 * lift * lift * (3 - 2 * lift) - 0.044
-      wrist.z = wrist.z * direction + 0.068
-      target.lerp(wrist, weight)
-    }
+    const weight = serve.palm
+    target.lerp(serve.wrist, serve.guide)
     // Bound the guide arm's travel in the moving player's frame.
     // Directly follow an authoritative toss or a seek without lag.
     const offset = this.#shoulder.subVectors(target, this.#balanceTarget)
@@ -528,7 +495,13 @@ export class PlayerRig {
     if (!seek && !weight && offset.lengthSq() > stride * stride)
       target.copy(this.#balanceTarget).add(offset.setLength(stride))
     this.#balanceTarget.copy(target)
-    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket + 1.35 * room)
+    // Bring the elbow behind the ball for the open palm, then let it
+    // lead out to the side as the fingers turn away from the toss.
+    this.#pole.set(
+      -0.86 - 0.58 * wrap + 0.54 * weight,
+      -1 + 0.88 * wrap,
+      0.62 + 0.92 * wrap + 0.8 * pocket + 1.35 * room,
+    )
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
       .slerp(this.#openPalm, weight)

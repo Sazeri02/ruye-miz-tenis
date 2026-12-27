@@ -3,7 +3,9 @@ import { HZ, type Snapshot, type InputCommand, type PlayerState, type Side } fro
 export type Stroke = 'forehand' | 'backhand' | 'serve' | 'chop' | 'block' | 'smash'
 export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow-through' | 'recovery'
 
-// Native returns() retains the first command through 33 simulation steps.
+// Native service_pose() aims at release + 95. The actual collision can
+// fall on a neighbouring tick. returns() retains a command for 33 steps.
+export const tossToStrike = 95
 export const returnSteps = 33
 
 // Authored seconds relative to impact. Contact is a short window around the
@@ -117,9 +119,15 @@ export class Motion {
   }
 
   confirm(stroke: Stroke, tick: number) {
-    // A service hit on the predicted tick already has the correct clock.
-    // A new cue would hold the previous sample and restart the shoulders.
-    if (stroke === 'serve' && this.stroke === stroke && this.impact === tick) return
+    // Carry the release prediction through small contact corrections.
+    // A new cue here would freeze the shoulders for one displayed frame.
+    // Limit the offset so the 75 ms correction below stays monotonic.
+    if (stroke === 'serve' && this.stroke === stroke && Math.abs(tick - this.impact) < 0.04 * HZ) {
+      this.#commandImpact = this.impact
+      this.impact = tick
+      this.#confirmed = true
+      return
+    }
     if (
       this.stroke === stroke &&
       Number.isFinite(this.#commandImpact) &&
@@ -149,8 +157,9 @@ export class Motion {
     // and the last outbound sample inside the ±18 ms strike window.
     let t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
     if (Number.isFinite(this.#commandImpact)) {
-      const predicted =
-        (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / returnSteps)) / HZ
+      // The service path is already prescribed over the full toss.
+      const delay = this.stroke === 'serve' ? 0 : 12 * ease((tick - this.#transition) / returnSteps)
+      const predicted = (tick - this.#commandImpact - delay) / HZ
       // An early contact on a long reach leaves a larger offset to
       // recover. Spreading it across the recovery avoids a second
       // acceleration while the trunk is still turning.
