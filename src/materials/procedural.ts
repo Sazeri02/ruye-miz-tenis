@@ -164,7 +164,9 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   } : null;
   const patchAt = kind === 'eye' || kind === 'ball' ? null : gridField(5, seed + 1);
   const yarnAt = kind === 'textile' ? gridField(3, seed + 11, 17) : null;
-  const poreAt = kind === 'skin' ? gridField(33, seed + 2) : null;
+  // At 28 repeats/m, the high tier resolves a finer pore pattern (~0.76 mm
+  // lattice pitch) while keeping more than two texels per lattice cell.
+  const poreAt = kind === 'skin' ? gridField(slopes ? 47 : 33, seed + 2) : null;
   const relief = kind === 'eye' ? null : new Uint8Array(existingRelief ? 0 : width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
@@ -193,7 +195,9 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
         case 'skin': {
           const pore = ramp(0.68, 0.96, poreAt!(u, v));
           warmth = 10 * patch;
-          height = grain * 0.3 - 0.42 * pore;
+          // High skin already resolves the pore slopes. Keep independent
+          // single-texel noise low to avoid shimmer on subpixel motion.
+          height = grain * (slopes ? 0.12 : 0.30) - 0.42 * pore;
           value = 246 + 6 * grain - 9 * pore;
           rough = 0.86 + 0.15 * patch + 0.08 * pore;
           break;

@@ -1,5 +1,6 @@
 import { inspectMatchBall } from './match';
 import { translationTest } from './translation';
+import { diffusionTest } from './diffusion';
 import { court } from './court';
 import { fabric } from './fabric';
 import { equipment } from './equipment';
@@ -46,6 +47,7 @@ if (params.has('remount')) {
   canvas.dataset.remount = JSON.stringify(counts);
 }
 const module = createModule(context, { quality });
+if (params.has('moisture')) module.setMoisture(Number(params.get('moisture')));
 if (params.has('prepare')) {
   const costs: number[] = [];
   let ready = false;
@@ -85,6 +87,8 @@ if (view === 'match') {
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
 } else if (view === 'translation') {
   disposeView = translationTest(scene, camera, renderer, module);
+} else if (view === 'diffusion') {
+  disposeView = diffusionTest(scene, camera, renderer, module, params.get('key') === 'cool');
 } else if (view === 'eye') {
   const globe = new Mesh(sphere, module.get('eye'));
   scene.add(globe);
@@ -120,7 +124,6 @@ if (params.get('view') === 'skin') {
     skin.add(drop);
   }
 }
-if (params.has('moisture')) module.setMoisture(Number(params.get('moisture')));
 renderer.render(scene, camera);
 document.querySelector('output')!.textContent =
   module.quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';
