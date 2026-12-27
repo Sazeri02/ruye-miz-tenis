@@ -156,11 +156,21 @@ switch (location.hash) {
     camera.position.set(-3.816, 1.94, 0.08)
     camera.lookAt(-3.69, 1.126, 0.01)
     break
+  case '#chair':
+  case '#station':
   case '#desknear':
   case '#deskfar':
   case '#desk':
-    camera.position.set(-1.12, 1.46, 0.62)
-    camera.lookAt(-3.7, 1.12, 0)
+    if (location.hash === '#chair') {
+      camera.position.set(-3.44, 1.38, 3.46)
+      camera.lookAt(-3.86, 0.83, 0)
+    } else if (location.hash === '#station') {
+      camera.position.set(-0.94, 1.54, 1.8)
+      camera.lookAt(-3.86, 0.83, 0)
+    } else {
+      camera.position.set(-1.12, 1.46, 0.62)
+      camera.lookAt(-3.7, 1.12, 0)
+    }
     const z = location.hash === '#desknear' ? 1.68 : location.hash === '#deskfar' ? -1.68 : 0
     arena.frame?.(
       {
