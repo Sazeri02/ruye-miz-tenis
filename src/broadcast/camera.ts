@@ -350,11 +350,12 @@ export class BroadcastRig {
           // from a higher camera behind the landing instead.
           const deep = Math.abs(finish.z) > 3.7 && Math.abs(finish.x) < 1.35
           const direction = Math.sign(finish.z) || -Math.sign(cue.impact.z) || -side
+          // Clear the striker when the follow opens just after a low return.
           const shoulder = deep ? 0 : 1 - MathUtils.smoothstep(Math.abs(finish.x), 1.3, 2)
-          const endAngle = deep ? Math.atan2(6.8 * direction, 1.45) : Math.atan2(-6.95 * direction, 0.65 + 0.65 * shoulder)
+          const endAngle = deep ? Math.atan2(6.8 * direction, 1.45) : Math.atan2(-6.95 * direction, 0.65 + 1.80 * shoulder)
           const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), endAngle, portrait)
           const radius = MathUtils.lerp(Math.hypot(eye.x, eye.z), Math.hypot(6.95, 0.65), portrait)
-          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, deep ? 6.25 : 3.85 + 1.08 * shoulder, portrait), radius * Math.sin(angle))
+          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, deep ? 6.25 : 3.85 + 1.45 * shoulder, portrait), radius * Math.sin(angle))
           aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
         }
         fov = 27
