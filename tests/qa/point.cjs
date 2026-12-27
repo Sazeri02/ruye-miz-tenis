@@ -22,7 +22,9 @@ async function run() {
     assert.equal(opening.phase, 0, 'expected ready state');
     const labels = () => board.locator('.tt-points').allTextContents();
     assert.deepEqual(await labels(), ['0', '0']);
-    const previousAnnouncement = await board.getByRole('status').textContent();
+    // The other live region handles late-service feedback independently.
+    const spokenScore = board.getByRole('status').filter({ hasText: /^Game \d+\./ });
+    const previousAnnouncement = await spokenScore.textContent();
 
     // The virtual bumper is held for at least one actual simulation sample.
     const bumper = pressed => page.evaluate(down => {
@@ -57,8 +59,8 @@ async function run() {
     assert.ok(hits(0).length >= 1, 'paddle never made contact');
     assert.deepEqual(hits(1).slice(0, 2).map(event => event[2]), [0, 1], 'service landing order');
     assert.deepEqual(await labels(), point.score.map(String));
-    const announcement = await board.getByRole('status').textContent();
-    assert.ok(announcement?.trim());
+    const announcement = await spokenScore.textContent();
+    assert.ok(announcement.includes('Player 1 ' + point.score[0] + ', Player 2 ' + point.score[1] + '.'));
     assert.notEqual(announcement, previousAnnouncement);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ pointTick: point.tick, score: point.score, events,
