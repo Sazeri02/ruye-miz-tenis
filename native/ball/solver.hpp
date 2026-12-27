@@ -70,6 +70,7 @@ inline constexpr Rectangle table{{-halfWidth,tableY,-halfLength},{halfWidth,tabl
 inline constexpr Rectangle net{{-netX,tableY,0},{netX,netY,0}};
 
 inline constexpr double separation = 1e-9;
+inline constexpr double contactTolerance = 1e-12;
 inline constexpr double normalTolerance = 1e-10;
 
 struct Hit {
@@ -78,6 +79,8 @@ struct Hit {
     Vector normal{}, centre{};
 };
 
+inline double gapAcceleration(const State&, Vector, const Rectangle&, const Air&);
+
 // Search the minimum squared distance on the entire substep before looking
 // for first contact. Endpoints alone can both be outside a crossed collider.
 // Projection onto the finite rectangle includes cylindrical rims and corners.
@@ -85,7 +88,11 @@ template<class Path>
 inline Hit sweepSpan(State start, State end, double dt, const Air& air,
                  const Rectangle& rect, bool isTable, const Path& path) {
     if (!rect.overlaps(start.position, end.position, radius + 0.001)) return {};
-    if (isTable && start.position.y < tableY) return {}; // no legal underside bounce
+    // An around-the-table return can rise past surface height before
+    // reaching the rim. Check the height at first touch, including
+    // a possible apex between two samples below the top.
+    if (isTable && start.position.y<tableY && end.position.y<tableY &&
+        !(start.velocity.y>0 && end.velocity.y<0)) return {};
     auto delta = [&](State b) { return b.position - rect.nearest(b.position); };
     auto gap = [&](State b) { const auto d = delta(b); return dot(d,d)-radius*radius; };
     double t = 0;
@@ -98,7 +105,7 @@ inline Hit sweepSpan(State start, State end, double dt, const Air& air,
         // the surface. Reintegrating precisely to that time must include
         // the same impact when splitting the tick at an engine boundary.
         const double endRate = dot(delta(end),end.velocity);
-        constexpr double endpointTolerance = 2*radius*1e-12;
+        constexpr double endpointTolerance = 2*radius*contactTolerance;
         if (gap(end) > (endRate < 0 ? endpointTolerance : 0)) {
             if (endRate <= 0) return {};
             // An outward-moving ball cannot return through its initial
@@ -138,8 +145,31 @@ inline Hit sweepSpan(State start, State end, double dt, const Air& air,
     // A roundoff-sized inward velocity after projection can coincide
     // with outward acceleration. This is release, not a new impact.
     const double closing = t==0 ? normalTolerance : 0.;
-    if (length<=1e-12 || dot(d,at.velocity)>=-length*closing || (isTable && d.y<=0)) return {};
-    Vector n = d*(1/length);
+    const double approach = -dot(d,at.velocity);
+    if (length<=contactTolerance || approach<=length*closing) return {};
+    const Vector n = d*(1/length);
+    // The vertical side is outside the playing surface. At a steep
+    // grazing angle a picometre of radial root error can mean a much
+    // larger uncertainty in height. Project it along the incoming path
+    // so an equator hit cannot become a legal bounce by rounding up.
+    if (isTable) {
+        if (d.y<=contactTolerance || d.y*approach<=contactTolerance*length*(-at.velocity.y))
+            return {};
+        // A ball coming from underneath can already overlap the rim
+        // and even pass its apex before the next substep. Do not
+        // manufacture an entry at the new boundary inside the rim.
+        const bool rim = d.x!=0 || d.z!=0;
+        if (rim && t==0 && length<radius-contactTolerance) return {};
+        // Newton can stop a fraction of a picometre before an exact
+        // tangent, while the radial speed is still inward. A convex
+        // gap closes by v_n^2/(2a) before turning. Count only a
+        // resolvable penetration, including at split-tick endpoints.
+        if (rim && t>0) {
+            const double a = gapAcceleration(at,n,rect,air);
+            const double speed = approach/length;
+            if (a>0 && speed*speed<=2*a*(length-radius+contactTolerance)) return {};
+        }
+    }
     const auto point = rect.nearest(at.position);
     auto kind = isTable ? Impact::Table : (point.y == netY ? Impact::Tape : Impact::Net);
     return {t, kind, n, point + n*(radius+separation)};
@@ -159,6 +189,19 @@ inline bool onRim(Vector p, const Rectangle& rect) {
 template<class Path>
 inline Hit sweep(State start, State end, double dt, const Air& air,
                  const Rectangle& rect, bool isTable, const Path& path) {
+    // A corner becomes a straight rim when one horizontal coordinate
+    // enters the playing area. Losing that curvature can turn the gap
+    // rate inward again even while the ball is still rising. Search the
+    // spherical part first so a later rim approach cannot hide the clip.
+    if (isTable && std::abs(start.position.x)>halfWidth &&
+        std::abs(start.position.z)>halfLength &&
+        (std::abs(end.position.x)<=halfWidth || std::abs(end.position.z)<=halfLength)) {
+        const Vector corner = rect.nearest(start.position);
+        const auto first = sweepSpan(start,end,dt,air,{corner,corner},true,path);
+        // Only the outward quadrant of the sphere belongs to this corner.
+        if (first.time<=dt && first.normal.x*corner.x>=0 && first.normal.z*corner.z>=0)
+            return first;
+    }
     const double sign = start.position.z<0 ? -1. : 1.;
     const auto outward = [&](const State& b) { return isTable ? b.velocity.y : sign*b.velocity.z; };
     const auto plane = isTable ? start.position.y-tableY : std::abs(start.position.z);
@@ -314,7 +357,8 @@ inline bool leavesTable(const State& b, const Air& air) {
     return false;
 }
 
-inline void support(State& b, Vector origin, const Rectangle& rect, double friction) {
+inline void support(State& b, Vector origin, const Rectangle& rect, double friction,
+                    const Air& air) {
     const auto point = rect.nearest(b.position);
     const auto d = b.position-point;
     const double distance = norm(d);
@@ -322,21 +366,35 @@ inline void support(State& b, Vector origin, const Rectangle& rect, double frict
     const Vector n = d*(1/distance);
     const double vn = dot(b.velocity,n);
     if (vn<0) {
-        // A normal reaction on a stationary, smooth rim does no work.
-        // The endpoint projection raises potential energy and removes
-        // normal kinetic energy. Balance that difference in the turning
-        // tangent alone, preserving travel along the rim and treating
-        // friction separately. Bound the correction by the normal impulse.
+        // A support reaction does no work. Projection removes the
+        // normal velocity and raises the ball against gravity. Correct
+        // the change in squared speed before applying friction.
+        const Vector travel = b.velocity-n*vn;
+        const double work = vn*vn - 2*gravity*(radius-distance)*n.y;
         const Vector previous = origin-rect.nearest(origin);
         const Vector turn = n*dot(previous,n)-previous;
         const double length = norm(turn);
+        // On the table, spin can press a fast ball against the rim
+        // even with almost no motion around it. Exclude that pressure
+        // when correcting speed around the rim. Drag is tangent here.
+        const double lift = rect.lo.y==rect.hi.y ?
+            dot(acceleration(travel,b.spin,air),n)+gravity*n.y : 0.;
         if (length>1e-14 && dot(previous,n)>0) {
             const Vector tangent = turn*(1/length);
             const double speed = dot(b.velocity,tangent);
-            const double work = vn*vn - 2*gravity*(radius-distance)*n.y;
-            const double target = std::sqrt(std::max(0.,speed*speed+work));
+            const double curved = work + 2*lift*(radius-distance);
+            const double target = std::sqrt(std::max(0.,speed*speed+curved));
             if (speed>0)
                 b.velocity = b.velocity + tangent*std::clamp(target-speed,vn,-vn);
+        }
+        if (lift!=0) {
+            // Restore the remaining energy along the entire tangent
+            // velocity. Magnus changes direction but does no work.
+            const Vector corrected = b.velocity-n*vn;
+            const double speed = norm(corrected);
+            const double target = std::sqrt(std::max(0.,dot(travel,travel)+work));
+            if (speed>0)
+                b.velocity = b.velocity + corrected*(std::clamp(target-speed,vn,-vn)/speed);
         }
         resolve(b,n,{0,friction});
     }
@@ -406,8 +464,16 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         // than a free flight. Only a supported ball takes this path.
         if (onNet) step = std::min(step,fixedStep/8);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
-        if ((rolling && detail::onRim(b.position,detail::table)) ||
-            (onNet && detail::onRim(b.position,detail::net)))
+        // Resolve support up to and including the boundary left by
+        // faceExit. A separating ball can return to the curved rim
+        // within a single free substep, especially under sidespin.
+        if (rolling) {
+            const double reach = (norm(b.velocity)+gravity*step)*step;
+            if (std::abs(b.position.x)+reach>=halfWidth ||
+                std::abs(b.position.z)+reach>=halfLength)
+                step = std::min(step,fixedStep/64);
+        }
+        if (onNet && detail::onRim(b.position,detail::net))
             step = std::min(step,fixedStep/32);
         if (step>fixedStep/64) {
             if (rolling)
@@ -417,8 +483,8 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         }
         const Vector origin = b.position;
         auto constrain = [&](State& at) {
-            if (rolling) detail::support(at,origin,detail::table,m.table.friction);
-            if (onNet) detail::support(at,origin,detail::net,netFriction);
+            if (rolling) detail::support(at,origin,detail::table,m.table.friction,m.air);
+            if (onNet) detail::support(at,origin,detail::net,netFriction,m.air);
         };
         // Integrate the tangential effect of a sustained reaction on
         // approach to the other face. Sample the same path during the
