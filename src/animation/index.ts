@@ -65,21 +65,30 @@ export function createModule(ctx: StudioContext): AnimationModule {
     },
     event(event, state) {
       advance(state.tick)
-      if (event.kind === 'point' && state.phase === 'point') {
-        for (const rig of rigs) rig.endPoint(event.tick)
-        rigs[state.server].prepareService(event.tick + HZ)
+      if (
+        (event.kind === 'point' || event.kind === 'let') &&
+        (state.phase === 'point' || state.phase === 'game' || state.phase === 'match')
+      ) {
+        // rally.cpp holds a let or point for one second and a game for
+        // two. NextGame chooses the new server only at the end of the break.
+        const pause = state.phase === 'match' ? Infinity : state.phase === 'game' ? 2 * HZ : HZ
+        for (const rig of rigs) rig.endPoint(event.tick, pause)
+        if (state.phase === 'point') rigs[state.server].prepareService(event.tick + pause)
       }
       if (event.kind !== 'paddle' && event.kind !== 'serve') return
       const rig = rigs[event.side]
+      const receiver = rigs[event.side === 0 ? 1 : 0]
       const action = rig.motion
       if (event.kind === 'serve') {
         committedUntil = event.tick + serviceDuration
         rig.release(event)
+        receiver.stance.serveImpact = event.tick + tossToStrike
         action.cue('serve', event.tick + tossToStrike, event.tick)
         return
       }
       rig.feet.plant(event.tick, 38)
-      if (state.phase === 'rally') rigs[event.side === 0 ? 1 : 0].feet.split(event.tick)
+      receiver.stance.serveImpact = -Infinity
+      if (state.phase === 'rally') receiver.feet.split(event.tick)
       const stroke =
         Math.abs(action.impact - event.tick) < HZ * 0.24
           ? action.stroke

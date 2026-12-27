@@ -4,11 +4,13 @@ interface LowReplay {
   seed: number
   edge: number
   tick: number
+  wide?: boolean
 }
 
-export function lowReplay(step: number, { edge }: LowReplay): InputCommand {
+export function lowReplay(step: number, { edge, wide }: LowReplay): InputCommand {
   return {
-    moveX: 0, moveZ: 0, aimX: -0.55, aimZ: -0.5, power: 0.85, spin: 0.1,
+    moveX: 0, moveZ: 0, aimZ: -0.5,
+    aimX: wide ? -1 : -0.55, power: wide ? 0.9 : 0.85, spin: wide ? 0.65 : 0.1,
     serve: step === 1, swing: (step - 1) % 80 === edge,
   }
 }
@@ -22,9 +24,13 @@ export function findLowReplay(engine: {
 }): LowReplay {
   let best: LowReplay | undefined
   let lowest = Infinity
-  for (const [seed, edge] of [[2, 6], [0, 16], [2, 18], [2, 19]]) {
+  // At 8f98c20 the original commands never reach the trailing pose.
+  // The wide fallback bottoms out one tick before the award, so the
+  // same 29-tick clearance check also covers the start of recovery.
+  for (const [seed, edge, wide] of [[2, 6], [0, 16], [2, 18], [2, 19], [4, 36, true]] as const) {
+    if (wide && best) break
     engine.reset(seed)
-    const candidate = { seed, edge, tick: 0 }
+    const candidate = { seed, edge, tick: 0, wide }
     for (let tick = 1; tick <= 880; tick++) {
       const { state } = engine.step(lowReplay(tick, candidate))
       if (state.phase !== 'rally') break
