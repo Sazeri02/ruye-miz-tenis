@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paddle finish under court lighting</title>
+<link rel="icon" href="data:,">
+<style>body { margin: 0 } canvas { width: 100vw; height: 100vh; display: block }</style>
+<main><canvas></canvas></main>
+<script type="module">
+  // Equipment inspection only. The match fixture at tests/materials/studio.html?shot=impact
+  // shows the same meshes carried by an athlete at a native collision.
+  import { Euler, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer } from 'three'
+  import { paddles } from '../../../src/app/paddles'
+  import { createModule as arena } from '../../../src/arena'
+  import { createModule as lighting } from '../../../src/lighting'
+  import { createModule as render } from '../../../src/render'
+
+  const root = document.querySelector('main')
+  const canvas = root.querySelector('canvas')
+  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  const camera = new PerspectiveCamera(24, innerWidth / innerHeight, .02, 120)
+  const ctx = { scene: new Scene(), camera, renderer, canvas, root }
+  const view = render(ctx)
+  const model = paddles(ctx)
+  const modules = [view, arena(ctx), lighting(ctx), model]
+
+  function pose(x, y, tilt, turn, roll) {
+    return {
+      paddle: new Vector3(x, y, .84),
+      rotation: new Quaternion().setFromEuler(new Euler(tilt, turn, roll, 'ZXY')),
+    }
+  }
+  const query = new URLSearchParams(location.search)
+  const heel = query.has('heel')
+  let players
+  if (heel) {
+    players = [pose(0, 1.11, -.7, .57, .06), pose(1, 1, 0, 0, 0)]
+  } else if (query.has('gloss')) {
+    // At 960 × 640, bisect the camera and court key directions to expose the sweet spots.
+    players = [pose(-.091, 1.075, -.819, .660, .495), pose(.091, 1.075, -.976, 2.999, -.276)]
+  } else {
+    players = [pose(-.091, 1.075, -.89, .73, .32), pose(.091, 1.07, -.63, Math.PI - .91, -.46)]
+  }
+  model.frame({ players })
+  const target = heel ? new Vector3(0, .999, .91) : new Vector3(0, 1.03, .84)
+  const offset = heel ? new Vector3(0, -.098, .29) : new Vector3(0, .24, .70)
+  function inspect() {
+    for (const module of modules) module.resize?.(innerWidth, innerHeight, 1)
+    camera.position.copy(target).addScaledVector(offset, Math.max(1, 1.25 / camera.aspect))
+    camera.lookAt(target)
+    view.present()
+    canvas.dataset.ready = view.stats().tier
+  }
+  inspect()
+  addEventListener('resize', inspect)
+  addEventListener('pagehide', () => {
+    removeEventListener('resize', inspect)
+    for (const module of modules.reverse()) module.dispose?.()
+    renderer.dispose()
+  }, { once: true })
+</script>
+</html>

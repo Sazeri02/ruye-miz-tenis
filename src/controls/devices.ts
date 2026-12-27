@@ -19,18 +19,27 @@ function interactive(event: Event) {
     (node.isContentEditable || node.matches('button, input, select, textarea, a[href], [role=textbox], [role=slider]')));
 }
 
-export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = keyboardLayout) {
-  const held = new Set<string>();
+export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = keyboardLayout,
+  onStrokeChange?: () => void) {
+  // Track one edge per physical key. A late release must not retire a more
+  // recent press, and a late press must not leave a released key stuck down.
+  const latest = new Map<string, { down: boolean; time: number }>();
   let enabled = true;
+  let gameplaySince = -Infinity;
   function onFocus(event: FocusEvent) {
-    if (interactive(event)) cancel();
+    if (!interactive(event)) return;
+    if (event.type === 'focusin') cancel();
+    // A keystroke queued while editing can be dispatched to the court after
+    // the field blurs. This boundary applies only to keyboard input.
+    gameplaySince = target.performance.now();
   }
   function onKey(event: KeyboardEvent) {
     if (!enabled || !Object.hasOwn(keys, event.code)) return;
     const received = target.performance.now();
     const time = eventTime(event.timeStamp, target.performance, received);
-    if (!input.accepts(time)) {
-      if (!Number.isFinite(time) && event.type === 'keyup' && held.has(event.code)) cancel();
+    const previous = latest.get(event.code);
+    if (!input.accepts(time) || time < gameplaySince) {
+      if (!Number.isFinite(time) && event.type === 'keyup' && previous?.down) cancel();
       return;
     }
     const action = keys[event.code];
@@ -38,20 +47,27 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     const down = event.type === 'keydown';
     if (down && (event.defaultPrevented || event.isComposing || event.metaKey ||
       event.altKey || event.ctrlKey || interactive(event))) return;
-    if (!down && !held.has(event.code)) return;
+    if (!down && !previous?.down) return;
     event.preventDefault();
-    if (event.repeat) return;
-    if (down) held.add(event.code);
-    else held.delete(event.code);
+    if ((down && event.repeat) || previous?.down === down || (previous && time < previous.time)) return;
+    latest.set(event.code, { down, time });
     input.button('keyboard', event.code, action, down, time, received);
+    // Tap mode commits on press. A delayed lift must not erase the result.
+    if (isShot(action) ? down || input.tuning.trigger === 'release' : action === 'cancel' && down) {
+      onStrokeChange?.();
+    }
   }
   function cancel() {
     input.cancel('keyboard');
-    held.clear();
+    latest.clear();
+    onStrokeChange?.();
   }
-  target.addEventListener('focusin', onFocus);
+  target.addEventListener('focusin', onFocus, true);
+  target.addEventListener('focusout', onFocus, true);
   target.addEventListener('keydown', onKey);
-  target.addEventListener('keyup', onKey);
+  // Leave keydown arbitration to focused UI. Once gameplay owns a key,
+  // retire it even if a child later stops propagation of its release.
+  target.addEventListener('keyup', onKey, true);
   return {
     cancel,
     setEnabled(value: boolean) {
@@ -59,9 +75,10 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
       enabled = value;
     },
     dispose() {
-      target.removeEventListener('focusin', onFocus);
+      target.removeEventListener('focusin', onFocus, true);
+      target.removeEventListener('focusout', onFocus, true);
       target.removeEventListener('keydown', onKey);
-      target.removeEventListener('keyup', onKey);
+      target.removeEventListener('keyup', onKey, true);
       cancel();
     },
   };

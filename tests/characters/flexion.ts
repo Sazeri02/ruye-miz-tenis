@@ -1,13 +1,8 @@
 import { Box3, Ray, Vector3, type SkinnedMesh } from 'three'
 
-// Cache the topology for a fixed level of detail. Sweep the posed bounds
-// along Y before testing finite edges against non-adjacent triangles.
 export function elbowCrossings(mesh: SkinnedMesh, arm: 'left' | 'right') {
-  const ray = new Ray(),
-    hit = new Vector3()
   const p = mesh.geometry.attributes.position
-  const idx = mesh.geometry.index!.array
-  const points = new Map<number, Vector3>()
+  const indices: number[] = []
   for (let i = 0; i < p.count; i++) {
     if (
       p.getY(i) < 0.985 ||
@@ -15,8 +10,23 @@ export function elbowCrossings(mesh: SkinnedMesh, arm: 'left' | 'right') {
       p.getX(i) * (arm === 'left' ? 1 : -1) < 0.165
     )
       continue
-    points.set(i, new Vector3())
+    indices.push(i)
   }
+  return surfaceCrossings(mesh, indices, 240)
+}
+
+// Cache the topology for a fixed level of detail. Sweep the posed bounds
+// along Y before testing finite edges against non-adjacent triangles.
+export function surfaceCrossings(
+  mesh: SkinnedMesh,
+  indices: Iterable<number>,
+  minimumFaces: number,
+) {
+  const ray = new Ray(),
+    hit = new Vector3()
+  const idx = mesh.geometry.index!.array
+  const points = new Map<number, Vector3>()
+  for (const i of indices) points.set(i, new Vector3())
   const triangles: Array<{ vertices: Vector3[]; box: Box3 }> = []
   for (let i = 0; i < idx.length; i += 3) {
     const a = points.get(idx[i]),
@@ -27,7 +37,7 @@ export function elbowCrossings(mesh: SkinnedMesh, arm: 'left' | 'right') {
       triangles.push({ vertices, box: new Box3().setFromPoints(vertices) })
     }
   }
-  if (triangles.length < 240) throw Error('Missing elbow surface')
+  if (triangles.length < minimumFaces) throw Error('Missing skin surface')
   const crosses = (from: Vector3[], to: Vector3[]) => {
     for (let j = 0; j < 3; j++) {
       ray.origin.copy(from[j])

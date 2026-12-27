@@ -44,6 +44,13 @@ export function screen(width = 960, height = 540) {
       throw new Error('Incorrect wide shot exposure');
     camera.position.z = 1;
     const blocked = sample(20, true);
+    // At 6 m/s the full shutter is 7.5 mm. Its weighted half-sweep
+    // samples the leading edge about 1.25 mm from centre. A plane
+    // 7.5 mm towards the lens should hide that grazing surface.
+    blocker.position.z = .007;
+    const grazing = sample(6, true);
+    const leak = grazing.red.filter((value, i) => still.red[i] === 0 && value !== 64).length;
+    if (leak) throw Error(JSON.stringify({ width, leak }));
     camera.position.z = 0.45;
     const closeStill = sample(0);
     const closeMoving = sample(20);

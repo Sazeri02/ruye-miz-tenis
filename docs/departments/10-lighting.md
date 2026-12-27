@@ -172,3 +172,54 @@ This pass uses the native point event and the broadcast replay camera to inspect
 6. Comparing two separate replay sequences included unrelated pose differences. Freeze the posed camera and switch only the contact mesh for the second reading. Measure red interiors to exclude mixed white ball and background samples, and check the jersey remains visible. Run node tests/lighting/impact.mjs blue after the WASM build. The 15 blue views passed. Peak drops on ticks 289, 290 and 291 were 3.12, 13.05 and 3.55 on low. Integrated loss per image pixel at contact ranged from 0.01382 to 0.01429 across three tiers. Rechecked game entry and 35 tests. Next isolate resolution effects in the motion sweep.
 
 7. After the timing and wardrobe updates, jersey p99 on the blue follow cut differed by 24 between low at 800 and medium at 960. Testing both tiers at 800 reduced it to two. Preserve both widths and the same acceptance thresholds, pairing tiers separately at 800 and 960. The 40-view baseline sweep peaked at five for jersey p99 and two for skin. Reviewed both follow cuts and the new production entry. Release and parity passed with 2,400 ticks and peak error zero, plus 1,001 tests passed and 18 skipped. Final freeze candidate for director review.
+
+## Broadcast lighting calibration · AAA 17
+
+The [reference ledger](../reference/observations.json) places the broadside table at 31–32% of the frame width. The [calibration notes](../reference/calibration.md) describe darker, cooler seating on blue and a warmer gallery on graphite. The lamp positions, beam angles, tints, simulated intensity, canopy attenuation and exposure below are design choices. The references do not measure these quantities.
+
+### Browser comparisons
+
+Chromium rendered both releases with SwiftShader. The first two rows show the exhibition at 960×540, medium quality, on the same serve at presented tick 96. The other rows isolate the player and lighting geometry in the existing browser fixtures. The baseline is `8f98c201edb4231c794522815c82e2116dfdd114`. All eight images are direct browser captures.
+
+| View | Before | After |
+| --- | --- | --- |
+| Blue court | ![Blue serve before](10-lighting/blue-before.jpg) | ![Blue serve after](10-lighting/blue-after.jpg) |
+| Graphite court | ![Graphite serve before](10-lighting/graphite-before.jpg) | ![Graphite serve after](10-lighting/graphite-after.jpg) |
+| Blue close-up, 800×450 | ![Near player before](10-lighting/player-before.jpg) | ![Near player after](10-lighting/player-after.jpg) |
+| Ceiling, 960×540 | ![Suspended lamps before](10-lighting/ceiling-before.jpg) | ![Suspended lamps after](10-lighting/ceiling-after.jpg) |
+
+### Measurements and decisions
+
+The measurements use display luma Y′ on a 0–255 scale, computed from browser RGB readbacks before JPEG compression. The horizontal meter uses twelve neutral patches. The vertical meter uses six 18% gray cards facing the camera at 1.35 m height, x = −1, 0 and 1 m, at both z = ±2.25 m. For the baseline, the same new meter was run against the original lighting. Each entry compares before → after. The wide fixture held a 31.55% table span, with a minimum ball Y′ of 223.56 over 68 samples across the two floor colours at 640 and 960 pixels.
+
+| Width and tier | Largest RGB channel range on any tabletop card | Tabletop mean Y′ | Vertical Y′ range, cool | Vertical Y′ range, teal |
+| --- | ---: | ---: | ---: | ---: |
+| 640 low | 4 → 1 | 142.31 → 142.47 | 18.07 → 12.35 | 17.14 → 12.28 |
+| 960 medium | 6 → 2 | 140.60 → 139.97 | 14.07 → 7.14 | 13.86 → 7.14 |
+| 1440 high | 6 → 2 | 140.45 → 139.95 | 13.78 → 8.14 | 13.07 → 8.14 |
+
+1. The original blue sideline gallery median was 83 at low quality, above the existing ceiling of 50. Dimming the flood alone still gave 51 at a gain of 0.08. Masking the indirect court light under the seating canopy and tuning the outward floods brought it to 44. The graphite sideline stayed warmer with a median of 75. In the blue close-up above, the crowd median fell from 56 to 29 while exposed player skin went from 100 to 103. The jersey median stayed at 62.
+2. Moving the two rails from ±1.65 to ±2.25 m and using a 61% key share preserved the effective source centre for unmapped shadows at +0.495 m. At a 7 m mounting height, each of the ten panels now tilts inward about 19.8°. The roof picks stay in place. Two aggregate spots cover both service lanes and only the key casts a depth map.
+3. The first wider rig differed by 6.64 luma levels between tabletop meter means. Matching the spot, diffuser and probe colours reduced the blue cast. With a fallback decay exponent of 1.65 the floor still missed the tier limit. At 1.3, anchored at 6 m, the floor passed and the largest tabletop mean difference was 2.52 at exposure 0.89.
+4. A reversed tilt in the analytic reflection probe lost the outer lens samples. Intersecting rays with the tilted plane, transforming the pixel footprint and wrapping the test lookup at the panorama seam recovered all 40 strip centres. The probe still represents a single position above the net.
+5. The old fixed table penumbra overlapped the ball shadow. At 160 mm above the floor its measured displacement fell to 17.56 mm. Projecting the diffuser width and bank length onto the floor restored 23.14 mm against 23.39 mm expected.
+6. At a fixed impact pose, disabling the key map changed graphite floor contrast by up to 1.51. Raising key shadow intensity from 0.30 to 0.34 and using the complementary share on the paddle brought the maxima to 0.72 on graphite and 0.21 on blue. Restoring the map returned the original readings in both venues.
+
+### Reproduce
+
+After the README build prerequisites, run the following commands from the repository root. The serve script starts a local production preview, advances display callbacks deterministically, issues a keyboard serve, and checks WASM loading, the drawing buffer, the submitted tick and WebGL errors. It does not measure frame rate.
+
+```sh
+npm ci
+npm run release
+mkdir -p /tmp/lighting
+CAPTURE=/tmp/lighting/ node tests/lighting/serve.mjs
+npm test -- tests/lighting
+node tests/lighting/browser.mjs
+node tests/lighting/house.mjs
+node tests/lighting/floor.mjs
+node tests/lighting/travel.mjs
+node tests/lighting/switch.mjs
+```
+
+For the close-up, use `/tests/lighting/angles.html?render=medium&venue=blue` at 800×450 under `npm run dev`. Wait for `canvas[data-angles]` and run `await window.inspectLighting('near', true)` in the browser. For the truss, use `/tests/lighting/court.html?view=ceiling&court=cool&boards` at 960×540. To reproduce the baseline, use the same serve script and vertical fixture with the baseline release and source respectively.

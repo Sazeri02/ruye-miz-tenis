@@ -16,22 +16,34 @@ export function gameNumber({ games, winner, betweenGames }: Score): number {
   return Math.max(1, games[0] + games[1] + Number(winner === undefined && !betweenGames))
 }
 
-/** Describe the stakes of the next rally, never infer a result. */
-export function stakes({ points, games, bestOf, target = 11, winner, betweenGames }: Score) {
-  if (winner !== undefined) return 'Final'
-  if (betweenGames) return 'Game over'
+type ScoreStatus =
+  | { label: 'Game point' | 'Match point'; side: Side }
+  | { label: '' | 'Deuce' | 'Game over' | 'Final'; side?: never }
+
+/** The player with game or match point need not be the server. */
+export function scoreStatus({ points, games, bestOf, target = 11, winner, betweenGames }: Score): ScoreStatus {
+  if (winner !== undefined) return { label: 'Final' }
+  if (betweenGames) return { label: 'Game over' }
   const leader = points[0] > points[1] ? 0 : 1
   const high = points[leader]
   const margin = high - points[1 - leader]
-  if (high < target - 1 || high >= target && margin >= 2) return ''
-  if (margin === 0) return 'Deuce'
-  return bestOf && games[leader] === Math.floor(bestOf / 2) ? 'Match point' : 'Game point'
+  if (high < target - 1 || high >= target && margin >= 2) return { label: '' }
+  if (margin === 0) return { label: 'Deuce' }
+  return {
+    label: bestOf && games[leader] === Math.floor(bestOf / 2) ? 'Match point' : 'Game point',
+    side: leader,
+  }
 }
 
-export function spokenScore(score: Score, names: Pair<string>) {
+export function stakes(score: Score) {
+  return scoreStatus(score).label
+}
+
+export function spokenScore(score: Score, names: Pair<string>, status = scoreStatus(score)) {
   const { points, games, server, winner } = score
+  const call = status.side === undefined ? status.label : status.label + ' for ' + names[status.side]
   const result = winner === undefined
-    ? score.betweenGames ? 'Game over' : [stakes(score), names[server] + ' to serve'].filter(Boolean).join('. ')
+    ? score.betweenGames ? call : [call, names[server] + ' to serve'].filter(Boolean).join('. ')
     : names[winner] + ' wins the match'
   return 'Game ' + gameNumber(score) + '. ' +
     names.map((name, i) => name + ' ' + points[i]).join(', ') +
