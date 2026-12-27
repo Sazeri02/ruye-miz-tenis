@@ -15,8 +15,11 @@ import type { SkinJoint as Joint } from './rig'
 export type Point = [number, number, number]
 export type Pigment = number | Color
 export type Weight =
-  Joint | [Joint, Joint, number] | [Joint, Joint, number, Joint, number]
-type Sample = (u: number, v: number) => [Point, Weight, Pigment]
+  | Joint
+  | [Joint, Joint, number]
+  | [Joint, Joint, number, Joint, number]
+type NormalBlend = { direction: Vector3; weight: number }
+type Sample = (u: number, v: number) => [Point, Weight, Pigment, NormalBlend?]
 // Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
 export type Ring = [number, number, number, number?, number?]
 export const mix = (
@@ -32,6 +35,7 @@ export const mix = (
 export class Surface {
   private coordinates: number[] = []
   private seams: number[] = []
+  private blends: Array<NormalBlend & { index: number }> = []
   private positions: number[] = []
   private colors: number[] = []
   private joints: number[] = []
@@ -80,7 +84,7 @@ export class Surface {
     }
     for (let i = 0; i <= rows; i++)
       for (let j = 0; j < stride; j++) {
-        const [point, weight, tint] = sample(
+        const [point, weight, tint, blend] = sample(
           split && j === around ? 0 : j / around,
           i / rows,
         )
@@ -103,6 +107,7 @@ export class Surface {
           if (split && j === 0)
             this.seams.push(offset + i * stride, offset + i * stride + around)
         }
+        if (blend) this.blends.push({ index: map[key], ...blend })
         this.positions.push(...point)
         const c = this.color.set(tint)
         this.colors.push(c.r, c.g, c.b)
@@ -240,7 +245,7 @@ export class Surface {
       axis = new Vector3().crossVectors(x, t)
       return { x, z: axis }
     })
-    const { ids } = this.grid(n, points.length - 1, (u, v) => {
+    return this.sweep(n, points, (u, v) => {
       const i = Math.round(v * (points.length - 1)),
         { x, z } = frames[i]!
       const a = 2 * Math.PI * u,
@@ -254,6 +259,11 @@ export class Surface {
         tint,
       ]
     })
+  }
+
+  /** Closed cross sections with an explicit centre line for surface details. */
+  sweep(n: number, points: Vector3[], sample: Sample) {
+    const { ids, stride } = this.grid(n, points.length - 1, sample)
     // Sample the actual swept triangles for small surface details such as
     // nails. Follow the diagonal used by grid, including its welded seam.
     return (row: number, turn: number, offset: number): Point => {
@@ -263,7 +273,7 @@ export class Surface {
       const u = around - j,
         v = row - i
       const sample = (r: number, c: number) =>
-        new Vector3().fromArray(this.positions, 3 * ids[r * n + (c % n)])
+        new Vector3().fromArray(this.positions, 3 * ids[r * stride + (c % n)])
       const p = sample(i, j + 1)
         .multiplyScalar(u)
         .addScaledVector(sample(i + 1, j), v)
@@ -287,6 +297,16 @@ export class Surface {
     g.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
     g.computeVertexNormals()
+    // Blend normals where adjacent volumes share a skin surface. Retain
+    // their individual topology, skin weights and silhouette.
+    if (this.blends.length) {
+      const normal = g.attributes.normal
+      const n = new Vector3()
+      for (const { index, direction, weight } of this.blends) {
+        n.fromBufferAttribute(normal, index).lerp(direction, weight).normalize()
+        normal.setXYZ(index, n.x, n.y, n.z)
+      }
+    }
     if (this.unwrap) {
       g.setAttribute('uv', new Float32BufferAttribute(this.coordinates, 2))
       // Independent UVs on both sides of the seam require matching normals.

@@ -1,4 +1,4 @@
-import { Color, MathUtils } from 'three'
+import { Color, MathUtils, Vector3 } from 'three'
 import { fingers, sides, type Joint, type SkinJoint } from './rig'
 import {
   mix,
@@ -152,18 +152,26 @@ export function body(
       upper,
     ]
     const arm = (y: number): Weight => {
-      if (y < 1.04) return mix(wrist, tissue, y, 0.885, 1.04)
+      // Carry the grip-side wrist into the forearm. At a deep pickup
+      // the blade lies alongside the arm, beyond the edge of the cuff.
+      const forearm =
+        side === 'right'
+          ? MathUtils.smoothstep(y, 0.954, 1.126)
+          : MathUtils.smoothstep(y, 0.885, 1.04)
+      if (y < 1.04) return [wrist, tissue, forearm]
       // Keep the bend wide enough to separate the flexor surfaces,
       // but complete it below the sleeve and above the wrist blend.
       const t = 4 * MathUtils.smoothstep(y, 1.024, 1.25)
       const i = Math.min(Math.floor(t), 3)
+      if (forearm < 1)
+        return [bend[i], bend[i + 1], (t - i) * forearm, wrist, 1 - forearm]
       return [bend[i], bend[i + 1], t - i]
     }
     skin.loft(
       mirror([
-        [0.862, 0.00008, 0.00008, 0.308, 0.023],
-        [0.866, 0.013, 0.015, 0.307, 0.022],
-        [0.873, 0.021, 0.024, 0.306, 0.021],
+        [side === 'right' ? 0.869 : 0.862, 0.00008, 0.00008, 0.308, 0.023],
+        [side === 'right' ? 0.872 : 0.866, 0.013, 0.015, 0.307, 0.022],
+        [side === 'right' ? 0.876 : 0.873, 0.021, 0.024, 0.306, 0.021],
         [0.881, 0.0245, 0.029, 0.305, 0.02],
         [0.89, 0.026, 0.031, 0.304, 0.019],
         [0.932, 0.03, 0.035, 0.298, 0.013],
@@ -499,136 +507,234 @@ function freeHand(surface: Surface, k: Kit) {
 
 // The right-hand bone sits at the handle centre, 130 mm below the blade.
 // Keep clearance on either face for a shakehand grip, with the extended
-// index finger on the back rubber and the opposing thumb on the front.
+// index finger on the red rubber and thumb on the opposing black face.
 function gripHand(surface: Surface, k: Kit) {
+  const origin = new Vector3(-0.305, 0.887, 0.02)
+  const handleRadius = (y: number) => 18 - (5 * (y + 56)) / 120
   const point = (x: number, y: number, z: number): Point => [
-    -0.305 + x / 1000,
-    0.887 + y / 1000,
-    0.02 + z / 1000,
+    origin.x + x / 1000,
+    origin.y + y / 1000,
+    origin.z + z / 1000,
   ]
   const joint = 'rightHand'
+
+  // Across the knuckle roots the fingers share the palm's broad surface.
+  // Fade this normal field before reaching the gaps between the digits.
+  function join([px, py, pz]: Point) {
+    const x = (px - origin.x) * 1000,
+      y = (py - origin.y) * 1000,
+      z = (pz - origin.z) * 1000
+    const weight =
+      (1 - MathUtils.smoothstep(x, z < 0 ? -13 : -22, z < 0 ? 1 : -4)) *
+      MathUtils.smoothstep(Math.abs(z), 3, 15) *
+      (1 - MathUtils.smoothstep(Math.abs(y), 26, 44))
+    if (weight > 0) {
+      return {
+        direction: new Vector3(
+          (x + 24) / 27,
+          (y + 3) / 47,
+          (z + 8) / 25,
+        ).normalize(),
+        weight,
+      }
+    }
+  }
 
   // One continuous section through the thenar and hypothenar pads.
   // y, centre x/z and radii in the handle frame, in millimetres.
   const palm = [
-    [-49, -32, -7, 0, 0],
-    [-46, -32, -7, 8, 11],
-    [-40, -32, -7, 14, 19],
-    [-31, -32, -8, 17, 24],
-    [-21, -32, -9, 19, 26],
-    [-8, -32, -9, 20.5, 28],
-    [4, -31, -10, 21, 29],
-    [15, -29, -10, 21, 28],
-    [24, -27, -11, 19, 26],
-    [32, -26, -10, 15, 21],
-    [38, -25, -8, 10, 13],
-    [41, -25, -6, 0, 0],
+    [-46, -34, -8, 0, 0],
+    [-43, -34, -8, 9, 12],
+    [-37, -34, -9, 15, 21],
+    [-30, -34, -10, 19, 27],
+    [-20, -34, -11, 22, 31],
+    [-8, -34, -12, 24, 34],
+    [4, -33, -12, 24, 35],
+    [15, -31, -11, 24, 34],
+    [24, -29, -10, 22, 31],
+    [32, -27, -8, 18, 25],
+    [39, -23, -6, 12, 18],
+    [44, -21, -4, 0, 0],
   ]
-  surface.grid(20, palm.length - 1, (u, v) => {
+  surface.grid(18, palm.length - 1, (u, v) => {
     const [y, cx, cz, w, d] = palm[Math.round(v * (palm.length - 1))]
-    const a = u * 2 * Math.PI
+    // Land the inner seam on the facet ridge so adjacent triangles
+    // follow the wood instead of taking a chord through its centre.
+    const a = u * 2 * Math.PI + (d ? Math.acos(-cz / d) : 0)
     const z = cz + d * Math.cos(a)
     // Palm contacts two facets on the side of the flared handle.
-    const handle = 18 - (5 * (y + 56)) / 120
-    const limit =
-      -handle + Math.min(5, Math.max(0, Math.abs(z) - 1.3) * 0.34) - 0.15
+    const handle = handleRadius(y)
+    const limit = -handle + Math.min(5, Math.abs(z) * 0.36) - 0.15
     const x = Math.min(cx + w * Math.sin(a), limit)
-    return [point(x, y, z), joint, k.tone]
+    const p = point(x, y, z)
+    return [p, joint, k.tone, join(p)]
   })
-  for (let i = 0; i < 3; i++) {
-    const y = [16, -4, -22.5][i]
-    const scale = [1, 0.925, 0.815][i]
-    const shortening = [0, 1.5, 4.5][i]
-    const path = [
-      point(-33, y + 1, -3),
-      point(-28, y + 1, 13),
-      point(-16, y, 21),
-      point(1, y - 0.6, 22),
-      point(15, y - 1, 17),
-      point(23, y - 2, 8),
-      point(24.4, y - 2.5, -3),
-      point(20.5 + (i === 2 ? 0.65 : 0), y - 2.6, -11 + shortening),
-      point(15.5 + (i === 2 ? 0.85 : 0), y - 2.2, -15 + shortening),
-      point(11.5 + shortening, y - 2, -16 + shortening),
-    ]
-    const finger = [
-      0.013, 0.0114, 0.0106, 0.0096, 0.0102, 0.0094, 0.0091, 0.008, 0.0057,
-      0.0004,
-    ]
-    const digit = surface.cord(
-      path,
-      finger.map((r) => r * scale),
-      joint,
-      k.tone,
-      10,
-    )
-    surface.closeTop(10)
-    const nail = new Color(k.tone).lerp(new Color(0xf8c6bc), 0.42)
-    const edge = nail.clone().lerp(new Color(0xf8dfc9), 0.38)
+  // Cross sections follow the actual vertices of the 12-sided wood.
+  // The inner pad spans the facets while the dorsal surface follows a
+  // rounder arc. Give the three fingertips different reach and elevation.
+  const skin = new Color(k.tone)
+  const nail = skin.clone().lerp(new Color(0xf7b8ad), 0.22)
+  const edge = nail.clone().lerp(new Color(0xf8dfc9), 0.38)
+  // Put the middle of each plate on a skin ring. Straddling this
+  // ridge with an uninterrupted chord cuts a hole in a bent nail.
+  function nailPlate(
+    surfacePoint: (row: number, turn: number, offset: number) => Point,
+    ridge: number,
+    base: number,
+    tip: number,
+  ) {
     surface.grid(
-      6,
-      6,
+      4,
+      4,
       (u, v) => {
         const arc = 2 * u - 1
-        const row = 6.03 + 1.87 * v
-        const width = 0.094 * Math.sqrt(1 - (2 * v - 1) ** 6)
-        const rise = 0.00018 + 0.00037 * (1 - arc * arc) * Math.sin(Math.PI * v)
-        return [digit(row, width * arc, rise), joint, v > 0.86 ? edge : nail]
+        const length = 2 * v - 1
+        const row =
+          ridge + length * (length < 0 ? base : tip) * (1 - 0.2 * arc ** 2)
+        const width = 0.099 * (1 - 0.16 * length ** 4)
+        const rise = 0.00028 + 0.00034 * (1 - arc ** 2) * (1 - length ** 2)
+        const tint = (v === 1 ? edge : nail)
+          .clone()
+          .lerp(skin, v === 0 ? 0.5 : 0.28 * arc ** 2)
+        return [surfacePoint(row, width * arc, rise), joint, tint]
       },
       false,
     )
   }
-  surface.cord(
-    [
-      point(-34, 21, 0),
-      point(-28, 32, 12),
-      point(-16, 42, 20.5),
-      point(7, 52, 20.2),
-      point(29, 65, 15.3),
-      point(43, 72, 13.2),
-      point(48, 73, 13.1),
-      point(51, 74, 13),
-    ],
-    [0.016, 0.013, 0.011, 0.01, 0.009, 0.007, 0.005, 0.0002],
-    joint,
-    k.tone,
-    10,
-  )
-  surface.closeTop(10)
-  const thumb = surface.cord(
-    [
-      point(-32, -5, -11),
-      point(-27, 6, -21),
-      point(-18, 15, -23.3),
-      point(-8, 27, -24.8),
-      point(1, 38, -22.4),
-      point(10, 48, -19.5),
-      point(17, 55, -14.8),
-      point(21, 58, -12.7),
-      point(23, 59, -12),
-    ],
-    [0.012, 0.014, 0.0155, 0.0135, 0.012, 0.0105, 0.009, 0.0065, 0.0003],
-    joint,
-    k.tone,
-    10,
-  )
-  surface.closeTop(10)
-  const nail = new Color(k.tone).lerp(new Color(0xf8c6bc), 0.41)
-  surface.grid(
-    6,
-    6,
-    (u, v) => {
-      const offset = (2 * u - 1) * Math.sqrt(1 - (2 * v - 1) ** 6)
-      return [
-        thumb(
-          5.22 + 1.68 * v,
-          0.5 + 0.095 * offset,
-          0.00024 + 0.00028 * (1 - offset ** 2) * Math.sin(Math.PI * v),
-        ),
-        joint,
-        nail,
-      ]
-    },
-    false,
-  )
+  for (let i = 0; i < 3; i++) {
+    const scale = [1, 0.925, 0.815][i]
+    const y = [18, -1.6, -19.4][i]
+    const reach = [1, 0.73, 0.36][i]
+    // Position in facets, centre height, half width, and knuckle depth.
+    // Let the fifth digit approach at a shallower angle than the middle.
+    const rings = [
+      [-3, 2.8 - 1.4 * i, 13, 12],
+      [-2, 2.6 - 1.1 * i, 12.5, 12.6],
+      [-1, 1.3 - 0.7 * i, 11, 10.3],
+      [0, -0.4 - 0.4 * i, 10, 9],
+      [1, -2.1, 10.4, 10.65],
+      [2, -3.5, 10.2, 10.1],
+      [2.5, -4.1, 9.7, 9.54],
+      [3, -4.7, 9.3, 8.6],
+      [4, -5.8 + 0.45 * i, 8.8, 8.2],
+      [4 + reach, -6.6 + 0.8 * i, 7.8, 7.1],
+      [4 + reach, -6.9 + 0.9 * i, 5.8, 5.3],
+      [4 + reach, -6.9 + 0.9 * i, 0, 0],
+    ].map(([step, height, width, depth], row) => {
+      const cy = y + height
+      const r = depth * scale
+      const radius = handleRadius(cy)
+      const a = (step * Math.PI) / 6
+      // Interpolate along the final facet for the two shorter fingers.
+      const f = step - Math.floor(step)
+      const b = (Math.floor(step) * Math.PI) / 6
+      const x =
+        radius * MathUtils.lerp(Math.sin(b), Math.sin(b + Math.PI / 6), f)
+      const z =
+        0.73 *
+        radius *
+        MathUtils.lerp(Math.cos(b), Math.cos(b + Math.PI / 6), f)
+      const nx = Math.sin(a),
+        nz = Math.cos(a) / 0.73
+      const length = Math.hypot(nx, nz)
+      const offset = r + 0.34
+      const cx = row === 0 ? -34 : row === 1 ? -24 : x + (offset * nx) / length
+      const cz = row === 0 ? 3 : row === 1 ? 16 : z + (offset * nz) / length
+      const tip = row === 10 ? 3.5 : row === 11 ? 5.8 : 0
+      return {
+        center: new Vector3(...point(cx - tip, cy, cz - tip)),
+        nx: nx / length,
+        nz: nz / length,
+        width: width * scale,
+        r,
+      }
+    })
+    const digit = surface.sweep(
+      10,
+      rings.map((ring) => ring.center),
+      (u, v) => {
+        const row = Math.round(v * (rings.length - 1))
+        const { center, nx, nz, width, r } = rings[row]
+        const a = u * 2 * Math.PI
+        const side = Math.sin(a),
+          out = Math.cos(a)
+        // Flatten the soft pad against the wood, leaving the nail side round.
+        const pad = out < 0 ? (1 + out) ** 2 - 1 : out
+        const radial = (r * pad) / 1000
+        const p: Point = [
+          center.x + nx * radial,
+          center.y - (width * side) / 1000,
+          center.z + nz * radial,
+        ]
+        const fold = row === 3 || row === 7 ? 0.14 : 0
+        const shade = 1 - 0.36 * side ** 4 - fold
+        const flushed = row === 4 || row === 5 || row >= 9
+        const color = skin.clone().multiplyScalar(shade)
+        if (flushed) color.g *= 0.89
+        return [p, joint, color, join(p)]
+      },
+    )
+    nailPlate(digit, 8, 0.26, 0.82 + 0.07 * i)
+  }
+  // Opposing digits on the red and black rubber. Each cross section
+  // specifies x/y, half width and the inner/outer distance from the
+  // blade midplane. Follow the thicker shaft before landing on the face.
+  type PadSection = [
+    x: number,
+    y: number,
+    halfWidth: number,
+    pad: number,
+    back: number,
+  ]
+  function facePad(sign: -1 | 1, sections: PadSection[]) {
+    const centers = sections.map(
+      ([x, y, , pad, back]) =>
+        new Vector3(...point(x, y, sign * (pad + back) * 0.5)),
+    )
+    return surface.sweep(10, centers, (u, v) => {
+      const i = Math.round(v * (sections.length - 1))
+      const [x, y, width, pad, back] = sections[i]
+      const prev = sections[Math.max(0, i - 1)]
+      const next = sections[Math.min(i + 1, sections.length - 1)]
+      const dx = next[0] - prev[0],
+        dy = next[1] - prev[1]
+      const angle = u * 2 * Math.PI
+      const side = (sign * Math.sin(angle) * width) / Math.hypot(dx, dy)
+      const facing = 1 + Math.cos(angle)
+      // Compress the pad, preserving the convex nail bed on top.
+      const t = i >= 6 && facing < 1 ? facing ** 3 : facing
+      const z = sign * MathUtils.lerp(pad, back, 0.5 * t)
+      const shade = i === 6 ? 0.92 : 1
+      const p = point(x + side * dy, y - side * dx, z)
+      return [p, joint, skin.clone().multiplyScalar(shade), join(p)]
+    })
+  }
+  const index = facePad(1, [
+    [-33, 18, 10, 1, 19],
+    [-30, 29, 13, 4, 25],
+    [-22, 37, 12.5, 9.5, 30],
+    [-12, 43, 11.7, 10.4, 30.5],
+    [0, 47, 10.1, 10.25, 29],
+    [13, 53.5, 10.35, 9.9, 28],
+    [25, 61, 9.2, 6.55, 25.2],
+    [36, 69, 8.9, 6.1, 23],
+    [43, 72, 8.2, 6.1, 21],
+    [48, 73, 5.8, 7.3, 18.4],
+    [51, 73, 0, 12, 12],
+  ])
+  nailPlate(index, 8, 0.94, 0.86)
+  const thumb = facePad(-1, [
+    [-34, -4, 13, 10, 37],
+    [-30, 7, 16, 11, 43],
+    [-21, 17, 16, 12, 44],
+    [-11, 28, 14.6, 11.2, 39],
+    [0, 39, 12.6, 10.5, 34],
+    [9, 49, 10.8, 9.85, 31],
+    [17, 55, 10.8, 8.9, 27],
+    [22, 61, 10.5, 6.12, 25],
+    [27, 65, 8.3, 6.11, 22],
+    [30, 67, 5.3, 7.2, 19],
+    [32, 68, 0, 12, 12],
+  ])
+  nailPlate(thumb, 7, 0.94, 0.9)
 }
