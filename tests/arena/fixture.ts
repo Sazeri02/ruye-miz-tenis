@@ -175,6 +175,10 @@ switch (location.hash) {
       0,
     )
     break
+  case '#braces':
+    camera.position.set(-5.72, 0.83, -2.61)
+    camera.lookAt(-4.46, 0.34, -1.91)
+    break
   case '#board':
     camera.position.set(-2.1, 0.71, -2.55)
     camera.lookAt(-4.2, 0.42, -2.8)

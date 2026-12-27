@@ -29,7 +29,7 @@ export function createModule(
     Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
     venue,
   )
-  const { head, arms: signals } = makeProduction(parts)
+  const { head, arms: signals } = makeProduction(parts, venue)
   const root = parts.build()
   filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)
   const signal = bindSignal(root, signals)
