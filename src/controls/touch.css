@@ -72,7 +72,7 @@
 }
 .tt-touch-compact .tt-touch-spin { grid-template-columns: 44px; }
 .tt-touch-compact .tt-touch-move { width: 76px; }
-.tt-touch-compact .tt-touch-place { height: 60px; }
+.tt-touch-compact button.tt-touch-place { height: 60px; }
 .tt-touch-compact .tt-touch-shots { grid-template-columns: repeat(2, clamp(46px, 14vw, 54px)); }
 .tt-touch-compact .tt-touch-shots button { min-height: 44px; font-size: 12px; padding: 0; }
 .tt-touch-spin button {
@@ -132,7 +132,26 @@
   top: var(--aim-y);
   transform: translate(-50%, -50%);
 }
+/* Elapsed hold only. The input adapter owns charge and the release edge. */
+.tt-touch-placing::before {
+  content: "";
+  position: absolute;
+  inset: auto 7px -2px;
+  height: 3px;
+  background: #ccf35e;
+  border-radius: 2px;
+  transform-origin: left;
+  animation: tt-touch-hold var(--tt-charge) linear var(--tt-delay) both;
+}
+@keyframes tt-touch-hold {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tt-touch-placing::before { animation-timing-function: steps(1, end); }
+}
 .tt-touch button.tt-touch-abort { background: #772039; border-color: white; }
+.tt-touch-abort::before { visibility: hidden; }
 .tt-touch-abort::after {
   content: "Cancel";
   color: white;

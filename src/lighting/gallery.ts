@@ -1,15 +1,16 @@
-import { InstancedMesh, MeshStandardMaterial, type Scene } from 'three'
-import { washLens } from './ceiling'
+import { Color, InstancedMesh, MeshStandardMaterial, type Scene } from 'three'
+import { warmWash, washLens } from './ceiling'
 
 // Evaluate the wash at spectator vertices. Each row is lit from
 // the closest rail or end crossbar, directed away from the athletes.
 // Use diffuse irradiance for these rough distant surfaces.
-function illuminated(source: MeshStandardMaterial, gain: number) {
+function illuminated(source: MeshStandardMaterial, gain: number, color: number) {
+  const tint = new Color(color).toArray().map(c => c.toFixed(4)).join(', ')
   const material = source.clone()
-  material.customProgramCacheKey = () => source.customProgramCacheKey() + '/gallery/' + gain
+  material.customProgramCacheKey = () => source.customProgramCacheKey() + '/gallery/' + gain + '/' + color
   material.onBeforeCompile = (shader, renderer) => {
     source.onBeforeCompile(shader, renderer)
-    const shared = 'varying float galleryLight;\n'
+    const shared = 'varying vec2 galleryLight;\n'
     shader.vertexShader = shared + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
       vec3 seat = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
@@ -32,19 +33,24 @@ function illuminated(source: MeshStandardMaterial, gain: number) {
       // the official and microphone from the spill on the tiered seats.
       float aisle = max(abs(seat.x), abs(seat.z) - 3.5);
       float seating = smoothstep(5.4, 6.1, aisle);
-      galleryLight = ${gain.toFixed(4)} * seating * diffuse * beam * mix(168., 214., rear) * end * end / dist2;
+      // The court probe sees both entire banks. From under the
+      // gallery canopy the upper hemisphere is partly occluded.
+      galleryLight.y = 1. - .36 * seating;
+      galleryLight.x = ${gain.toFixed(4)} * seating * diffuse * beam * mix(168., 214., rear) * end * end / dist2;
     `)
     shader.fragmentShader = shared + shader.fragmentShader.replace('#include <lights_fragment_maps>', `
       #include <lights_fragment_maps>
       #if defined(RE_IndirectDiffuse)
-        irradiance += vec3(1., .863, .701) * galleryLight;
+        irradiance *= galleryLight.y;
+        iblIrradiance *= galleryLight.y;
+        irradiance += vec3(${tint}) * galleryLight.x;
       #endif
     `)
   }
   return material
 }
 
-export function lightGallery(scene: Scene, gain = 1) {
+export function lightGallery(scene: Scene, gain = 1, color = warmWash) {
   const modified = new Map<MeshStandardMaterial, MeshStandardMaterial>()
   const mounted: InstancedMesh[] = []
   const arena = scene.getObjectByName('Arena')
@@ -54,7 +60,7 @@ export function lightGallery(scene: Scene, gain = 1) {
       'gallery-heads', 'crowd-heads', 'wardrobe-jacket', 'wardrobe-shirt',
       'fabric-limb', 'fabric-oval', 'fabric-forearm', 'fabric-lap', 'fabric-hair',
     ].includes(mesh.name)) continue
-    if (!modified.has(mesh.material)) modified.set(mesh.material, illuminated(mesh.material, gain))
+    if (!modified.has(mesh.material)) modified.set(mesh.material, illuminated(mesh.material, gain, color))
     mesh.material = modified.get(mesh.material)!
     mounted.push(mesh)
   }

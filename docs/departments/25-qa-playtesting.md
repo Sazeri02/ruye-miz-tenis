@@ -22,6 +22,8 @@ node tests/qa/play.cjs http://127.0.0.1:5173/
 
 For installed Chromium omit the browser download and export `QA_CHROMIUM=/usr/bin/chromium`. Use `QA_SOFTWARE=1` only for trusted local content on a headless machine. Software rasterization says nothing about physical GPU performance. Browser samples stay in memory. The runner accepts loopback URLs, sends Space and ArrowRight, and samples four frames. A visual pass alone does not establish that input reached the simulation.
 
+For saved screenshots and a controlled touch serve, see [Touch controls over the serving athlete](#touch-controls-over-the-serving-athlete).
+
 ### Exhibition from first serve to rematch
 
 Run the frame boundary tests with `npm test -- tests/qa/serveWindow.test.ts`.
@@ -430,3 +432,63 @@ After `15b72f97`, counting clean input ticks could hide gaps. The report now giv
 ### 6 · Reject incomplete sweeps and protect noncontiguous clean windows
 
 After `d6e59d8e`, a missing interior trial could look like a physics miss. Require consecutive trial ticks, strictly increasing interval inputs, resolved contact outcomes and consistency between hits and classifications. Three Vitest cases passed, including deliberately broken sequences, repeated sampling phases, a net between clean windows and a valid all-miss sweep. `node tests/qa/timing.mjs --sweep --keyboard` repeated the 364 neutral and 1,655 mapped trials unchanged. Next use the same release probe on candidate opponent revisions and retain the original tick-395 assertion.
+
+## Touch controls over the serving athlete
+
+Run from the root after `npm ci`, `npm run release` and `npm ci --prefix tests/qa`.
+Use the Chromium setup above. Each command starts its own loopback server.
+Choose a **new directory outside the checkout** for each run. Keep the captures local.
+
+```sh
+node tests/qa/touchMotion.mjs ../serve-release 375x740 375x741 480x320 640x360
+node tests/qa/touchMotion.mjs ../serve-projection 375x740 375x741 480x320 640x360 --project
+node tests/qa/touchMotion.mjs ../serve-mirrored 480x320 640x360 --left --tap
+```
+
+Each size starts a fresh touch-enabled Chromium context at CSS pixel scale.
+The default runs the production entry at `/`. The optional `--left` and `--tap`
+select the game's existing control settings. `--project` runs the Vite development
+entry with the framing test's broadcast observer. It projects the ball, both
+blades and selected joints, then hit-tests those points against the actual controls.
+
+Open a size's `report.json` and compare `036-view.png` with `036-court.png`.
+The first is the game as played. The second hides only the touch layer for
+one screenshot of the same submission. A touchscreen tap on Serve after tick
+12 must enable Drive. The controlled display clock samples ticks 12–144 every
+50 ms. No simulation inputs, poses or game modules are substituted in release.
+This clock cannot measure real-time frame rate or input latency.
+
+Both sequences must pass the existing playfield contrast and motion checks.
+The probe rejects stale ticks, moving control bounds and changes of 12 RGB
+levels or more outside the control boxes within a pair. Across successive
+ticks, it counts pixels changing by at least 24 levels in any channel on
+the isolated court. A change below 12 in every channel in the played view
+counts as suppressed. Two consecutive intervals with the same control
+suppressing at least half the moving pixels and at least 5% of its rounded
+box trigger a failure. These are QA thresholds. A still object can escape
+this test, so the projection run also fails on any covered subject centre.
+The runner saves all requested views before returning nonzero for occlusion.
+
+### Integrated findings on `8f98c201`
+
+Chromium 156 with SwiftShader reproduced the following on the opening serve.
+The example commands return nonzero on this build because they include affected sizes.
+
+| CSS size | Release observations | Independent development projection |
+| --- | --- | --- |
+| 375×740 | At most two suppressed pixels per control per interval | No covered centres |
+| 375×741 | Back and Base hide leg movement. Base suppresses 456 of 461 moving pixels from tick 36 to 48 | Base covers the near right foot in all 12 samples |
+| 480×320 | Top hides motion in all 11 intervals | Top covers the near blade at ticks 12, 24 and 36, the right hand through 60 and the left foot throughout |
+| 640×360 | No suppressed pixels | No covered centres |
+
+The one-pixel portrait change moves spin controls up from below the shoes.
+All 72 isolated controls layout cases passed, including those two heights.
+The game needs both checks. At 375×760 the almost stationary foot still fell
+under Base in every sample despite only one interval crossing the pixel threshold.
+At 540×320 Top repeatedly suppressed motion without covering a sampled centre.
+Review the paired images to identify the object. A pixel difference alone cannot do that.
+
+The existing [screen detector](../reference/screen.md) measured 31.58% table
+width at 640×360, within the [ledger's](../reference/observations.json)
+31–32% broadside range. The portrait and narrower landscape tests use no
+assumed reference framing. Physical devices and hardware GPUs remain unverified.

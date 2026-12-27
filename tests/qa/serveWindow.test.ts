@@ -11,10 +11,12 @@ function court(search = '') {
     performance, location: { search }, navigator: { getGamepads: () => [pad] },
   })
   const doc = Object.assign(new EventTarget(), {
-    defaultView: win, hasFocus: () => true, createElement: () => ({ style: {}, remove() {} }),
+    defaultView: win, hasFocus: () => true, createElement: () => ({
+      style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, remove() {},
+    }),
   })
   const canvas = new EventTarget()
-  const context = { root: { ownerDocument: doc }, canvas } as unknown as StudioContext
+  const context = { root: { ownerDocument: doc, append() {} }, canvas } as unknown as StudioContext
   const controls = createModule(context, { touch: 'never' })
   onTestFinished(() => controls.dispose!())
   function key(type: 'keydown' | 'keyup', code = 'Space') {
