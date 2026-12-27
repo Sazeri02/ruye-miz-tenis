@@ -67,7 +67,15 @@ export function socketHead() {
 // pixel sees only part of the edge, so attenuate the normal change with
 // coverage. This keeps the structural boxes and their shadows coincident.
 export function powderCoat() {
-  const coat = new MeshStandardMaterial({ roughness: 0.47, metalness: 0.18 })
+  // Like the apron, the transom edges can win individual MSAA samples
+  // through the top in the sideline camera. Bias only the colour pass.
+  const coat = new MeshStandardMaterial({
+    roughness: 0.47,
+    metalness: 0.18,
+    polygonOffset: true,
+    polygonOffsetFactor: 0.5,
+    polygonOffsetUnits: 1,
+  })
   coat.name = 'arena/powder-coat'
   coat.onBeforeCompile = (shader) => {
     const varyings = 'varying vec4 vFaceSize;\nvarying vec3 vAlong;\n'
