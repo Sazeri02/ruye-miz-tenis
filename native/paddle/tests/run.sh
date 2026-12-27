@@ -5,6 +5,7 @@ mkdir -p build/paddle
 flags=(-Wall -Wextra -Werror -std=c++17 -O2 -ffp-contract=off -Inative native/paddle/src/paddle.cpp)
 suites=(contact separation crossing translation rim rotation stability flight grazing recoil brush reference orientation angles tie handle band turning_grip overlap bounds normal torque counters rest brush_return turn_return tilted)
 if [[ -f native/ball/flight.hpp ]]; then suites+=(ball_adapter pinch support_shifted support_release support_scaled support_passive support_lifetime support_boundary support_rim); fi
+if [[ -f native/ball/solver.hpp ]]; then suites+=(strokes); fi
 for suite in "${suites[@]}"; do
     source_file="native/paddle/tests/$suite.cpp"
     output="build/paddle/$suite"
