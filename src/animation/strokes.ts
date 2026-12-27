@@ -5,13 +5,14 @@ export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow
 
 // Native returns() retains the first command through 33 simulation steps.
 export const returnSteps = 33
+const receiveHold = 0.022
 
 // Authored seconds relative to impact. Contact is a short window around the
 // simulation event, never an instruction to create a collision.
 export const strokes = {
   //                  lead, load peak, finish, settle, wind, unwind, sink, arm elevation
   forehand: [0.29, 0.095, 0.148, 0.413, 0.59, -0.48, 0.066, 0.06],
-  backhand: [0.2, 0.07, 0.09, 0.26, -0.36, 0.24, 0.042, 0.03],
+  backhand: [0.23, 0.08, 0.125, 0.29, -0.3, 0.18, 0.036, 0.08],
   serve: [0.64, 0.142, 0.13, 0.42, 0.72, -0.34, 0.086, 0.12],
   chop: [0.29, 0.118, 0.17, 0.43, 0.33, -0.26, 0.095, -0.09],
   block: [0.14, 0.048, 0.06, 0.2, 0.15, -0.09, 0.026, 0.0],
@@ -52,7 +53,7 @@ export class Motion {
   #stepScale = 1
   #previous = [0, 0, 0, 0, 0, 0, 0]
   #transition = -Infinity
-  #commandImpact = -Infinity
+  #swingImpact = -Infinity
   #confirmed = false
   #receiving = false
   #observed = 0
@@ -93,7 +94,7 @@ export class Motion {
   }
 
   cue(stroke: Stroke, impactTick: number, nowTick: number, commanded = false) {
-    this.#commandImpact = commanded ? impactTick : -Infinity
+    this.#swingImpact = commanded ? impactTick : -Infinity
     this.#confirmed = false
     this.#receiving = false
     this.#previous[0] = this.yaw
@@ -111,6 +112,16 @@ export class Motion {
     // the load during the rising toss instead of snapping into that pose.
     this.#blendDuration =
       stroke === 'serve' && lead > 0.24 ? 0.135 : lead > 0 && lead < 0.1 ? 0.089 : 0.055
+    // Finish the compact load ahead of the nominal 75 ms strike. Take
+    // longer to reverse a recovering arm, and keep the full blend when
+    // switching across the body from a different stroke.
+    if (commanded && stroke === 'backhand' && (this.stage === 'ready' || this.stroke === stroke)) {
+      const reversing = this.stage === 'follow-through' || this.stage === 'recovery'
+      this.#blendDuration = reversing ? 0.072 : 0.048
+    }
+    // A cancelled receive has no outgoing blade to carry the elbow.
+    // Ease the loaded arm down over 24 ticks without entering contact.
+    if (stroke === 'backhand' && impactTick === -Infinity) this.#blendDuration = 0.1
     this.stroke = stroke
     this.impact = impactTick
     this.#transition = nowTick
@@ -120,11 +131,18 @@ export class Motion {
     // A service hit on the predicted tick already has the correct clock.
     // A new cue would hold the previous sample and restart the shoulders.
     if (stroke === 'serve' && this.stroke === stroke && this.impact === tick) return
-    if (
-      this.stroke === stroke &&
-      Number.isFinite(this.#commandImpact) &&
-      tick <= this.#transition + returnSteps
-    ) {
+    const committed = Number.isFinite(this.#swingImpact) && tick <= this.#transition + returnSteps
+    // Adjacent paddle events can describe one brush. Keep both event
+    // ticks authoritative without restarting a loaded or cued backhand.
+    const continuing =
+      stroke === 'backhand' &&
+      (this.#receiving || tick === this.impact || (this.#confirmed && tick === this.impact + 1))
+    if (this.stroke === stroke && (committed || continuing)) {
+      // The receiver may be holding just short of the strike window.
+      // Release from that clock even if its projected arrival has passed.
+      if (this.#receiving) this.#swingImpact = Math.max(this.impact, tick + HZ * receiveHold)
+      else if (!Number.isFinite(this.#swingImpact)) this.#swingImpact = this.impact
+      this.#receiving = false
       // Keep the blend source and its velocity through the impact frame.
       // Replacing it with the previous displayed pose stalls the trunk.
       this.impact = tick
@@ -133,7 +151,7 @@ export class Motion {
   }
 
   reset() {
-    this.#commandImpact = -Infinity
+    this.#swingImpact = -Infinity
     this.#confirmed = false
     this.#receiving = false
     this.impact = this.#transition = -Infinity
@@ -143,24 +161,24 @@ export class Motion {
   sample(tick: number) {
     const [lead, peak, finish, end, wind, unwind, sink, lift] = strokes[this.stroke]
     const elapsed = (tick - this.impact) / HZ
-    // rally.cpp aims at step 18, but the blade is committed for 33 steps.
-    // Ease the torso through the full forward stroke while the ball closes.
-    // The offset grows by 12 ticks over 33, keeping the clock monotonic
-    // and the last outbound sample inside the ±18 ms strike window.
-    let t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
-    if (Number.isFinite(this.#commandImpact)) {
-      const predicted =
-        (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / returnSteps)) / HZ
-      // An early contact on a long reach leaves a larger offset to
-      // recover. Spreading it across the recovery avoids a second
-      // acceleration while the trunk is still turning.
-      const duration = this.stroke === 'forehand' ? 0.33 : 0.075
+    const backhand = this.stroke === 'backhand'
+    let t = this.#receiving ? Math.min(-receiveHold, elapsed) : elapsed
+    let phase = t
+    if (Number.isFinite(this.#swingImpact)) {
+      // rally.cpp aims at step 18, but commits for 33 steps. A 12-tick
+      // delay keeps the final outbound sample in the contact window.
+      const age = tick - this.#transition
+      const projected = (tick - this.#swingImpact - 12 * ease(age / returnSteps)) / HZ
+      // Use the original target for the compact backhand's body clock.
+      // Delaying the whole uncoil leaves the elbow loading at impact.
+      const predicted = backhand ? (tick - this.#swingImpact) / HZ : projected
+      // Report contact immediately, then spread any timing correction
+      // over the recovery to avoid a second acceleration of the trunk.
+      const duration = this.stroke === 'forehand' ? 0.33 : backhand ? 0.19 : 0.075
       const correction = this.#confirmed ? ease(elapsed / duration) : 0
       t = predicted + (elapsed - predicted) * correction
+      phase = this.#confirmed ? elapsed : age <= returnSteps ? projected : predicted
     }
-    // The stage reports the event immediately. Body weight transfers over
-    // several frames as the motion synchronizes with that authoritative tick.
-    const phase = this.#confirmed ? elapsed : t
     this.stage =
       phase < -lead || phase >= end
         ? 'ready'
@@ -189,12 +207,19 @@ export class Motion {
     const unload = 1 - ease((t - driveEnd) / (end - driveEnd))
     const pelvis = wind * preload * (1 - drive) + unwind * drive * unload
     this.pelvis = from[5] * (1 - blend) + pelvis * blend
-    this.shift = from[1] * (1 - blend) + (wind * load * 0.11 + unwind * release * 0.14) * blend
+    // Support the crossing arm over the outside leg through the brush.
+    // Bringing the hips back with the blade lets the elbow fold on return.
+    const lateral = backhand
+      ? wind * 0.15 * preload * unload
+      : wind * load * 0.11 + unwind * release * 0.14
+    this.shift = from[1] * (1 - blend) + lateral * blend
     this.compression = from[2] * (1 - blend) + sink * (load + 0.17 * release) * blend
     this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend
-    // Transfer toward the table before the grip starts moving. Hold the
-    // preload through the stroke, then release it with the shoulders.
-    const stepIn = this.stroke === 'forehand' ? ease((t + lead) / 0.204) * settle : 0
+    // A backhand needs a smaller forward hinge. Carry it with the
+    // pelvis so the wrist can roll over a bent elbow, then fold back.
+    const stepIn = backhand
+      ? 0.32 * drive * unload
+      : this.stroke === 'forehand' ? ease((t + lead) / 0.204) * settle : 0
     this.forward = from[6] * (1 - blend) + this.#stepScale * stepIn * blend
     this.toss = from[4] * (1 - blend) + toss * blend
   }
