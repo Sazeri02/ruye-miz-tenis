@@ -3,6 +3,18 @@
 const assert = require('node:assert/strict');
 const { localURL, launch } = require('./browser.cjs');
 
+async function observeCamera(page) {
+  await page.route(/\/src\/broadcast\/index\.ts(?:\?.*)?$/, async route => {
+    const original = new URL(route.request().url());
+    if (original.searchParams.has('qa-camera')) return route.continue();
+    original.searchParams.set('qa-camera', '1');
+    const path = JSON.stringify(original.href);
+    return route.fulfill({ contentType: 'text/javascript', body:
+      'export * from ' + path + '; import {createModule as init} from ' + path +
+      '; export function createModule(ctx) { window.__qaContext = ctx; return init(ctx) }' });
+  });
+}
+
 async function frame(page) {
   return page.evaluate(() => {
     const { scene, camera, canvas } = window.__qaContext;
@@ -17,7 +29,9 @@ async function frame(page) {
       const y = surface.y + (1 - p.y) * surface.height / 2;
       const gap = Math.hypot(Math.max(board.left - x, 0, x - board.right),
         Math.max(board.top - y, 0, y - board.bottom));
-      subjects.push({ name, x, y, gap, clipped: Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1 });
+      const control = document.elementFromPoint(x, y)?.closest('.tt-touch button, .tt-touch-move');
+      subjects.push({ name, x, y, gap, control: control?.textContent.trim(),
+        clipped: Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1 });
     };
     for (const side of [0, 1]) {
       const root = scene.getObjectByName('athlete-' + side);
@@ -50,15 +64,7 @@ async function run() {
     const errors = [];
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
     page.on('pageerror', error => errors.push(error.message));
-    await page.route(/\/src\/broadcast\/index\.ts(?:\?.*)?$/, async route => {
-      const original = new URL(route.request().url());
-      if (original.searchParams.has('qa-camera')) return route.continue();
-      original.searchParams.set('qa-camera', '1');
-      const path = JSON.stringify(original.href);
-      return route.fulfill({ contentType: 'text/javascript', body:
-        'export * from ' + path + '; import {createModule as init} from ' + path +
-        '; export function createModule(ctx) { window.__qaContext = ctx; return init(ctx) }' });
-    });
+    await observeCamera(page);
     await page.goto(url);
     await page.waitForFunction(() => Number(window.__qaContext?.canvas.dataset.tick) > 0, null,
       { timeout: 45000 }).catch(() => { throw Error('Requires the Vite dev server and broadcast module'); });
@@ -100,4 +106,5 @@ async function run() {
     await browser.close();
   }
 }
-run().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { observeCamera, frame };
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });

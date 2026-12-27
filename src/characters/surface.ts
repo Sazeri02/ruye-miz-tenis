@@ -18,8 +18,15 @@ export type Weight =
   | Joint
   | [Joint, Joint, number]
   | [Joint, Joint, number, Joint, number]
-type NormalBlend = { direction: Vector3; weight: number }
-type Sample = (u: number, v: number) => [Point, Weight, Pigment, NormalBlend?]
+// Optional normal transfer for overlapping skin patches. The three
+// indices refer to an existing triangle on this same surface.
+export interface NormalBlend {
+  triangle: [number, number, number]
+  weights: Point
+  strength: number
+}
+type DirectionNormalBlend = { direction: Vector3; weight: number }
+type Sample = (u: number, v: number) => [Point, Weight, Pigment, (NormalBlend | DirectionNormalBlend)?]
 // Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
 export type Ring = [number, number, number, number?, number?]
 export const mix = (
@@ -35,7 +42,7 @@ export const mix = (
 export class Surface {
   private coordinates: number[] = []
   private seams: number[] = []
-  private blends: Array<NormalBlend & { index: number }> = []
+  private blends: Array<DirectionNormalBlend & { index: number }> = []
   private positions: number[] = []
   private colors: number[] = []
   private joints: number[] = []
@@ -44,6 +51,7 @@ export class Surface {
   private boneIndices: Map<string, number>
   private color = new Color()
   private flow: Array<{ ids: Uint32Array; stride: number }> = []
+  private normalBlends: [number, NormalBlend][] = []
 
   constructor(
     private skeleton: Skeleton,
@@ -102,12 +110,13 @@ export class Surface {
           }
         }
         map[key] = this.positions.length / 3
+        if (blend && 'triangle' in blend) this.normalBlends.push([map[key], blend])
         if (this.unwrap) {
           this.coordinates.push(j / around, i / rows)
           if (split && j === 0)
             this.seams.push(offset + i * stride, offset + i * stride + around)
         }
-        if (blend) this.blends.push({ index: map[key], ...blend })
+        if (blend && 'direction' in blend) this.blends.push({ index: map[key], ...blend })
         this.positions.push(...point)
         const c = this.color.set(tint)
         this.colors.push(c.r, c.g, c.b)
@@ -297,6 +306,25 @@ export class Surface {
     g.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
     g.computeVertexNormals()
+    // Resolve after stitching but before skinning. Blending in bind space
+    // preserves the roll of the moving lids without work on each frame.
+    if (this.normalBlends.length) {
+      const normals = g.attributes.normal
+      const base = new Vector3(),
+        n = new Vector3()
+      for (const [id, { triangle, weights, strength }] of this.normalBlends) {
+        base.set(0, 0, 0)
+        for (let i = 0; i < 3; i++)
+          base.addScaledVector(
+            n.fromBufferAttribute(normals, triangle[i]),
+            weights[i],
+          )
+        n.fromBufferAttribute(normals, id)
+          .lerp(base.normalize(), strength)
+          .normalize()
+        normals.setXYZ(id, n.x, n.y, n.z)
+      }
+    }
     // Blend normals where adjacent volumes share a skin surface. Retain
     // their individual topology, skin weights and silhouette.
     if (this.blends.length) {
