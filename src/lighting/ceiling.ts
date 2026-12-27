@@ -8,12 +8,17 @@ import { TABLE } from '../contracts'
 
 // The probe, spotlights and physical housings share the same hanging grid (metres).
 export const height = 7
+export const sampleHeight = TABLE.height + 0.32
 export const railX = 1.65
 const pitch = 1.9
 const stations = [-2, -1, 0, 1, 2].map(i => i * pitch)
 const bankColors = [0xe1f0ff, 0xfff3e4]
 const width = 0.62
 const length = 1.54
+const stripPitch = width / 4
+const stripWidth = stripPitch - 0.018
+const louvreWidth = 0.012
+const opening = 4 * stripWidth / width * (1 - 5 * louvreWidth / length)
 
 // Four outward-facing floods share the existing truss and diffuser batches.
 // Lens position and pitch also define the direction used on the seating.
@@ -134,10 +139,10 @@ export function hangCeiling(parent: Group, gallery = false) {
       }
       // Recessed linear lenses, transverse louvres and the rear heat sink.
       for (let i = 0; i < 4; i++) {
-        part(emitters, x + (i - 1.5) * width / 4, 0, z, width / 4 - 0.018, 0.024, length)
+        part(emitters, x + (i - 1.5) * stripPitch, 0, z, stripWidth, 0.024, length)
       }
       for (let i = -2; i <= 2; i++) {
-        part(hardware, x, -0.034, z + i * length / 6, width, 0.042, 0.012)
+        part(hardware, x, -0.034, z + i * length / 6, width, 0.042, louvreWidth)
         part(hardware, x + i * 0.115, 0.185, z, 0.016, 0.03, length)
       }
     }
@@ -187,12 +192,27 @@ function coverage(inside: number, footprint: number) {
   return Math.max(0, Math.min(1, 0.5 + inside / footprint))
 }
 
+// Integrate both boundaries even when the feature fits inside one texel.
+function band(offset: number, span: number, footprint: number) {
+  return coverage(span / 2 - offset, footprint) - coverage(-span / 2 - offset, footprint)
+}
+
+function aperture(x: number, z: number, dx: number, dz: number) {
+  if (Math.abs(x) >= (width + dx) / 2 || Math.abs(z) >= (length + dz) / 2) return 0
+  let across = 0
+  for (let i = 0; i < 4; i++) across += band(x - (i - 1.5) * stripPitch, stripWidth, dx)
+  let along = band(z, length, dz)
+  for (let i = -2; i <= 2; i++) along -= band(z - i * length / 6, louvreWidth, dz)
+  return across * along
+}
+
 // Analytic radiance at a ball-height sample above the net. Static radiance
 // captures the table and floor without a per-frame cube camera or background.
 export function ceilingProbe(size: number, palette: VenuePalette) {
   const pixels = new Uint16Array(2 * size * size * 4)
-  const lenses = bankColors.map(value => new Color(value).multiplyScalar(6.2))
-  const sampleHeight = TABLE.height + 0.32
+  // The existing intensity is a panel average. Compensate for the
+  // unlit gaps while keeping the coverage weight in [0, 1].
+  const lenses = bankColors.map(value => new Color(value).multiplyScalar(6.2 / opening))
   const dimRoof = new Color(0x3a4350)
   const litRoof = new Color(0x59616c)
   const stands = new Color(0x262939)
@@ -224,6 +244,9 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
     const radius = rise * cotangent
     const radialStep = Math.abs(rise) * (1 + cotangent * cotangent) * Math.PI / size
     const angularStep = radius * Math.PI / size
+    // Longitude converges at the pole, while a PMREM face still has
+    // size / 2 texels over a span of two units at unit distance.
+    const cubeStep = 4 * Math.sqrt(radius * radius + rise * rise) / size
     if (latitude > 0) base.copy(dimRoof).lerp(litRoof, Math.sin(latitude))
     else base.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
     let p = row * size * 8
@@ -240,9 +263,8 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
       if (latitude > 0) {
         if (radius < 6) {
           const station = Math.min(2, Math.round(Math.abs(z) / pitch))
-          const along = coverage(length / 2 - Math.abs(Math.abs(z) - station * pitch), footprintZ)
-          const across = coverage(width / 2 - Math.abs(Math.abs(x) - railX), footprintX)
-          color.lerp(lenses[x < 0 ? 0 : 1], along * across)
+          const amount = aperture(Math.abs(x) - railX, Math.abs(z) - station * pitch, footprintX, footprintZ)
+          color.lerp(lenses[x < 0 ? 0 : 1], amount)
         }
       } else {
         if (boundary && ribbon && radius > 0.5) {
@@ -252,8 +274,7 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
           const y = sampleHeight + distance / cotangent
           const dy = 1.65 * distance * (1 + 1 / (cotangent * cotangent)) * Math.PI / size
           const edge = y - ribbon.elevation
-          const amount = coverage(edge + ribbon.thickness / 2, dy)
-            - coverage(edge - ribbon.thickness / 2, dy)
+          const amount = band(edge, ribbon.thickness, dy)
           color.copy(stands).lerp(floor, coverage(-y, dy)).lerp(ribbon.color, amount)
         }
         if (radius < 2.5) {
@@ -261,7 +282,10 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
           const ez = TABLE.length / 2 - Math.abs(z)
           const outer = coverage(ex, footprintX) * coverage(ez, footprintZ)
           const inner = coverage(ex - 0.02, footprintX) * coverage(ez - 0.02, footprintZ)
-          if (outer > 0) color.lerp(stripe.copy(chalk).lerp(table, inner / outer), outer)
+          if (outer > 0) {
+            const centre = band(x, 0.003, Math.max(footprintX, cubeStep))
+            color.lerp(stripe.copy(chalk).lerp(table, inner * (1 - centre) / outer), outer)
+          }
         }
       }
       pixels[mirror] = pixels[p++] = DataUtils.toHalfFloat(color.r)
