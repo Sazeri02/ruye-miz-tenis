@@ -33,11 +33,53 @@ INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh
 node tests/ai/entry.mjs
 # Optional extended skill-order test on a complete native build
 build/ai/matches --league
+build/ai/matches --holdout
 ```
 
 The launcher compares native and WASM summaries. For separate peer snapshots
 set `DEPS` to their native directory. Build a combined release before running
 `entry.mjs` so the production bridge includes those departments.
+
+## Counter placement and risk
+
+After the serve and receive, `style()` distinguishes a blocker, an all-round
+player and an attacker. The match seed selects a style independently of
+skill. Changing ends preserves it. A stretched player or one under scoreboard
+pressure takes less risk. Even an attacker can block a low drive. On a high
+ball, the decision to finish takes account of the remaining clearance as the
+ball falls. The extra pace and placement draws occur only when committing to
+a counter. They can change subsequent random draws within the match.
+
+The opponent estimates lateral drift from its delayed ball track. It also
+estimates the receiver’s movement over eight observation intervals and limits
+the projected shift to 20 cm. It can play behind a moving receiver, jam the
+playing elbow, or take an open wing. If a diagonal is beyond the blade’s
+estimated steering range, the opponent can play down the line. Motor error
+still applies after choosing a target. The steering coefficients approximate
+simulated first bounces. Style frequencies, movement lead and risk weights
+are gameplay assumptions. The [reference ledger](../reference/observations.json)
+provides only a coarse cadence check here, with three live stroke-window
+midpoint gaps equivalent to about 163, 101 and 115 ticks at 240 Hz.
+
+`tactics.cpp` pairs 384 seeds across mirrored feeds, score pressure, different
+stances and receiver motion. `counters.cpp` also plays twelve complete engine
+matches and compares each committed target from stroke three onward with the
+next surface contact. A clean return hits the opposite tabletop first. The
+following measurements compare the same scenarios against `8f98c20`. Longer
+rallies change the number of opportunities.
+
+| Simulated outcome | Baseline | With counter tactics |
+| --- | ---: | ---: |
+| Clean counters | 2,805/3,770 | 3,675/4,615 |
+| Mean absolute lateral error on clean counters | 33.2 cm | 6.7 cm |
+| Correct half when aiming over 10 cm from centre, clean only | 1,898/2,502 | 3,030/3,069 |
+| Same player targets within 10 cm on successive counters in a rally | 723/1,969 | 413/2,809 |
+| Clean fourth stroke after a neutral third ball at tick 395 | 13/128 | 34/128 |
+| Clean fourth stroke after a short serve and drive at tick 460 | 26/128 | 41/128 |
+
+The fourth-stroke rows use separate scripted openings. Many still end early.
+Recheck these samples and the short-return pressure tests after changes to
+contact, movement or the flight model.
 
 ### Cycle 1 · Observation and command path
 

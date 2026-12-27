@@ -25,6 +25,7 @@ struct Intercept {
     float spinCue{};   // apparent kick after bounce, not measured angular velocity
     bool playable{};
     float rise{};      // predicted vertical speed at this intercept, m/s
+    float drift{};     // lateral speed from the same delayed position fit, m/s
 };
 
 class Flight {
@@ -160,6 +161,18 @@ public:
     bool receiving() const { return serverBounce; }
     bool countering() const { return exchange && !serverBounce; }
 
+    // Estimate lateral movement only from delayed observations. A bounce
+    // or a tracking gap may leave too little history for a reliable read.
+    float rivalSpeed() const {
+        if (count < 9) return 0.f;
+        const auto& first = history[count - 9];
+        const auto& last = history[count - 1];
+        const float elapsed = float(last.seconds - first.seconds);
+        if (elapsed <= 0.f || elapsed > .05f) return 0.f;
+        const float speed = (last.rivalX - first.rivalX) / elapsed;
+        return std::abs(speed) <= 4.5f ? speed : 0.f;
+    }
+
     Intercept predict(double now, float contactDepth) const {
         if (count < (sinceBounce == 2 ? 2 : 3) || bounces > 1 || priorDepthSpeed <= 0) return {};
         auto p = history[count - 1].ball;
@@ -201,7 +214,7 @@ public:
             float cost = std::abs(p.z - contactDepth) + .5f * std::abs(p.y - .24f);
             if (cost < bestCost) {
                 bestCost = cost;
-                best = {p, eta, v.z, spinCue, true, v.y};
+                best = {p, eta, v.z, spinCue, true, v.y, v.x};
             }
         }
         return best;
