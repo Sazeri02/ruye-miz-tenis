@@ -7,6 +7,7 @@ import {
   apronOcclusion,
 } from './probe'
 import { broadside } from './broadcast'
+import { floorReflection } from './floorReflection'
 import {
   DirectionalLight,
   HemisphereLight,
@@ -47,6 +48,10 @@ switch (location.hash) {
     break
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
+    break
+  case '#reflection':
+    canvas.dataset.reflection = JSON.stringify(floorReflection(scene, renderer))
+    broadside(camera)
     break
   case '#apron':
     canvas.dataset.apron = JSON.stringify(apronOcclusion(scene, camera, renderer))

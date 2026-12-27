@@ -34,6 +34,7 @@ try {
       'ribbon',
       'thread',
       'ink',
+      'reflection',
       'stripe',
       'apron',
       'shadow',
@@ -68,6 +69,10 @@ try {
       } else if (shot === 'ink') {
         assert.equal(result.samples, 66)
         assert.ok(result.worst > 8)
+      } else if (shot === 'reflection') {
+        assert.ok(result.peak < 255, 'clipped reflection sample')
+        assert.ok(result.paint > 0 && result.bare - result.paint > 8, 'missing matte ink finish')
+        assert.ok(result.plain > 0 && result.polished - result.plain > 15, 'missing footwork polish')
       } else if (shot === 'shadow') {
         assert.deepEqual(result.sort(), ['apron-block-shadow', 'table-frame'])
       } else if (shot === 'stripe') {

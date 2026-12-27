@@ -8,7 +8,7 @@ import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
 import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
-import { sportsFloor } from './floor'
+import { sportsFloor, weldedMat } from './floor'
 import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
@@ -50,6 +50,7 @@ export type Finish =
   | 'hand'
 
 type Shape =
+  | 'rolls'
   | 'blazer'
   | 'RUYE MIZ'
   | 'MIZ'
@@ -75,6 +76,8 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'rolls':
+      return weldedMat()
     case 'blazer':
       return blazer()
     case 'RUYE MIZ':
