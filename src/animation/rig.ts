@@ -1,4 +1,4 @@
-import { Bone, Group, Quaternion, Skeleton, Vector3 } from 'three'
+import { Bone, Group, MathUtils, Quaternion, Skeleton, Vector3 } from 'three'
 import { HZ, type Side, type Snapshot, type StudioEvent } from '../contracts'
 import { Footwork } from './feet'
 import { Limb } from './limb'
@@ -13,9 +13,11 @@ function joint(parent: Bone | Group, name: string, x: number, y: number, z = 0) 
 }
 
 function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
+  // Authored openings for this skinned rig, in degrees. The arm ends
+  // at the palm and includes an 85 mm hand offset in its distal link.
   const solve = leg
-    ? new Limb(Math.hypot(0.031, 0.409, 0.01), Math.hypot(0.019, 0.419, 0.01))
-    : new Limb(Math.hypot(0.08, 0.286, 0.014), Math.hypot(0.038, 0.252, 0.034) + 0.085)
+    ? new Limb(Math.hypot(0.031, 0.409, 0.01), Math.hypot(0.019, 0.419, 0.01), [50, 165])
+    : new Limb(Math.hypot(0.08, 0.286, 0.014), Math.hypot(0.038, 0.252, 0.034) + 0.085, [40, 160])
   const x = (side === 'Right' ? 1 : -1) * (leg ? 0.102 : 0.192)
   const top = joint(parent, side + (leg ? 'Thigh' : 'UpperArm'), x, 0)
   const middle = joint(top, side + (leg ? 'Shin' : 'Forearm'), 0, -solve.upper)
@@ -61,6 +63,7 @@ export class PlayerRig {
   #passed = 0
   #trailing = 0
   #crossLoad = 0
+  readonly #clearance = new Vector3()
   #withdraw = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
@@ -86,10 +89,23 @@ export class PlayerRig {
     const hips = this.hips.position
     const shoulder = this.#shoulder.set(0.192, 0, 0).applyQuaternion(q).add(chest).sub(hips)
     const reach = this.#reach.subVectors(this.gripTarget, hips)
-    const limit = arm.solve.upper + arm.solve.lower - 0.02
     const distance = shoulder.distanceTo(reach)
+    // In blade space, the grip lies below the rubber and the elbow
+    // should pass behind its face. Fold sooner when the shoulder lies
+    // above the grip and approaches the blade plane.
+    const localArm = this.#wrist
+      .subVectors(shoulder, reach)
+      .applyQuaternion(this.#rotation.copy(this.#face).invert())
+    const fold =
+      MathUtils.smoothstep(localArm.y, 0.25, 0.47) *
+      MathUtils.smoothstep(localArm.z, -0.38, -0.1)
+    // Fade the elbow correction on tucked strokes to avoid steering
+    // the forearm into the torso.
+    const steer = fold * MathUtils.smoothstep(distance, 0.42, 0.56)
+    const limit = arm.solve.preferredReach(distance, 0.08 * fold)
     arm.top.position.set(0.192, 0, 0)
-    if (distance <= limit) return
+    if (distance === limit) return steer
+    const compact = distance < limit
     const a = shoulder.length(),
       b = reach.length()
     const allowable = Math.acos(
@@ -113,9 +129,15 @@ export class PlayerRig {
     // crosses the spine axis. Unload through the knees and scapula there.
     const radius = Math.max(0, Math.min(1, (b - 0.115) / 0.24))
     const hinge = radius * radius * (3 - 2 * radius)
-    const bend = Math.max(0, Math.min((0.34 + allowance) * hinge, shoulder.angleTo(reach) - allowable))
+    // Open a cramped follow-through by turning the shoulder away from
+    // the grip. Translating the hand itself would pull it off the handle.
+    const angle = shoulder.angleTo(reach)
+    const bend = compact
+      ? Math.min(0.14, angle, allowable - angle)
+      : Math.min((0.34 + allowance) * hinge, angle - allowable)
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
-    tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
+    if (compact) tilt.invert()
+    tilt.slerp(identity, 1 - Math.max(0, bend) / Math.max(1e-8, tilt.angleTo(identity)))
     chest.sub(hips).applyQuaternion(tilt).add(hips)
     q.premultiply(tilt)
     const local = this.#rotation
@@ -129,8 +151,8 @@ export class PlayerRig {
       .subVectors(this.gripTarget, chest)
       .applyQuaternion(local.copy(q).invert())
       .sub(arm.top.position)
-    const extra = Math.max(0, reach.length() - limit)
-    const slide = Math.min(0.055, extra)
+    const extra = reach.length() - limit
+    const slide = MathUtils.clamp(extra, -0.055, 0.055)
     arm.top.position.addScaledVector(reach.normalize(), slide)
     if (extra > slide) {
       // Load through the knees instead of extending the bones or moving
@@ -144,6 +166,7 @@ export class PlayerRig {
       this.#constrainLegs()
       chest.add(hips)
     }
+    return steer
   }
 
   #constrainLegs() {
@@ -152,7 +175,7 @@ export class PlayerRig {
       this.feet.constrain(
         this.hips.position,
         offset,
-        limb.solve.upper + limb.solve.lower,
+        limb.solve.maxReach,
         Math.sign(limb.top.position.x),
       )
     }
@@ -196,6 +219,7 @@ export class PlayerRig {
     this.#passed = 0
     this.#trailing = 0
     this.#crossLoad = 0
+    this.#clearance.set(0, 0, 0)
     this.#withdraw = 0
     this.#rest = 0
     this.#restUntil = Infinity
@@ -287,11 +311,19 @@ export class PlayerRig {
       this.#trailing = Math.max(this.#trailing, outside * trailing * trailing * (3 - 2 * trailing))
     }
     const reachFactor = Math.min(1, action.forward / 0.6)
-    const chase = reachFactor * reachFactor * (3 - 2 * reachFactor) * this.#passed * this.#trailing
+    // The wrist can already trail the hips before the ball has cleared
+    // the player. Load the racket-side knee and turn the elbow behind
+    // a low blade as it comes back, independently of ball travel.
+    const lane = direction * (player.position.x - player.paddle.x)
+    const lowBlade =
+      MathUtils.smoothstep(-lane, 0.18, 0.52) *
+      (1 - MathUtils.smoothstep(depthGap, 0, 0.43)) *
+      (1 - MathUtils.smoothstep(player.paddle.y, 0.76, 1.04))
+    const chase =
+      Math.max(lowBlade, reachFactor * reachFactor * (3 - 2 * reachFactor) * this.#passed * this.#trailing)
     // Make space ahead of the sternum when the grip crosses the
     // body on a close backhand or cut. Face the loaded shoulder
     // toward the table and carry weight back over the stance.
-    const lane = direction * (player.position.x - player.paddle.x)
     const acrossBody = Math.max(0, Math.min(1, (lane + 0.16) / 0.47))
     const short = Math.max(0, Math.min(1, (0.6 - depthGap) / 0.55))
     const space = acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
@@ -306,6 +338,18 @@ export class PlayerRig {
     // centred instead of shifting it into the path of the blade.
     const freeSide = Math.max(0, Math.min(1, (lane - 0.05) / 0.16))
     const hipRoom = tuck * (1 - freeSide * freeSide * (3 - 2 * freeSide))
+    // On a high backhand the grip can pass directly under the shoulder.
+    // Shift toward the racket side before the elbow has to fold sharply.
+    const highRoom = action.stroke === 'backhand'
+      ? MathUtils.smoothstep(player.paddle.y, 1.08, 1.38) *
+        (1 - MathUtils.smoothstep(Math.abs(lane), 0.16, 0.4)) *
+        (1 - MathUtils.smoothstep(depthGap, 0.16, 0.5))
+      : 0
+    // Keep the immediate clearance cue for the arm. Limit the combined
+    // lateral and rearward pelvic transfer during a fast wrist reversal.
+    const shift = this.#target.set(0.075 * highRoom - 0.12 * hipRoom, 0, 0.09 * tuck).sub(this.#clearance)
+    if (!seek) shift.clampLength(0, 2.4 * dt)
+    this.#clearance.add(shift)
     // A standing forehand can also finish against the shirt. Keep
     // knee compression but shorten the step when the grip is inside.
     const tight = Math.max(0, Math.min(1, (0.49 - depthGap) / 0.27))
@@ -330,17 +374,16 @@ export class PlayerRig {
     const lean =
       0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
     this.hips.position.set(
-      action.shift + 0.035 * drive - 0.12 * hipRoom,
+      action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * tuck,
-    )
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support,
+    ).add(this.#clearance)
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
     const turn = -action.yaw * (1 - 1.22 * room)
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
-    this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, turn * 0.42 + 0.48 * cross, -0.185 * drive - 0.37 * chase, 'YXZ')
     this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2 + 0.25 * cross, 0, 'YXZ')
@@ -367,18 +410,17 @@ export class PlayerRig {
     // the arm to reach full extension produces a discontinuous torso tilt.
     const sink = Math.min(1, Math.max(0, (0.86 - this.gripTarget.y) / 0.58))
     const drop = Math.min(Math.max(0, this.hips.position.y - 0.54), 0.146 * sink)
+    const initial = this.hips.position.y
     this.hips.position.y -= drop
-    chest.y -= drop
     const lateral = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.18) / 0.4))
     const transfer = 0.093 * lateral * lateral * (3 - 2 * lateral)
     this.hips.position.x -= transfer
     chest.x -= transfer
-    if (transfer > 0) {
-      const initial = this.hips.position.y
-      this.#constrainLegs()
-      chest.y += this.hips.position.y - initial
-    }
-    this.#extend(chest, q)
+    // Constrain the loaded stance once. Limiting the hips before the
+    // squat and again afterwards double-counts the drop on a wide step.
+    this.#constrainLegs()
+    chest.y += this.hips.position.y - initial
+    const elbowRoom = this.#extend(chest, q)
     target.subVectors(state.ball.position, player.position)
     target.x *= direction
     target.z *= direction
@@ -410,6 +452,7 @@ export class PlayerRig {
       -1,
       0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase - 2.6 * cross - 1.9 * shorten * preload,
     )
+    this.#pole.add(this.#wrist.set(0, -elbowRoom, -1.4 * elbowRoom).applyQuaternion(face))
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open
     // toward that line slightly ahead of the blade so the guide wrist
