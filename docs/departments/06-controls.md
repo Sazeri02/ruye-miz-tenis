@@ -26,7 +26,22 @@ Optional second argument accepts a full replacement key or button map, gamepad i
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
 Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
 During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
-With more than one controller, a deliberate fresh stick deflection or button press can claim gameplay when the current controller is idle. Set `padIndex` to pin a slot. The UI module separately controls menu navigation.
+
+## Gamepad calibration and recovery
+
+Try `/?padMoveDeadZone=0.20&padAimDeadZone=0.10&padTriggerDeadZone=0.06` if the left stick drifts but the right one is accurate. Raise only the affected control until it rests at zero. These settings last for the current URL. Explicit host settings for the same fields take precedence.
+
+| URL parameter | Host tuning | Range | Default |
+| --- | --- | --- | --- |
+| `padMoveDeadZone` | `padMoveDeadZone` | 0–0.6 | shared `deadZone` (0.14) |
+| `padAimDeadZone` | `padAimDeadZone` | 0–0.6 | shared `deadZone` (0.14) |
+| `padTriggerDeadZone` | `triggerDeadZone` | 0–0.5 | 0.05 |
+
+Stick thresholds use radius, including on remapped axes. The remaining travel still reaches full speed and all four corners. In hold mode, a quick return to neutral within the configured grace (up to 50 ms) can span several reports. The shot keeps the prepared aim and spin. A direction change, renewed pressure or settled adjustment takes precedence. Movement always follows the live stick.
+
+A neutral spare can take over with a deliberate input when the current pad is idle or disappears. The handoff threshold is 0.35 stick radius or 0.4 rescaled trigger pressure, with a lower 0.25 threshold to rearm. A larger configured stick dead zone takes precedence. These are control choices, separate from the [simulated service measurements](../reference/analog.md). Set `padIndex` to pin a slot. Menu navigation is managed separately by the UI.
+
+After interruption, release held controls or centre the affected stick to reuse it. Other controls remain available. A screen-reader status reports availability and held inputs. A supported controller gives one short pulse on the player's paddle contact after a gamepad shot. Use `?controlHaptics=off` or host option `haptics: false` to disable it. Reduced motion also suppresses pulses.
 
 ## Diagnosing late input
 
@@ -43,6 +58,8 @@ Use `readInputTiming(canvas)` from `src/controls` inside the app to read the mos
 After `npm run release`, run `node tests/controls/keyboard.mjs`. It starts a local production preview, checks the keyboard cue through touch attachment and cancellation, then follows a serve, an aimed Drive, an expired Loop and a fresh Block into the real WASM step. The rally probes use controlled event timestamps to test ordering and deadlines. Use the separate latency probe above for unscheduled input.
 
 Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
+
+After `npm run release`, run `node tests/controls/padRecovery.mjs` for a two-controller exercise in the actual exhibition. It checks diagonal movement, slot reuse, blocked access, status messages and pulse timing against native paddle events. Set `CAPTURE` to a path prefix outside the repository for Chromium screenshots. Both the controller and motor are virtual.
 
 On a complete engine build, run `npm run release`, start `npm run preview -- --port 4199`, then run `python tests/controls/entry.py`. Set `CONTROLS_PORT` for another port. Enable any of these checks with a value of 1.
 

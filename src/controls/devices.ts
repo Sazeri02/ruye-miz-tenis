@@ -1,4 +1,5 @@
 import { eventTime } from './eventTime';
+import { paddleFeedback, type HapticPad } from './feedback';
 import { PlayerInput, isShot, type Action } from './input';
 
 export type Bindings = Readonly<Record<string, Action>>;
@@ -84,7 +85,8 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
   };
 }
 
-type Pad = Pick<Gamepad, 'index' | 'id' | 'connected' | 'mapping' | 'axes' | 'buttons'> & { timestamp?: number };
+type Pad = Pick<Gamepad, 'index' | 'id' | 'connected' | 'mapping' | 'axes' | 'buttons'> &
+  HapticPad & { timestamp?: number };
 export type PadAxes = {
   /** Axis indices, ordered horizontal then vertical. Negative indices disable axes. */
   move: readonly [number, number];
@@ -95,108 +97,162 @@ export type PadAxes = {
 
 /** Poll before each step. Ignore already depressed shots on connection/resume. */
 export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayout,
-  index?: number, axes: Partial<PadAxes> = {}) {
-  let current: string | undefined;
-  const idle = new Set<string>();
+  index?: number, axes: Partial<PadAxes> = {}, clock?: Pick<Performance, 'now' | 'timeOrigin'>) {
+  let current: { key: string; device: Pad } | undefined;
+  const feedback = paddleFeedback();
+  let pendingContact = false;
+  let idle = new Set<string>(), nextIdle = new Set<string>();
   let lastPoll = 0;
-  let blockMove = false, blockAim = false, blockLeft = false, blockRight = false;
+  let recovering = false;
   const held = new Set<string>();
+  const blocked = { move: false, aim: false, left: false, right: false, buttons: new Set<string>() };
   // Resolve modifiers, then shots, then any simultaneous cancellation.
   const priority = (action: Action) => action === 'cancel' ? 2 : +isShot(action);
   const bindings = Object.entries(layout).sort(([, a], [, b]) => priority(a) - priority(b));
   const [mx, my] = axes.move ?? [0, 1];
   const [ax, ay] = axes.aim ?? [2, 3];
+  const { padMoveDeadZone, padAimDeadZone } = input.tuning;
   const eligible = (pad: Pad | null): pad is Pad => !!pad?.connected &&
     (pad.mapping === 'standard' || layout !== gamepadLayout) && (index === undefined || pad.index === index);
   const identity = (pad: Pad) => pad.index + ':' + pad.id;
-  const trigger = (pad: Pad, i: number) => {
-    const raw = Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
+  // Use the same button and axis banks for selection and dispatch.
+  const read = (device: Pad) => ({ device, axes: device.axes, buttons: device.buttons });
+  const axis = (value: number) => Number.isFinite(value) ? value : 0;
+  const trigger = (buttons: Pad['buttons'], i: number) => {
+    const raw = Object.hasOwn(layout, i) ? 0 : buttons[i]?.value ?? 0;
     const dead = input.tuning.triggerDeadZone;
-    return raw > dead ? (raw - dead) / (1 - dead) : 0;
+    return Number.isFinite(raw) && raw > dead ? (Math.min(1, raw) - dead) / (1 - dead) : 0;
   };
   // Some accessible controllers report pressure without a digital edge.
   // Handoff and activation must agree on what counts as a fresh press.
-  function pressed(pad: Pad, id: string, wasDown = false) {
-    const button = pad.buttons[Number(id)];
-    return !!button && (button.pressed || button.value > (wasDown ? 0.4 : 0.6));
+  function pressed(buttons: Pad['buttons'], id: string, wasDown = false) {
+    const button = buttons[Number(id)];
+    return !!button && (button.pressed || Number.isFinite(button.value) && button.value > (wasDown ? 0.4 : 0.6));
   }
-  function deliberate(pad: Pad) {
-    const threshold = Math.max(0.35, input.tuning.deadZone);
-    return [mx, my, ax, ay].some(i => Math.abs(pad.axes[i] ?? 0) > threshold) ||
-      [6, 7].some(i => trigger(pad, i) > 0.4) ||
-      bindings.some(([key]) => pressed(pad, key));
+  // A standby pad must settle below the lower thresholds before a second
+  // crossing counts. These thresholds only govern ownership, never live aim.
+  function deliberate({ axes, buttons }: ReturnType<typeof read>, mode: 'owner' | 'settle' | 'claim') {
+    const settling = mode === 'settle';
+    const stick = settling ? 0.25 : 0.35;
+    const pressure = settling ? 0.25 : 0.4;
+    // A menu control still awaiting release cannot lock out a healthy spare.
+    const skip = mode === 'owner' ? blocked : undefined;
+    return (!skip?.move && Math.hypot(axis(axes[mx]), axis(axes[my])) > Math.max(stick, padMoveDeadZone)) ||
+      (!skip?.aim && Math.hypot(axis(axes[ax]), axis(axes[ay])) > Math.max(stick, padAimDeadZone)) ||
+      (!skip?.left && trigger(buttons, 6) > pressure) ||
+      (!skip?.right && trigger(buttons, 7) > pressure) ||
+      bindings.some(([key]) => !skip?.buttons.has(key) && pressed(buttons, key, settling));
+  }
+  function releaseOwner() {
+    if (current === undefined) return;
+    input.cancel('gamepad');
+    pendingContact = false;
+    feedback.stop();
+    current = undefined;
+    recovering = true;
+    blocked.move = blocked.aim = blocked.left = blocked.right = false;
+    held.clear();
+    blocked.buttons.clear();
   }
   function cancel() {
     idle.clear();
-    if (current !== undefined) input.cancel('gamepad');
-    current = undefined;
+    nextIdle.clear();
+    releaseOwner();
     lastPoll = 0;
-    blockMove = blockAim = blockLeft = blockRight = false;
-    held.clear();
   }
   // A replacement can reuse both the slot and model ID between two polls.
   // Invalidate just the disconnected slot as soon as the browser reports it.
   function disconnect(slot: number) {
     const prefix = slot + ':';
-    if (current?.startsWith(prefix)) return cancel();
+    if (current?.key.startsWith(prefix)) releaseOwner();
     for (const key of idle) if (key.startsWith(prefix)) idle.delete(key);
   }
   function poll(pads: readonly (Pad | null)[], time: number, resuming = false) {
-    let pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
-    if (!pad) return cancel();
-    let switched = false;
-    if (index === undefined && pads.some(p => eligible(p) && p !== pad)) {
-      // Require a fresh neutral-to-active transition, never a held button on
-      // connection. Finish the current player's button release before handoff.
-      if (current && !resuming && !held.size && !deliberate(pad)) {
-        const next = pads.find(p => eligible(p) && p !== pad && idle.has(identity(p)) && deliberate(p));
-        if (next) {
-          pad = next;
-          switched = true;
+    if (!Number.isFinite(time) || time < lastPoll) return;
+    if (resuming) cancel();
+    const owner = pads.find(p => eligible(p) && identity(p) === current?.key);
+    const first = owner ?? pads.find(eligible);
+    if (!first) return cancel();
+    const initial = read(first);
+    let handoff: typeof initial | undefined;
+    const multiple = index === undefined && pads.some(p => eligible(p) && p !== first);
+    if (multiple || idle.size) {
+      // A surviving spare may have a genuine edge on the very poll the
+      // owner vanishes. A newly seen or already held spare cannot claim it.
+      const available = !owner || (!held.size && !deliberate(initial, 'owner'));
+      for (const p of pads) {
+        if (!eligible(p)) continue;
+        const key = identity(p);
+        const armed = idle.has(key);
+        const reading = p === first ? initial : read(p);
+        if (!deliberate(reading, armed ? 'claim' : 'settle')) {
+          if (multiple) nextIdle.add(key);
+        } else if (armed && available && p !== owner && !handoff) {
+          handoff = reading;
         }
       }
       idle.clear();
-      for (const p of pads) if (eligible(p) && !deliberate(p)) idle.add(identity(p));
-    } else idle.clear();
-    const key = identity(pad);
-    const connected = current !== key && !switched;
-    if (current !== key) {
-      if (current !== undefined) input.cancel('gamepad');
-      current = key;
-      held.clear();
-      lastPoll = 0;
-      blockMove = blockAim = blockLeft = blockRight = false;
+      const previous = idle;
+      idle = nextIdle;
+      nextIdle = previous;
     }
-    // A controller timestamp describes the latest reading. A changed button can
-    // only be newer than the previous poll. Fall back on clocks that do not advance.
-    const stamp = pad.timestamp ?? 0;
+    const { device: pad, axes: values, buttons } = handoff ?? initial;
+    const key = identity(pad);
+    const connected = current?.key !== key && !handoff;
+    if (current?.key !== key) {
+      releaseOwner();
+      current = { key, device: pad };
+    } else current.device = pad;
+    // Preserve immediate stick input on first discovery. After a loss,
+    // each already-held control must rearm independently, just as on resume.
+    const rearm = resuming || (connected && recovering);
+    recovering = false;
+    // A handoff is also a transition since the last poll. Do not backdate
+    // the new owner's press to a stale timestamp from before that observation.
+    const raw = pad.timestamp ?? 0;
+    const stamp = clock && raw > time ? Math.min(time, eventTime(raw, clock, time)) : raw;
     const observed = stamp > lastPoll && stamp <= time ? stamp : time;
     lastPoll = time;
-    const move = { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) };
-    const aim = { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) };
-    const left = trigger(pad, 6), right = trigger(pad, 7);
-    // A held menu stick can otherwise make the athlete take an unintended step.
-    // Neutralize only the controls active at dismissal, leaving the others usable.
-    const dead = input.tuning.deadZone;
-    blockMove = (resuming || blockMove) && Math.hypot(move.x, move.y) > dead;
-    blockAim = (resuming || blockAim) && Math.hypot(aim.x, aim.y) > dead;
+    const move = { x: axis(values[mx]), y: axis(values[my]) * (axes.invertMoveY ? 1 : -1) };
+    const aim = { x: axis(values[ax]), y: axis(values[ay]) * (axes.invertAimY ? 1 : -1) };
+    const left = trigger(buttons, 6), right = trigger(buttons, 7);
+    blocked.move = (rearm || blocked.move) && Math.hypot(move.x, move.y) > padMoveDeadZone;
+    blocked.aim = (rearm || blocked.aim) && Math.hypot(aim.x, aim.y) > padAimDeadZone;
     // Equal trigger pressure still represents two held controls.
-    blockLeft = (resuming || blockLeft) && left > 0;
-    blockRight = (resuming || blockRight) && right > 0;
-    const trim = (blockRight ? 0 : right) - (blockLeft ? 0 : left);
-    if (blockMove) move.x = move.y = 0;
-    if (blockAim) aim.x = aim.y = 0;
+    blocked.left = (rearm || blocked.left) && left > 0;
+    blocked.right = (rearm || blocked.right) && right > 0;
+    const trim = (blocked.right ? 0 : right) - (blocked.left ? 0 : left);
+    if (blocked.move) move.x = move.y = 0;
+    if (blocked.aim) aim.x = aim.y = 0;
     input.analog('gamepad', move, aim, trim, observed);
     for (const [id, action] of bindings) {
+      if (blocked.buttons.size && blocked.buttons.has(id)) {
+        if (!pressed(buttons, id, true)) blocked.buttons.delete(id);
+        continue;
+      }
       const wasDown = held.has(id);
-      const down = pressed(pad, id, wasDown);
+      const down = pressed(buttons, id, wasDown);
       if (wasDown === down) continue;
+      if (down && (rearm || (connected && (isShot(action) || action === 'cancel')))) {
+        blocked.buttons.add(id);
+        continue;
+      }
       if (down) held.add(id);
       else held.delete(id);
-      if (!resuming && (!connected || (!isShot(action) && action !== 'cancel'))) {
-        input.button('gamepad', id, action, down, observed, time);
-      }
+      input.button('gamepad', id, action, down, observed, time);
     }
   }
-  return { poll, cancel, disconnect };
+  function status(): 'disconnected' | 'held' | 'ready' {
+    if (!current) return 'disconnected';
+    return blocked.move || blocked.aim || blocked.left || blocked.right || blocked.buttons.size ? 'held' : 'ready';
+  }
+  function armFeedback(fromPad: boolean) {
+    pendingContact = fromPad && !!current;
+  }
+  function contact(speed: number) {
+    if (!pendingContact) return;
+    pendingContact = false;
+    if (current?.device.connected) feedback.play(current.device, speed);
+  }
+  return { poll, cancel, disconnect, status, armFeedback, contact };
 }

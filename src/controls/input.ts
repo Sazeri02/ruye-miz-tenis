@@ -13,6 +13,9 @@ export interface Tuning {
   /** Retain a released direction for one stroke, never for movement. */
   aimHoldMs: number;
   deadZone: number;
+  /** Independent gamepad calibration. Both default to the shared radial dead zone. */
+  padMoveDeadZone?: number;
+  padAimDeadZone?: number;
   triggerDeadZone: number;
   response: number;
   /** Maximum age of a strike while waiting for the next simulation step. */
@@ -32,14 +35,17 @@ export const defaults: Readonly<Tuning> = Object.freeze({
 const clamp = (v: number, min = -1, max = 1) =>
   Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min <= 0 ? 0 : min;
 
-export function settings(options: Partial<Tuning> = {}): Tuning {
+export function settings(options: Partial<Tuning> = {}): Required<Tuning> {
   const t = { ...defaults, ...options };
+  const deadZone = clamp(t.deadZone, 0, 0.6);
   return {
     margin: clamp(t.margin, 0, 0.5),
     aimHoldMs: clamp(t.aimHoldMs, 0, 1500),
     depthPower: clamp(t.depthPower, 0, 0.5),
     triggerDeadZone: clamp(t.triggerDeadZone, 0, 0.5),
-    deadZone: clamp(t.deadZone, 0, 0.6),
+    deadZone,
+    padMoveDeadZone: clamp(t.padMoveDeadZone ?? deadZone, 0, 0.6),
+    padAimDeadZone: clamp(t.padAimDeadZone ?? deadZone, 0, 0.6),
     response: clamp(t.response, 0.5, 3),
     bufferMs: clamp(t.bufferMs, 0, 150),
     serveBufferMs: clamp(t.serveBufferMs, 0, 400),
@@ -49,18 +55,18 @@ export function settings(options: Partial<Tuning> = {}): Tuning {
   };
 }
 
-export function shapeStick(x: number, y: number, tuning = defaults): Stick {
+export function shapeStick(x: number, y: number, tuning = defaults, deadZone = tuning.deadZone): Stick {
   x = clamp(x);
   y = clamp(y);
   const length = Math.hypot(x, y);
-  if (length <= tuning.deadZone) return { x: 0, y: 0 };
-  const gain = ((Math.min(1, length) - tuning.deadZone) / (1 - tuning.deadZone)) ** tuning.response / length;
+  if (length <= deadZone) return { x: 0, y: 0 };
+  const gain = ((Math.min(1, length) - deadZone) / (1 - deadZone)) ** tuning.response / length;
   return { x: x ? x * gain : 0, y: y ? y * gain : 0 };
 }
 
 /** Project the stick rim onto the rectangular set of reachable table targets. */
-export function shapeAim(x: number, y: number, tuning = defaults): Stick {
-  const stick = shapeStick(x, y, tuning);
+export function shapeAim(x: number, y: number, tuning = defaults, deadZone = tuning.deadZone): Stick {
+  const stick = shapeStick(x, y, tuning, deadZone);
   const peak = Math.max(Math.abs(stick.x), Math.abs(stick.y));
   if (!peak) return stick;
   const radius = Math.hypot(stick.x, stick.y);
@@ -80,6 +86,7 @@ function returning(from: Stick, to: Stick) {
 const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
   spring: null as null | { time: number; start: Stick; aim: Stick },
+  trimSpring: null as null | { time: number; trim: number },
   mx: 0, my: 0, ax: 0, ay: 0, usedAim: false, usedTrim: false, peakTrim: 0,
 });
 const directions: readonly Action[] = ['deep', 'short', 'aimLeft', 'aimRight'];
@@ -122,7 +129,7 @@ function strongest(a: Stick, b: Stick): Stick {
 
 /** One active backswing and at most one pending strike per player. */
 export class PlayerInput {
-  readonly tuning: Readonly<Tuning>;
+  readonly tuning: Readonly<Required<Tuning>>;
   private devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
   private counters: InputMetrics = { delivered: 0, expired: 0, superseded: 0, lastAgeMs: 0, maxAgeMs: 0 };
   /** Event-to-poll timings, excluding engine and display latency. */
@@ -173,35 +180,44 @@ export class PlayerInput {
     return this.tuning.aimHoldMs > 0 && (this.tuning.trigger === 'press' || this.active?.source === source);
   }
 
+  // A short return to neutral can span several physical reports. In hold
+  // mode the gesture must belong to this backswing, never a previous one.
+  private quickReturn(start: number, end: number) {
+    if (this.tuning.trigger === 'press') return end - start <= 50;
+    return this.active?.source === 'gamepad' && start >= this.active.start &&
+      end - start <= Math.min(50, this.tuning.aimHoldMs);
+  }
+
   analog(source: Source, move: Stick, aim: Stick, trim = 0, observed?: number) {
     const device = this.devices[source];
     // Physical devices often report identical readings on several simulation ticks.
     if (device.mx !== move.x || device.my !== move.y) {
       device.mx = move.x;
       device.my = move.y;
-      device.move = shapeStick(move.x, move.y, this.tuning);
+      const dead = source === 'gamepad' ? this.tuning.padMoveDeadZone : this.tuning.deadZone;
+      device.move = shapeStick(move.x, move.y, this.tuning, dead);
       this.axes = null;
     }
     if (device.ax !== aim.x || device.ay !== aim.y) {
       device.ax = aim.x;
       device.ay = aim.y;
-      const next = shapeAim(aim.x, aim.y, this.tuning);
+      const dead = source === 'gamepad' ? this.tuning.padAimDeadZone : this.tuning.deadZone;
+      const next = shapeAim(aim.x, aim.y, this.tuning, dead);
       if (source === 'gamepad' && observed !== undefined && this.tuning.aimHoldMs) {
         if (next.x || next.y) {
           if (!device.aim.x && !device.aim.y) device.usedAim = false;
-          if (this.tuning.trigger === 'press') {
-            if (returning(device.aim, next) &&
-                (!device.spring || returning(device.spring.start, next))) {
-              device.spring ??= { time: observed, start: device.aim, aim: this.controls().aim };
-            } else device.spring = null;
-          }
+          if (device.spring && !this.quickReturn(device.spring.time, observed)) device.spring = null;
+          if ((this.tuning.trigger === 'press' || this.active?.source === source) &&
+              returning(device.aim, next) && (!device.spring || returning(device.spring.start, next))) {
+            device.spring ??= { time: observed, start: device.aim, aim: this.controls().aim };
+          } else device.spring = null;
           if (this.releasedAim?.source === source) this.releasedAim = null;
         } else {
           if (!device.usedAim && (device.aim.x || device.aim.y)) {
             // Retain the target before a brief spring return, but let a
             // smaller deliberate hold take precedence when the user settles.
             const peak = device.spring;
-            const target = peak && observed - peak.time <= 50 ? peak.aim : this.controls().aim;
+            const target = peak && this.quickReturn(peak.time, observed) ? peak.aim : this.controls().aim;
             this.releasedAim = { source, time: observed, aim: target };
           }
           device.spring = null;
@@ -215,12 +231,20 @@ export class PlayerInput {
       if (source === 'gamepad' && observed !== undefined) {
         if (trim) {
           this.releasedTrim = null;
+          if (this.tuning.trigger === 'release' && this.active?.source === source &&
+              device.trim * trim > 0 && Math.abs(trim) < Math.abs(device.trim)) {
+            if (!device.trimSpring || !this.quickReturn(device.trimSpring.time, observed)) {
+              device.trimSpring = { time: observed, trim: device.trim };
+            }
+          } else device.trimSpring = null;
           if (device.trim * trim <= 0) {
             device.usedTrim = false;
             device.peakTrim = trim;
           } else if (Math.abs(trim) > Math.abs(device.peakTrim)) device.peakTrim = trim;
         } else if (device.trim && !device.usedTrim && this.rememberSpin(source)) {
-          const value = this.tuning.trigger === 'press' ? device.peakTrim : device.trim;
+          const peak = device.trimSpring;
+          const value = this.tuning.trigger === 'press' ? device.peakTrim :
+            peak && this.quickReturn(peak.time, observed) ? peak.trim : device.trim;
           this.releasedTrim = { source, time: observed, trim: value };
         }
       }
@@ -264,7 +288,10 @@ export class PlayerInput {
       this.decisionAt = time;
       const stroke = { source, id, shot: action, start: time };
       if (this.tuning.trigger === 'press') this.commit(stroke, time, received);
-      else this.active = stroke;
+      else {
+        device.spring = device.trimSpring = null;
+        this.active = stroke;
+      }
     } else {
       // Preserve the full chord on its first release, including diagonals.
       const affectsAim = directions.includes(action) ||

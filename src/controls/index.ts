@@ -15,6 +15,8 @@ export interface ControlOptions {
   keys?: Bindings;
   buttons?: Bindings;
   padIndex?: number;
+  /** Disable contact pulses even when the controller supports dual rumble. */
+  haptics?: boolean;
   axes?: Partial<PadAxes>;
   touch?: 'auto' | 'always' | 'never';
   leftHanded?: boolean;
@@ -24,14 +26,26 @@ export interface ControlsModule extends StudioModule {
   metrics(): Readonly<InputMetrics>;
 }
 
-/** Direct links for players who need one-handed input before they can open a menu. */
+/** Direct links for one-handed input and controller calibration before opening a menu. */
 export function controlOptions(search: string, options: ControlOptions = {}): ControlOptions {
   const params = new URLSearchParams(search);
   const tap = params.get('controlMode') === 'tap' && options.tuning?.trigger !== 'release';
+  let tuning = tap ? { trigger: 'press' as const, aimHoldMs: 1000, ...options.tuning } : options.tuning;
+  for (const [name, key, max] of [
+    ['padMoveDeadZone', 'padMoveDeadZone', .6],
+    ['padAimDeadZone', 'padAimDeadZone', .6],
+    ['padTriggerDeadZone', 'triggerDeadZone', .5],
+  ] as const) {
+    const value = params.get(name);
+    if (tuning?.[key] === undefined && value && /^(?:0|0?\.\d+)$/.test(value) && Number(value) <= max) {
+      tuning = { ...tuning, [key]: Number(value) };
+    }
+  }
   return {
+    ...(params.get('controlHaptics') === 'off' ? { haptics: false } : {}),
     ...options,
     leftHanded: options.leftHanded ?? params.get('controlHand') === 'left',
-    tuning: tap ? { trigger: 'press', aimHoldMs: 1000, ...options.tuning } : options.tuning,
+    tuning,
   };
 }
 
@@ -50,7 +64,25 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
   const player = new PlayerInput(options.tuning);
   const cue = mountKeyboardCue(ctx.root, player);
   const keyboard = bindKeys(player, win, options.keys, cue.onStrokeChange);
-  const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
+  const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes, win.performance);
+  const reducedMotion = win.matchMedia?.('(prefers-reduced-motion: reduce)');
+  // Leave the broadcast and score announcements alone. Only announce
+  // physical changes observed by the reader, never our own pause/clear.
+  const notice = doc.createElement('span');
+  notice.setAttribute('role', 'status');
+  notice.setAttribute('aria-label', 'Controller');
+  notice.setAttribute('aria-atomic', 'true');
+  notice.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:1px;' +
+    'overflow:hidden;clip-path:inset(50%);pointer-events:none';
+  ctx.root.append(notice);
+  let previousStatus = pad.status();
+  function reportPad() {
+    const status = pad.status();
+    if (status === previousStatus) return;
+    previousStatus = status;
+    notice.textContent = status === 'held' ? 'Release held buttons and triggers. Centre the sticks.' :
+      status === 'ready' ? 'Controller ready.' : 'Controller unavailable.';
+  }
   const coarse = options.touch === 'always' || options.touch === 'never'
     ? null : win.matchMedia('(any-pointer: coarse)');
   const host = doc.createElement('div');
@@ -93,9 +125,20 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
     touch?.cancel();
     player.resume(win.performance.now());
   }
-  function pollPad(now: number, resuming = false) {
-    try { pad.poll(win.navigator.getGamepads?.() ?? [], now, resuming); }
-    catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
+  function pollPad(resuming = false) {
+    let now: number;
+    try {
+      const devices = win.navigator.getGamepads?.() ?? [];
+      // A reading may arrive while the browser is retrieving the devices.
+      now = win.performance.now();
+      pad.poll(devices, now, resuming);
+    } catch {
+      // Gamepad access can be blocked or interrupted during device changes.
+      pad.cancel();
+      now = win.performance.now();
+    }
+    reportPad();
+    return now;
   }
   function refresh() {
     if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
@@ -105,7 +148,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
     keyboard.setEnabled(enabled);
     host.hidden = !enabled;
     clear();
-    if (enabled) pollPad(win.performance.now(), true);
+    if (enabled) pollPad(true);
   }
   // The menu can continue polling the same controller, even with the simulation paused.
   function trackModal() {
@@ -135,12 +178,21 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       if (disposed) return;
       if (state.tick < lastTick) clear();
       lastTick = state.tick;
-      const now = win.performance.now();
       playing = state.phase === 'ready' || state.phase === 'rally';
       refresh();
       syncShots(allowedShots(state));
-      if (enabled) pollPad(now);
-      Object.assign(command, commandFor(player.sample(now, cue.onDecision), state));
+      const now = enabled ? pollPad() : win.performance.now();
+      const intent = player.sample(now, cue.onDecision);
+      Object.assign(command, commandFor(intent, state));
+      if (command.swing || command.serve) pad.armFeedback(intent.strike?.source === 'gamepad');
+    },
+    event(event) {
+      if (disposed || !enabled) return;
+      // Only a confirmed near-side paddle contact should reach the motor.
+      if (event.kind === 'paddle' && event.side === 0) {
+        if (options.haptics === false || reducedMotion?.matches) pad.armFeedback(false);
+        else pad.contact(event.speed);
+      } else if (event.kind === 'let' || event.kind === 'point') pad.armFeedback(false);
     },
     frame(state) {
       // Input events between renders must use the latest post-step phase.
@@ -164,6 +216,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       keyboard.dispose();
       cue.dispose();
       pad.cancel();
+      notice.remove();
       touch?.dispose();
       host.remove();
     },
