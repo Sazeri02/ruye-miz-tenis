@@ -1,3 +1,4 @@
+import { applyTailoring } from './textile';
 import { combTwist } from './groom';
 import { trackHead, portraitVertex } from './portrait';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
@@ -187,6 +188,7 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
       #endif
     `);
   };
+  applyTailoring(material);
 }
 
 // Preserve combed vertex tangents. On older meshes transport the bind-pose

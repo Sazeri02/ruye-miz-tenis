@@ -145,6 +145,40 @@ function paintBallRow(color: Uint8Array, relief: Uint8Array, width: number, y: n
   }
 }
 
+// A half-tile shift exchanges the two dye samples. Reuse their difference
+// with opposite signs so the mean stays neutral regardless of the seed.
+function paintKnitRow(color: Uint8Array, relief: Uint8Array, size: number, y: number, v: number,
+                      seed: number, patchAt: ReturnType<typeof gridField>, yarnAt: ReturnType<typeof gridField>) {
+  const span = size % 2 ? size : size / 2;
+  for (let x = 0; x < span; x++) {
+    const u = (x + 0.5) / size;
+    const opposite = u < 0.5 ? u + 0.5 : u - 0.5;
+    const slub = patchAt(u, v) - patchAt(opposite, v);
+    const yarn = yarnAt(u, v) - yarnAt(opposite, v);
+    for (let i = x; i < size; i += span) {
+      const sign = i === x ? 1 : -1;
+      const index = y * size + i;
+      const grain = noise(i, y, seed) - 0.5;
+      // 16 wales × 21 courses per 42 mm cloth tile. The legs spread
+      // as each loop rises, then tuck underneath the next course.
+      const column = 16 * u + sign * 0.1 * slub;
+      const offset = Math.abs(column - Math.round(column));
+      const row = tau * (21 * v + sign * 0.085 * yarn);
+      const crossing = 0.5 + 0.5 * Math.cos(row);
+      const radius = 0.25 - 0.115 * Math.sin(row);
+      const strand = 1 - ramp(0.025, 0.221, Math.abs(offset - radius));
+      const loop = strand * (1 - 0.43 * crossing);
+      const height = 0.67 * loop - 0.25 - 0.08 * crossing + 0.13 * grain;
+      const value = 234.7 + 35 * height + sign * (11 * slub + 13 * yarn);
+      const rough = 0.955 - 0.17 * loop + 0.024 * grain - sign * 0.05 * yarn;
+      color[4 * index] = color[4 * index + 1] = color[4 * index + 2] = byte(value);
+      color[4 * index + 3] = 255;
+      relief[2 * index] = byte(255 * (height + 0.5));
+      relief[2 * index + 1] = byte(255 * rough);
+    }
+  }
+}
+
 /** Yields between short row groups, before creating any Three resources. */
 export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number],
                              projected = false, existingRelief?: DataTexture | null) {
@@ -184,6 +218,10 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
       paintBallRow(color, relief, width, y, v, seed);
       continue;
     }
+    if (kind === 'textile') {
+      paintKnitRow(color, relief, size, y, v, seed, patchAt!, yarnAt!);
+      continue;
+    }
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width, i = (y * width + x) * 4;
       const grain = noise(x, y, seed) - 0.5;
@@ -218,24 +256,6 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           warmth = 8 * ring + 5 * vessel;
           height = 0.45 * fiber - 0.12 * ring - 0.17 * vessel;
           rough = 0.86 - fiber * 0.16 + 0.06 * vessel;
-          break;
-        }
-        case 'textile': {
-          // Jersey knit: paired angled yarn legs meet in a shallow V. The
-          // exposed yarn crown is smoother and lighter than the interlock.
-          const column = 16 * u + 0.09 * patch;
-          const offset = column - Math.round(column);
-          const row = 21 * v - 0.82 * Math.abs(offset) + 0.06 * patch;
-          const crown = 0.5 + 0.5 * Math.cos(tau * row);
-          const rib = Math.pow(Math.sin(tau * column), 2);
-          const loop = Math.sqrt(rib) * (0.35 + 0.65 * crown);
-          const interlock = (1 - rib) * (1 - crown);
-          height = 0.56 * loop - 0.23 * interlock - 0.16 + 0.14 * grain;
-          // Closely spaced loops merge at a reaction-camera distance. A
-          // slower variation in yarn dye survives a few levels of filtering.
-          const yarn = yarnAt!(u, v) - 0.5;
-          value = 230 + 54 * height + 18 * patch + 18 * yarn;
-          rough = 0.96 - 0.16 * loop + 0.035 * grain - 0.04 * yarn;
           break;
         }
         case 'rubber': {

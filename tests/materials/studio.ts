@@ -150,7 +150,12 @@ if (shot === 'impact') {
   }, aspect);
   else rig.frame({shot: 'sideline', subjects: state.players, ball: state.ball.position}, aspect);
   // A fixed subfrustum keeps the earlier still comparisons repeatable.
-  if (shot === 'reaction' && params.has('detail')) {
+  // Inspect the actual folded trim in a 960 × 540 window of the same 4K lens.
+  if (shot === 'reaction' && params.has('kit')) {
+    camera.setViewOffset(3840, 2160, (side ? 544 : 422) * 4 - 480, 342 * 4 - 270, 960, 540);
+  } else if (shot === 'contact' && params.has('kit')) {
+    camera.setViewOffset(3840, 2160, 263 * 4 - 480, 401 * 4 - 270, 960, 540);
+  } else if (shot === 'reaction' && params.has('detail')) {
     camera.setViewOffset(3840, 2160, (side ? 522 : 446) * 4 - 480, 228 * 4 - 270, 960, 540);
   }
 }
