@@ -6,6 +6,7 @@ import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
+import { glazing, grabRail, terraceSection } from './terrace'
 import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
@@ -55,6 +56,10 @@ type Shape =
   | 'MIZ'
   | 'RUYE'
   | 'digit'
+  | 'pane'
+  | 'grab'
+  | 'terrace'
+  | 'nosing'
   | 'seat'
   | 'tape'
   | 'screw'
@@ -83,6 +88,13 @@ function makeGeometry(shape: Shape): BufferGeometry {
       return channelLetters(shape)
     case 'digit':
       return digit()
+    case 'pane':
+      return glazing()
+    case 'grab':
+      return grabRail()
+    case 'terrace':
+    case 'nosing':
+      return terraceSection(shape)
     case 'seat':
       return bucketSeat()
     case 'tape':
