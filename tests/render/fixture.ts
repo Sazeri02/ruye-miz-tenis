@@ -298,3 +298,18 @@ export function rotateProbe(mode: 'original' | 'rotated' | 'fresh') {
   }
   return trace;
 }
+
+// The lens probe holds geometry and lighting fixed while the real director
+// changes camera pose between submissions. Keep broadcast optional here.
+export function lensProbe(tick: number, poseCamera: (camera: PerspectiveCamera, position: Vector3) => void,
+    options: RenderOptions, still = false) {
+  stack.configure({ ...options, temporal: still });
+  pose.tick = tick;
+  stack.frame?.(pose, 1 / 60, 0);
+  poseCamera(camera, ball.position);
+  for (let i = 0; i < (still ? 8 : 1); ++i) stack.present(still ? 'lens' : undefined);
+  const p = ball.position.clone().project(camera);
+  const depth = -ball.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  const radius = TABLE.ballRadius * canvas.height * camera.projectionMatrix.elements[5] / (2 * depth);
+  return { ...stack.stats(), x: (p.x + 1) * canvas.width / 2, y: (p.y + 1) * canvas.height / 2, radius };
+}

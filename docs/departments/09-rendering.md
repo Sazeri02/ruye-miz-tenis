@@ -20,6 +20,16 @@ For supersampling on a low-density display, try `?render=medium&renderDpr=1.5` o
 
 To apply an external performance budget, use `configure({ maxDpr, maxPixels })`. The attachment budget and hardware caps still apply. No automatic GPU tier guessing. For paused analysis, call `configure({ temporal: true })` and `present(stillId)` for each stationary frame. Change the ID when changing the scene. Use plain `present()` on the first live frame. Both glare and live smoothing can be disabled by setting their values to zero.
 
+### Broadcast focus and camera motion
+
+Use `?render=high` in a match. For a comparison, use `?render=high&renderLens=0` or `configure({ broadcastLens: false })`. The director supplies the subject distance in `camera.focus` and names each angle in `camera.userData.broadcastShot`. The presenter also needs the frame hook’s ball position. Low, medium and standalone calibration cameras keep their existing paths.
+
+The [reference ledger](../reference/observations.json) records a 31–32% broadside table width at 640 × 360. That projects a 40 mm ball to roughly three pixels at table depth. The virtual 28 mm entrance pupil, 1/320 s exposure (1/800 s for a contact insert) and 2.4-pixel travel limit are tuning choices. VFX still owns the ball’s shutter. The lens protects the projected sphere and its possible exposure fringes, including on a scaled drawing buffer.
+
+A single 3 × 3 filter combines defocus and camera travel in linear light. It uses the existing depth resolve and skips samples across depth edges. Camera motion comes from reprojecting the current surface through the last presented camera, so it cannot track individual limbs. Cuts, discontinuities, holds and reduced motion suppress the sweep. Each paused AA sample resolves focus against its own depth. A `no-depth` fallback disables both lens effects and contact shading until context restoration.
+
+Run `node tests/render/lens.mjs` for sideline, insert, pan, tilt, pause, reduced motion, resolution, tier and depth-fallback checks. Set `CAPTURE` to a private path prefix outside the checkout for paired Chromium renders.
+
 ### Live rendering and glare calibration
 
 On high quality, `smoothing` weights a spatial filter on the current frame. Near-white highlights retain extra contrast. During reduced-resolution presentation compensation assumes bilinear browser scaling. Set `smoothing: 0` to compare raw live edges. Locked eight-sample frames bypass that filter.
