@@ -9,6 +9,8 @@ export interface EffectsFrame {
   /** Monotonic simulation seconds. A backwards seek clears transient effects. */
   time: number;
   ball?: Motion;
+  /** Zero holds a sharp impact. One exposes the entire trailing half. */
+  shutterRelease?: number;
   players?: Snapshot['players'];
   /** Optional previous native pose, exactly one tick prior. */
   preceding?: Snapshot['players'];
@@ -99,7 +101,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     const exposureHeight = frame.height
       ? Math.max(frame.height, Math.min(frame.height * 1.6, frame.displayHeight ?? 0))
       : frame.height;
-    exposure.update(ball, playbackRate, frame.camera, exposureHeight, time, frame.players, frame.preceding);
+    exposure.update(ball, playbackRate, frame.camera, exposureHeight, time, frame.players, frame.preceding, frame.shutterRelease);
     if (lowPower) {
       sweat.reset();
       shoe.reset();

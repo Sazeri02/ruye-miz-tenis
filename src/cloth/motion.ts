@@ -1,5 +1,7 @@
 import { Matrix4, Mesh, SkinnedMesh, Vector3 } from 'three'
 
+export type LimbLoads = { left: Vector3, right: Vector3 }
+
 /**
  * Difference affine transforms, then rotate the acceleration back to bind
  * space. Evaluating this field at a rest point includes angular motion
@@ -61,7 +63,7 @@ function tracker(mesh: Mesh, joint: number) {
   return { advance, reset, field, pose, shift, get rotated() { return rotated } }
 }
 
-export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mobility: Float32Array) {
+export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mobility: Float32Array, shorts = false) {
   const trackers = new Map<number, ReturnType<typeof tracker>>()
   const drivers: { field: Float64Array, i: number, w: number }[] = []
   const accelerations = new Float32Array(rest.length)
@@ -91,37 +93,39 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mo
   function joint(name: string, reference = false) {
     if (!(mesh instanceof SkinnedMesh)) return
     const index = mesh.skeleton.bones.findIndex(b => b.name.toLowerCase() === name)
-    // A panel can be entirely weighted to the arms. Its chest frame
-    // still supplies the reference for relative shoulder movement.
+    // A fully weighted panel still needs a parent reference for the joint.
     if (reference && index >= 0 && !trackers.has(index)) trackers.set(index, tracker(mesh,index))
     return trackers.get(index)?.pose
   }
-  const left = joint('leftupperarm'), right = joint('rightupperarm')
-  const hips = joint('hips'), chest = joint('chest', !!(left || right))
-  const arms = { left: new Vector3(), right: new Vector3() }
+  const left = joint(shorts ? 'leftupperleg' : 'leftupperarm')
+  const right = joint(shorts ? 'rightupperleg' : 'rightupperarm')
+  const hips = joint('hips', shorts && !!(left || right))
+  const chest = shorts ? undefined : joint('chest', !!(left || right))
+  const reference = shorts ? hips : chest
+  const limbs = { left: new Vector3(), right: new Vector3() }
   const relative = new Matrix4()
-  const chestInverse = new Matrix4()
-  function armFold(arm: Matrix4 | undefined, output: Vector3) {
-    if (!arm) return
-    relative.multiplyMatrices(chestInverse, arm)
-    // Image of each radial arm direction projected up the chest.
-    // Positive projection shortens that side of the sleeve cap.
+  const inverse = new Matrix4()
+  function limbFold(limb: Matrix4 | undefined, output: Vector3) {
+    if (!limb) return
+    relative.multiplyMatrices(inverse, limb)
+    // A radial direction pointing up in the parent frame shortens that
+    // side of the panel. The skew part measures signed axial twist and
+    // stays continuous through a half turn.
     const e = relative.elements
-    // The skew part about Y measures signed axial twist, weighted
-    // by alignment. It stays continuous through a half turn.
     output.set(e[1], 0.5 * (e[8] - e[2]), e[9])
   }
   function measureBend() {
-    if (!chest) return
-    if (left || right) {
-      chestInverse.copy(chest).invert()
-      armFold(left, arms.left)
-      armFold(right, arms.right)
+    if (reference && (left || right)) {
+      inverse.copy(reference).invert()
+      limbFold(left, limbs.left)
+      limbFold(right, limbs.right)
     }
-    if (!hips) return
+    if (!hips || !chest) return
     relative.copy(hips).invert().multiply(chest)
     const e = relative.elements
-    bend.set(e[4], e[2], e[6])
+    // Both off-axis terms carry the same component from a diagonal
+    // lean. Subtract them so a pure bend does not wind the torso.
+    bend.set(e[4], 0.5 * (e[8] - e[2]), e[6])
   }
   measureBend()
 
@@ -153,5 +157,5 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mo
     for (const driver of trackers.values()) driver.reset()
     measureBend()
   }
-  return { advance, reset, accelerations, bend, arms, get poseChanged() { return poseChanged } }
+  return { advance, reset, accelerations, bend, limbs, get poseChanged() { return poseChanged } }
 }

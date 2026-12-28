@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const motionFloor = 12;
 
 // Work in CSS pixels. Ignore the outer HUD area so a moving clock alone
 // cannot make a blank or frozen central playfield look healthy.
@@ -35,7 +36,7 @@ function motion(previous, frame) {
   region(frame, (i, tile) => {
     count++;
     for (let c = i; c < i + 3; ++c) {
-      if (Math.abs(previous.data[c] - frame.data[c]) >= 12) {
+      if (Math.abs(previous.data[c] - frame.data[c]) >= motionFloor) {
         changed++;
         tiles.add(tile);
         break;
@@ -45,14 +46,31 @@ function motion(previous, frame) {
   return { fraction: changed / count, tiles: tiles.size };
 }
 
-function checkFrames(frames) {
-  assert.ok(frames.length >= 3, 'need at least three playfield samples');
-  const range = frames.map(contrast);
-  assert.ok(Math.min(...range) >= 15, 'blank or low contrast playfield: ' + range);
-  const deltas = frames.slice(1).map((f, i) => motion(frames[i], f));
-  assert.ok(deltas.filter(d => d.fraction >= .0002 && d.tiles >= 2).length >= 2,
-    'frozen playfield or localized HUD-only changes: ' + JSON.stringify(deltas));
-  return { range, deltas };
+// A paired capture can contain dozens of HD screenshots. Keep just one
+// preceding frame and apply the same gate to batch and streaming callers.
+function frameCheck() {
+  const range = [], deltas = [];
+  let previous;
+  return {
+    add(frame) {
+      range.push(contrast(frame));
+      if (previous) deltas.push(motion(previous, frame));
+      previous = frame;
+    },
+    result() {
+      assert.ok(range.length >= 3, 'need at least three playfield samples');
+      assert.ok(Math.min(...range) >= 15, 'blank or low contrast playfield: ' + range);
+      assert.ok(deltas.filter(d => d.fraction >= .0002 && d.tiles >= 2).length >= 2,
+        'frozen playfield or localized HUD-only changes: ' + JSON.stringify(deltas));
+      return { range, deltas };
+    }
+  };
 }
 
-module.exports = { contrast, motion, checkFrames };
+function checkFrames(frames) {
+  const check = frameCheck();
+  for (const frame of frames) check.add(frame);
+  return check.result();
+}
+
+module.exports = { contrast, motion, motionFloor, frameCheck, checkFrames };
