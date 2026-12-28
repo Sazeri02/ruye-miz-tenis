@@ -15,10 +15,12 @@ InputCommand sanitize(InputCommand input) noexcept;
 bool valid(const Snapshot& state) noexcept;
 bool valid_events(const Events&, std::uint32_t tick) noexcept;
 bool rally(const Snapshot&, Snapshot&, Components&, Events&) noexcept;
-// Transient velocity before each paddle hit, keyed by its event slot.
+// Transient incoming samples at each paddle hit, keyed by its event slot.
 // No change to the public event packet or the persistent checkpoint.
 struct PaddleApproach {
-    Vec3 velocity[std::extent_v<decltype(Events::items)>]{};
+    static constexpr auto capacity = std::extent_v<decltype(Events::items)>;
+    Vec3 velocity[capacity]{}, centre[capacity]{};
+    double seconds[capacity]{}; // from the start of the tick
 };
 bool contacts(const Snapshot& start, Snapshot& end, Events&,
               PaddleApproach* approach = nullptr) noexcept;

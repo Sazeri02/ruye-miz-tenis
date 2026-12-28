@@ -1,0 +1,192 @@
+.tt-tour-stats, .tt-tree-heading, .tt-tree-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5em;
+}
+.tt-tour-stats {
+  border-top: 1px solid var(--line);
+  padding-top: .7em;
+  font-size: .86em;
+  color: #c5d5e7;
+}
+.tt-tour-stats :last-child { color: var(--signal); font-weight: 700; }
+.tt-menu:has(.tt-overview) .tt-guide { overflow-wrap: anywhere; }
+.tt-fixture .tt-result-lost b { color: #c5d5e7; }
+.tt-fixture .tt-result-won b { color: var(--ink); background: var(--signal); }
+.tt-fixture :is(.tt-result-won,.tt-result-lost) b {
+  text-align: center;
+  min-width: 1.6em;
+  border-radius: .14em;
+}
+.tt-tree { display: none; }
+
+/* The invitation tree shares the fixture dialog only when all three rounds fit. */
+@media (min-width: 920px) and (min-height: 530px) {
+  .tt-menu[open]:has(.tt-tree) {
+    font-size: clamp(14px, min(1.22vw, 2.3vh), 23px);
+    width: min(71em, calc(100% - 2 * var(--inset-x)));
+    display: grid;
+    grid-template-columns: 19.5em minmax(0, 1fr);
+    column-gap: 2em;
+    align-items: center;
+  }
+  .tt-menu:has(.tt-tree) :is(.tt-body, .tt-guide, .tt-overview) { display: contents; }
+  .tt-menu:has(.tt-tree) h2 { margin-bottom: .6em; }
+  .tt-menu:has(.tt-tree) .tt-actions { margin-top: 1.15em; }
+  .tt-tree {
+    grid-column: 2;
+    grid-row: 1 / 10;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: 2em;
+    border-left: 1px solid var(--line);
+    padding-left: 2em;
+    font-size: .9em;
+  }
+}
+@media (min-width: 920px) and (min-height: 530px) and (max-height: 650px) {
+  .tt-menu[open]:has(.tt-tree) { padding: 1em; column-gap: 1.5em; }
+  .tt-menu:has(.tt-tree) .tt-actions { margin-top: .75em; gap: .5em; }
+  .tt-menu:has(.tt-tree) .tt-guide p { line-height: 1.3; }
+  .tt-tree { padding-left: 1.5em; }
+}
+.tt-tree-heading {
+  grid-column: 1 / -1;
+  color: #b8cada;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .85em;
+  margin-bottom: 1em;
+}
+.tt-tree-heading strong { color: var(--ice); font-size: 1.25em; }
+.tt-tree-round { display: flex; flex-direction: column; min-width: 0; }
+.tt-tree h3 {
+  margin: 0;
+  color: #bbd0e4;
+  font-size: .85em;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.tt-tree-slot { position: relative; flex: 1; display: grid; align-items: center; padding-block: .34em; }
+.tt-tree-round:not(:last-child) .tt-tree-slot::after,
+.tt-tree-round + .tt-tree-round .tt-tree-slot::before {
+  content: '';
+  position: absolute;
+  width: 1em;
+  top: 50%;
+  right: 100%;
+  border-top: 1px solid #627b93;
+}
+.tt-tree-round:not(:last-child) .tt-tree-slot::after {
+  left: 100%;
+  height: 50%;
+  border-right: 1px solid #627b93;
+}
+.tt-tree-round:not(:last-child) .tt-tree-slot:nth-of-type(even)::after {
+  top: 0;
+  border-top: 0;
+  border-bottom: 1px solid #627b93;
+}
+.tt-tree-card {
+  min-width: 0;
+  background: #132942;
+  border: 1px solid var(--line);
+  border-radius: .32em;
+  overflow: hidden;
+}
+.tt-tree-card:has(.tt-local) { border-color: #78cfff; }
+.tt-tree-label { font-size: .8em; padding: .32em .7em; color: #b9cee4; background: #0d1e33; }
+.tt-tree-line {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: 1.4em minmax(0, 1fr) auto;
+  padding: .34em .55em;
+  font-weight: 650;
+}
+.tt-tree-line + .tt-tree-line { border-top: 1px solid var(--line); }
+.tt-tree-line bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-seed { display: inline-block; color: #b5cde5; font-size: .86em; font-weight: 500; }
+.tt-unconfirmed { color: #afc3da; font-weight: 500; }
+.tt-local { background: #1a3d60; box-shadow: inset .2em 0 #78cfff; }
+.tt-advanced strong, .tt-advanced td:last-child { color: var(--signal); }
+.tt-advanced bdi { font-weight: 800; }
+
+.tt-menu[data-page=draw] { width: min(42em, calc(100% - 2 * var(--inset-x))); }
+.tt-draw-results { display: grid; gap: .9em; }
+.tt-draw-results table {
+  width: 100%;
+  border-spacing: 0;
+  background: #10233a;
+  font-size: .95em;
+  border-radius: .32em;
+  overflow: hidden;
+}
+.tt-scorecard caption {
+  background: #1e3854;
+  text-align: left;
+  font-weight: 700;
+  padding: .55em .7em;
+  font-size: .9em;
+}
+.tt-scorecard caption span + span { color: #c5d5e7; margin-left: .8em; font-weight: 500; }
+.tt-scorecard time { float: right; font-weight: 500; color: #d4e4f4; }
+.tt-draw-results :is(td, th) { padding: .4em .6em; text-align: center; }
+.tt-draw-results thead th { font-size: .87em; font-weight: 500; color: #b8cada; }
+.tt-draw-results tbody tr + tr > * { border-top: 1px solid var(--line); }
+.tt-draw-results tbody th, .tt-scorecard thead th:first-child, .tt-ranks thead th:nth-child(2) {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tt-scorecard .tt-seed { min-width: 1.6em; }
+.tt-scorecard td { min-width: 2.25em; color: #b7cbe1; }
+.tt-scorecard td:last-child { background: #ffffff0c; color: var(--ice); font-weight: 800; }
+.tt-scorecard .tt-advanced td:last-child { color: var(--ink); background: var(--signal); }
+.tt-scorecard .tt-game-won { color: var(--ice); font-weight: 800; }
+.tt-ranks td:last-child { font-weight: 750; color: var(--signal); }
+.tt-draw-results p { font-size: .88em; color: #c5d5e7; }
+.tt-menu[data-page=draw] .tt-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 519px) {
+  .tt-menu[data-page=draw] .tt-actions button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (min-width: 650px) and (min-height: 481px) {
+  .tt-menu[data-page=draw] .tt-actions { grid-template-columns: repeat(auto-fit, minmax(8em, 1fr)); }
+}
+@media (max-width: 649px), (max-height: 540px) {
+  .tt-draw-results { font-size: 14px; gap: .65em; }
+  .tt-draw-results :is(td, th) { padding: .3em .38em; }
+  .tt-scorecard caption { padding: .4em .5em; }
+}
+@media (max-width: 519px) and (max-height: 610px) {
+  .tt-menu:has(.tt-overview) .tt-body, .tt-menu[data-page=draw] .tt-body { margin-block: .65em; }
+  .tt-menu:has(.tt-overview) .tt-actions { gap: .45em; }
+  .tt-menu:has(.tt-overview) .tt-guide p { line-height: 1.3; }
+}
+@media (min-width: 520px) and (max-height: 529px),
+       (min-width: 520px) and (max-width: 919px) and (max-height: 610px) {
+  .tt-menu[data-page=draw][open], .tt-menu:has(.tt-overview)[open] {
+    display: grid;
+    width: min(42em, calc(100% - 2 * var(--inset-x)));
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) minmax(10em, 32%);
+    column-gap: 1.2em;
+  }
+  .tt-menu:is([data-page=draw], :has(.tt-overview)) .tt-actions {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    grid-template-columns: 1fr;
+  }
+  .tt-menu:is([data-page=draw], :has(.tt-overview)) .tt-body { margin: .5em 0 0; }
+  .tt-menu[data-page=draw] .tt-kicker { margin-bottom: .3em; }
+  .tt-menu[data-page=draw] .tt-ranks :is(td, th) { padding-block: .15em; }
+  .tt-menu:has(.tt-overview) .tt-guide p { line-height: 1.35; font-size: .94em; }
+  .tt-menu:has(.tt-overview) .tt-fixture { margin-bottom: .5em; }
+  .tt-tour-stats { padding-top: .5em; }
+}
+
+@media (min-width: 520px) and (max-height: 340px) {
+  .tt-menu:is([data-page=draw], :has(.tt-overview)) { padding-block: .65em; }
+  .tt-menu:has(.tt-overview) .tt-kicker { margin-bottom: .3em; }
+}

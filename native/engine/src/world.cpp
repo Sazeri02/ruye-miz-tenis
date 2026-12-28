@@ -9,6 +9,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE unsigned tt_engine_features() {
 extern "C" EMSCRIPTEN_KEEPALIVE unsigned tt_engine_state_version() {
     return tt::engine::StateVersion;
 }
+#ifdef TT_ENGINE_MATCH
+// The v1 score packet carries games won, but no match length. The
+// exhibition initializer uses the default rules format for every seed.
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned tt_engine_best_of() {
+    return tt::match::Config{}.bestOf;
+}
+#endif
 #endif
 
 namespace tt::engine {

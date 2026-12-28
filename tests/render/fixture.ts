@@ -298,3 +298,28 @@ export function rotateProbe(mode: 'original' | 'rotated' | 'fresh') {
   }
   return trace;
 }
+
+// Translate the projection by a fraction of one pixel. A stationary camera
+// and fixed lights isolate changes in raster coverage from physical motion.
+export function edgeFrame(offset: number, ballX = .32) {
+  camera.setViewOffset(innerWidth, innerHeight, offset, offset, innerWidth, innerHeight);
+  ball.position.x = ballX;
+  stack.present();
+  const p = ball.position.clone().project(camera);
+  return { ...stack.stats(), x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
+}
+
+// The lens probe holds geometry and lighting fixed while the real director
+// changes camera pose between submissions. Keep broadcast optional here.
+export function lensProbe(tick: number, poseCamera: (camera: PerspectiveCamera, position: Vector3) => void,
+    options: RenderOptions, still = false) {
+  stack.configure({ ...options, temporal: still });
+  pose.tick = tick;
+  stack.frame?.(pose, 1 / 60, 0);
+  poseCamera(camera, ball.position);
+  for (let i = 0; i < (still ? 8 : 1); ++i) stack.present(still ? 'lens' : undefined);
+  const p = ball.position.clone().project(camera);
+  const depth = -ball.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  const radius = TABLE.ballRadius * canvas.height * camera.projectionMatrix.elements[5] / (2 * depth);
+  return { ...stack.stats(), x: (p.x + 1) * canvas.width / 2, y: (p.y + 1) * canvas.height / 2, radius };
+}

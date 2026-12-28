@@ -134,8 +134,12 @@ export function wristFlexion({ rightLowerArm, rightHand: hand }: AthleteBones) {
       .negate()
       .applyQuaternion(palmFrame.copy(hand.quaternion).invert())
     const flex = MathUtils.smoothstep(elbowDirection.y, 0.55, 0.93)
+    // The cuff extends 37 mm around the wrist. As the forearm crosses
+    // the shaft, seat the crease farther back on the thumb-side heel.
+    // Both offsets are continuous and expressed in the blade frame.
+    const across = MathUtils.smoothstep(elbowDirection.x, -0.7, 0.55)
     helper.position
-      .set(-0.032, 0, -0.013 - 0.02 * flex)
+      .set(-0.041, -0.005 + 0.012 * flex, -0.017 - 0.03 * across - 0.027 * flex)
       .applyQuaternion(hand.quaternion)
       .add(hand.position)
   }

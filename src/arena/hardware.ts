@@ -18,7 +18,7 @@ export function rubberPad() {
       new Vector2(0.041, 0.015),
       new Vector2(0.012, 0.019),
     ],
-    12,
+    8,
   )
 }
 
@@ -32,7 +32,6 @@ export function socketHead() {
   const rings = [
     // radius, height, light retention
     [1, -0.08, 0.37],
-    [0.77, 0.2, 0.67],
     [0.77, 0.83, 0.88],
     [0.68, 1, 1],
     [0.32, 1, 0.95],

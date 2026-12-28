@@ -1,3 +1,4 @@
+import { applyTailoring } from './textile';
 import { combTwist } from './groom';
 import { trackHead, portraitVertex } from './portrait';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
@@ -8,23 +9,24 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
   const lambert = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
   const chunk = ShaderChunk.lights_physical_pars_fragment;
   if (!chunk.includes(lambert)) return;
-  // Integrating max(0, n.l + w) / (1+w)^2 over n.l from -1 to 1
-  // gives the same 1/2 as ordinary Lambert. Red travels farther than blue.
   const modified = chunk.replace(lambert, /* glsl */ `
-    vec3 wrapWidth = vec3(0.34, 0.155, 0.085);
-    vec3 widthScale = vec3(1.0) + wrapWidth;
+    // Average the clamped cosine over [-w,w] around each incidence.
+    // The quadratic shoulder meets the lit and shaded slopes continuously.
+    // Its integral adds w²/6 to Lambert's 1/2, so normalize each channel.
+    // Art-directed RGB widths, with a longer shoulder for red.
+    const vec3 width = vec3(0.65, 0.46, 0.245);
     float cosNL = dot(geometryNormal, directLight.direction);
-    vec3 diffuseWrap = max(vec3(0.0), cosNL + wrapWidth) / (widthScale * widthScale);
-    vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
+    vec3 shoulder = max(width - abs(cosNL), 0.0);
+    vec3 diffuseWrap = dotNL + shoulder * shoulder / (4.0 * width);
     #ifdef STUDIO_PROJECTED
-      // Thin cartilage redirects part of the incident lobe through the
-      // far side. Redistribute the lobe per channel without adding energy.
-      vec3 transmitted = directLight.color * max(-cosNL, 0.0);
-      scatteredLight = mix(scatteredLight, transmitted, max(0.0, faceZones.z) * vec3(0.18, 0.043, 0.018));
+      // Cartilage mixes in the reverse lobe. The shoulder is symmetric,
+      // so f(-cosNL) = f(cosNL) - cosNL before normalization.
+      diffuseWrap -= cosNL * max(0.0, faceZones.z) * vec3(0.18, 0.043, 0.018);
     #endif
-    reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
+    diffuseWrap /= 1.0 + width * width / 3.0;
+    reflectedLight.directDiffuse += directLight.color * diffuseWrap * BRDF_Lambert(material.diffuseColor);
   `);
-  material.customProgramCacheKey = () => 'studio.skin.diffusion.v3';
+  material.customProgramCacheKey = () => 'studio.skin.diffusion.v4';
   material.onBeforeCompile = shader => {
     shader.uniforms.studioMoisture = moisture;
     shader.fragmentShader = 'uniform float studioMoisture;\n' + shader.fragmentShader
@@ -52,14 +54,16 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
               // The brow and nose retain a slightly more continuous film.
               // Reuse the filtered surface field. Reduce the diffuse term
               // locally as light is redirected by the wet outer layer.
-              float retention = faceZones.x * studioMoisture;
+              float retention = max(faceZones.x, 0.30 * faceZones.y) * studioMoisture;
               spread *= mix(0.28, 0.82, pool) + 0.15 * retention;
-              material.diffuseColor *= 1.0 - 0.13 * retention * spread;
+              material.diffuseColor *= 1.0 - 0.09 * retention * spread;
             }
           #endif
-          material.clearcoat = mix(material.clearcoat, 0.46, spread);
+          // Spread reflected energy across the broad banks instead of
+          // concentrating it into pinpoints on a turning face.
+          material.clearcoat = mix(material.clearcoat, 0.56, spread);
           material.clearcoatF0 = mix(material.clearcoatF0, vec3(0.02037), spread);
-          float filmRoughness = min(1.0, 0.205 + 0.055 * grain + geometryRoughness);
+          float filmRoughness = min(1.0, 0.235 + 0.055 * grain + geometryRoughness);
           material.clearcoatRoughness = mix(material.clearcoatRoughness, filmRoughness, spread);
         #endif
       `);
@@ -107,11 +111,12 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
   const head = trackHead(material);
   const diffuse = material.onBeforeCompile;
   const varying = /* glsl */ `
+    #define STUDIO_PROJECTED
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
     varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v14';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v15';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -123,7 +128,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
       vec3 weights = normal * normal;
       skinPlaneWeight = weights * weights;
     `);
-    shader.fragmentShader = '#define STUDIO_PROJECTED\n' + varying + shader.fragmentShader
+    shader.fragmentShader = varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         vec3 axisWeight = skinPlaneWeight / max(dot(skinPlaneWeight, vec3(1.0)), 0.0001);
         vec4 side = texture2D(bumpMap, skinBindPosition.zy);
@@ -137,12 +142,17 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         // Vary dry roughness and the warm and cool reflectance together
         // to break up wide highlights in the broadcast contact shot.
         float variation = clamp(relief.g - 0.86, -0.08, 0.10);
-        float roughnessFactor = roughness * (0.92 + variation) * (1.0 - 0.18 * faceZones.x);
+        // The brow and nose carry the smoothest film. Let the cheekbone
+        // pick up the overhead banks without polishing the whole face.
+        float oil = 0.20 * faceZones.x + 0.09 * faceZones.y;
+        float roughnessFactor = roughness * clamp(0.885 + 1.45 * variation - oil, 0.58, 1.06);
         // Preserve the rig's original resting colour. A sustained exchange
         // warms the cheeks gradually through the existing activity signal.
         float exertion = smoothstep(0.06, 0.88, studioMoisture);
         float warmth = faceZones.y * exertion * (0.88 + variation);
         diffuseColor.rgb *= 1.0 + vec3(0.048, -0.105, -0.076) * warmth;
+        // Thin ear tissue absorbs more green than red even in gallery fill.
+        diffuseColor.rgb *= 1.0 - vec3(0.0, 0.15, 0.105) * max(0.0, faceZones.z);
         // The lip vermilion has a softer microrelief and fine vertical
         // furrows. Smooth them away when a pixel covers the spacing.
         float period = fwidth(skinBindPosition.x) * 103.0;
@@ -152,14 +162,19 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
           roughnessFactor *= 1.0 + faceZones.w * (-0.18 + 0.22 * fold);
           diffuseColor.rgb *= 1.0 - 0.13 * fold * faceZones.w;
         }
-        float poreHeight = relief.r - 0.5;
-        diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
-                            vec3(0.15, 0.56, 0.72) * variation;
+        // The relief bake lowers R by 0.42 and raises G by 0.08 inside
+        // a pore. Remove that correlation from the coarser tone field so
+        // an indentation cannot brighten its own floor. Longer wavelengths
+        // see less fine contrast. Both signals average away in the mip chain.
+        float poreHeight = relief.r - 0.47;
+        float tone = variation + (0.08 / 0.42) * poreHeight;
+        diffuseColor.rgb *= 1.0 + vec3(0.18, 0.25, 0.29) * poreHeight
+                               + vec3(0.26, 0.76, 0.94) * tone;
       `)
       .replace('#include <aomap_fragment>', /* glsl */ `
         #include <aomap_fragment>
-        // Gallery light has a smaller solid angle in the recessed
-        // concha. Preserve the lit ridge and all direct highlights.
+        // Restrict only the diffuse fill in the recessed facial areas.
+        // Preserve the lit ear ridge and all direct highlights.
         reflectedLight.indirectDiffuse *= 1.0 - 0.38 * max(0.0, -faceZones.z);
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
@@ -187,6 +202,7 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
       #endif
     `);
   };
+  applyTailoring(material);
 }
 
 // Preserve combed vertex tangents. On older meshes transport the bind-pose
@@ -207,9 +223,13 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
     };
   }
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v3' : 'studio.hair.flow.v6';
+  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v4' : 'studio.hair.flow.v6';
   material.onBeforeCompile = shader => {
-    shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
+    shader.vertexShader = /* glsl */ `
+      #ifdef STUDIO_HAIR_GUIDES
+        attribute vec2 hairGuide;
+      #endif
+    ` + varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
       #ifndef USE_TANGENT
       vec3 growth = vec3(0.0, 1.0, 0.0);
@@ -219,6 +239,9 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       hairAxis = normalMatrix * growth;
       #endif
       hairBind = position;
+      #ifdef STUDIO_HAIR_GUIDES
+        hairAxis = vec3(hairGuide, 0.);
+      #endif
     `);
     shader.uniforms.studioMoisture = moisture;
     shader.uniforms.combTwist = twist;
@@ -227,13 +250,26 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
         #include <roughnessmap_fragment>
         // Follow the radial fall of the athlete groom in bind space.
         // Integer angular frequencies meet across the back of the head.
-        vec2 radial = hairBind.xz;
+        #ifdef STUDIO_HAIR_GUIDES
+          vec2 radial = hairAxis.xy;
+          const float frequency = 239.0;
+        #else
+          vec2 radial = hairBind.xz;
+          const float frequency = 173.0;
+        #endif
         float radius2 = dot(radial, radial);
         float angle = radius2 > 1e-9 ? atan(radial.x, radial.y) : 0.0;
-        float warp = -hairBind.y * (173.0 * combTwist) + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
+        // Guide angles already follow the local bend, including the part
+        // and the reversing sweep. Keep the fitted twist on older meshes.
+        float warp = 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
                    + 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
+        #ifdef STUDIO_HAIR_GUIDES
+          warp += 1.8 * sin(angle * 59.0 + 1.6 * sin(angle * 11.0 + hairBind.y * 91.0));
+        #else
+          warp -= hairBind.y * (173.0 * combTwist);
+        #endif
         // Differentiate angle analytically across the atan branch cut.
-        vec2 slope = vec2(radial.y, -radial.x) * (173.0 / max(radius2, 1e-9));
+        vec2 slope = vec2(radial.y, -radial.x) * (frequency / max(radius2, 1e-9));
         vec2 gradient = vec2(dot(slope, dFdx(radial)) + dFdx(warp),
                              dot(slope, dFdy(radial)) + dFdy(warp));
         float footprint = abs(gradient.x) + abs(gradient.y);
@@ -254,10 +290,30 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
           float stubble = smoothstep(0.075, 0.16, diffuseColor.r);
           fade *= 1.0 - 0.88 * stubble;
         #endif
-        float phase = angle * 173.0 + warp;
+        #ifdef STUDIO_HAIR_GUIDES
+          // No fibre direction on the welded tips, crown pole or brows.
+          fade *= smoothstep(0.04, 0.81, radius2);
+        #endif
+        float phase = angle * frequency + warp;
         float fine = sin(phase * 2.0 + sin(angle * 67.0 + hairBind.y * 95.0));
         float resolved = 1.0 - smoothstep(0.45, 1.35, footprint);
         float fiber = mix(sin(phase), fine, 0.29 * resolved) * fade;
+        #if defined(STUDIO_HAIR_GUIDES) && defined(USE_TANGENT) && defined(USE_COLOR)
+          // Break the regular spacing of adjacent bundles and cut a
+          // short grain into the clipped temple below the longer strands.
+          float scatter = sin(angle * 131.0 + 2.8 * sin(angle * 21.0 + hairBind.y * 33.0));
+          fiber *= 1.0 + 0.45 * scatter;
+          // Scatter short hairs in bind space. Limit the contribution
+          // to resolved cells and keep the mean reflectance at distance.
+          vec3 cell = hairBind * vec3(1120.0, 670.0, 1120.0);
+          float detail = 1.0 - smoothstep(0.55, 1.1, length(fwidth(cell)));
+          vec3 seed = fract(floor(cell) * vec3(0.217, 0.131, 0.379));
+          seed += dot(seed, seed.yzx + 15.7);
+          float grain = fract((seed.x + seed.z) * seed.y) - 0.5;
+          float shortHair = stubble * (1.0 - smoothstep(0.32, 0.56, diffuseColor.r));
+          float tips = 0.18 * sin(phase) * (1.0 - smoothstep(0.9, 2.7, footprint));
+          diffuseColor.rgb *= 1.0 + (0.68 * detail * grain + tips) * shortHair * smoothstep(0.0, 0.9, radius2);
+        #endif
         // Wet locks absorb more light and their smoother boundaries
         // concentrate the specular reflection into narrower bands.
         float damp = studioMoisture * studioMoisture;
@@ -266,15 +322,26 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
           // water. Fade to mean coverage on the crown and distant players.
           float bundle = 0.19 * sin(7.0 * angle + hairBind.y * 9.0)
                        + 0.13 * sin(19.0 * angle - hairBind.y * 27.0);
-          float visible = smoothstep(0.0001, 0.0016, radius2)
+          float visible = smoothstep(0.0001, 0.0016, dot(hairBind.xz, hairBind.xz))
                         * (1.0 - smoothstep(8.0, 25.0, footprint));
           damp *= 0.60 + visible * bundle;
+          #if defined(STUDIO_HAIR_GUIDES) && defined(USE_TANGENT) && defined(USE_COLOR)
+            damp *= 1.0 - 0.5 * stubble;
+          #endif
         }
         roughnessFactor *= (1.0 - 0.11 * fiber) * (1.0 - 0.22 * damp);
         diffuseColor.rgb *= (1.0 + 0.145 * fiber) * (1.0 - 0.29 * damp);
       `)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         #include <normal_fragment_begin>
+        #if defined(STUDIO_HAIR_GUIDES) && defined(USE_ANISOTROPY) && defined(USE_TANGENT)
+          // A small cross-fibre tilt breaks up broad reflections. Its
+          // footprint vanishes on distant players and foreshortened tips.
+          normal = normalize(normal + 0.17 * fiber * tbn[1]);
+          tbn[0] = normalize(tbn[0] - dot(tbn[0], normal) * normal);
+          tbn[1] = cross(normal, tbn[0]);
+          tbn[2] = normal;
+        #endif
         #if defined(USE_ANISOTROPY) && !defined(USE_TANGENT)
           vec3 axis = hairAxis * inversesqrt(max(dot(hairAxis, hairAxis), 1e-8));
           vec3 along = axis - normal * dot(axis, normal);
