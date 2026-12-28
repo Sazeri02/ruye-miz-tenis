@@ -4,32 +4,47 @@ import { EngineLoadError, loadEngineAssets } from './engineAssets'
 const phases = ['ready', 'rally', 'point', 'game', 'match'] as const
 const kinds = ['paddle', 'table', 'net', 'floor', 'serve', 'point', 'let', 'game', 'match'] as const
 
+// Share the readers across ticks. Only the cursor borrows native memory,
+// and each call returns independent snapshots and events for module hooks.
+interface Cursor { data: Float64Array; index: number }
+
+function read(p: Cursor) {
+  const v = p.data[p.index++]
+  if (!Number.isFinite(v)) throw Error('Invalid engine state')
+  return v
+}
+
+function integer(p: Cursor, limit: number) {
+  const v = read(p)
+  if (!Number.isInteger(v) || v < 0 || v >= limit) throw Error('Invalid engine index')
+  return v
+}
+
+function vec(p: Cursor) {
+  return { x: read(p), y: read(p), z: read(p) }
+}
+
+function player(p: Cursor) {
+  return {
+    position: vec(p), paddle: vec(p),
+    rotation: { x: read(p), y: read(p), z: read(p), w: read(p) }
+  }
+}
+
 export function decode(data: Float64Array, byteOffset = 0) {
-  let i = byteOffset / 8
-  const read = () => {
-    const v = data[i++]
-    if (!Number.isFinite(v)) throw Error('Invalid engine state')
-    return v
-  }
-  const integer = (limit: number) => {
-    const v = read()
-    if (!Number.isInteger(v) || v < 0 || v >= limit) throw Error('Invalid engine index')
-    return v
-  }
-  const vec = () => ({ x: read(), y: read(), z: read() })
-  const player = () => ({ position: vec(), paddle: vec(), rotation: { ...vec(), w: read() } })
-  if (read() !== 1 || read() !== HZ) throw Error('Incompatible engine version or timestep')
+  const p = { data, index: byteOffset / Float64Array.BYTES_PER_ELEMENT }
+  if (read(p) !== 1 || read(p) !== HZ) throw Error('Incompatible engine version or timestep')
   const state: Snapshot = {
-    tick: integer(2 ** 32), phase: phases[integer(phases.length)], server: integer(2) as 0 | 1,
-    score: [read(), read()], games: [read(), read()],
-    ball: { position: vec(), velocity: vec(), spin: vec() }, players: [player(), player()]
+    tick: integer(p, 2 ** 32), phase: phases[integer(p, phases.length)], server: integer(p, 2) as 0 | 1,
+    score: [read(p), read(p)], games: [read(p), read(p)],
+    ball: { position: vec(p), velocity: vec(p), spin: vec(p) }, players: [player(p), player(p)]
   }
-  const count = integer(17)
+  const count = integer(p, 17)
   const events: StudioEvent[] = []
   for (let n = 0; n < count; ++n) {
     events.push({
-      tick: integer(2 ** 32), kind: kinds[integer(kinds.length)], side: integer(2) as 0 | 1,
-      position: vec(), speed: read()
+      tick: integer(p, 2 ** 32), kind: kinds[integer(p, kinds.length)], side: integer(p, 2) as 0 | 1,
+      position: vec(p), speed: read(p)
     })
   }
   return { state, events }
