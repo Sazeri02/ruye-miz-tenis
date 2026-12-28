@@ -5,6 +5,7 @@ export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow
 
 // Native returns() retains the first command through 33 simulation steps.
 export const returnSteps = 33
+const receiveHold = 0.022
 
 // Authored seconds relative to impact. Contact is a short window around the
 // simulation event, never an instruction to create a collision.
@@ -13,7 +14,7 @@ export const strokes = {
   // docs/reference/calibration.md gives compact recovery and alternating
   // stroke windows at 25 Hz. The angles and segment timings are authored.
   forehand: [0.29, 0.106, 0.125, 0.38, 0.5, -0.435, 0.066, 0.06],
-  backhand: [0.2, 0.07, 0.09, 0.26, -0.36, 0.24, 0.042, 0.03],
+  backhand: [0.23, 0.08, 0.125, 0.29, -0.3, 0.18, 0.036, 0.08],
   serve: [0.64, 0.142, 0.13, 0.42, 0.72, -0.34, 0.086, 0.12],
   chop: [0.29, 0.118, 0.17, 0.43, 0.33, -0.26, 0.095, -0.09],
   block: [0.14, 0.048, 0.06, 0.2, 0.15, -0.09, 0.026, 0.0],
@@ -126,6 +127,16 @@ export class Motion {
     if (stroke === 'serve' && lead > 0.24) this.#blendDuration = 0.135
     else if (missed || (lead > 0 && lead < 0.1)) this.#blendDuration = 0.089
     else this.#blendDuration = 0.055
+    // Finish the compact load ahead of the nominal 75 ms strike. Take
+    // longer to reverse a recovering arm, and keep the full blend when
+    // switching across the body from a different stroke.
+    if (commanded && stroke === 'backhand' && (this.stage === 'ready' || this.stroke === stroke)) {
+      const reversing = this.stage === 'follow-through' || this.stage === 'recovery'
+      this.#blendDuration = reversing ? 0.072 : 0.048
+    }
+    // A cancelled receive has no outgoing blade to carry the elbow.
+    // Ease the loaded arm down over 24 ticks without entering contact.
+    if (stroke === 'backhand' && impactTick === -Infinity) this.#blendDuration = 0.1
     this.stroke = stroke
     this.impact = impactTick
     this.#transition = nowTick
@@ -137,12 +148,16 @@ export class Motion {
     if (stroke === 'serve' && this.stroke === stroke && this.impact === tick) return
     const inSwing = Number.isFinite(this.#swingImpact)
     const committed = inSwing && tick <= this.#transition + returnSteps
-    // A nearby projected or explicitly cued forehand already has a load.
-    // A larger error can belong to a different swing and needs a fresh cue.
     const forecast = stroke === 'forehand' && !inSwing && Math.abs(this.impact - tick) <= HZ * 0.09
-    if (this.stroke === stroke && (committed || forecast)) {
+    const continuing = stroke === 'backhand' &&
+      (this.#receiving || tick === this.impact || (this.#confirmed && tick === this.impact + 1))
+    if (this.stroke === stroke && (committed || forecast || continuing)) {
       if (forecast) {
         this.#swingImpact = this.#receiving ? Math.max(tick, this.impact) : this.impact
+        this.#receiving = false
+      } else if (continuing) {
+        if (this.#receiving) this.#swingImpact = Math.max(this.impact, tick + HZ * receiveHold)
+        else if (!inSwing) this.#swingImpact = this.impact
         this.#receiving = false
       }
       // Keep the blend source and its velocity through the impact frame.
@@ -165,24 +180,18 @@ export class Motion {
     const [lead, peak, finish, end, wind, unwind, sink, lift] = strokes[this.stroke]
     const elapsed = (tick - this.impact) / HZ
     const forehand = this.stroke === 'forehand'
-    // The receiver can unwind up to the ball, but the stage remains
-    // in backswing until the simulation actually reports an impact.
-    let phase = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
+    const backhand = this.stroke === 'backhand'
+    let phase = this.#receiving ? Math.min(forehand ? -0.022 : -receiveHold, elapsed) : elapsed
     let t = this.#receiving && forehand ? Math.min(0, elapsed) : phase
     if (Number.isFinite(this.#swingImpact)) {
-      // Native returns aim at step 18 and stay committed for 33 steps.
-      // Delay the stage by up to 12 ticks so a late hit cannot reverse
-      // follow-through. Drive the forehand itself through the target.
       const ticks = tick - this.#swingImpact
-      const delayed = (ticks - 12 * ease((tick - this.#transition) / returnSteps)) / HZ
-      if (!this.#confirmed) phase = delayed
-      const clock = forehand ? ticks / HZ : delayed
-      // Spread the timing correction over recovery to preserve momentum.
-      const correction = this.#confirmed ? ease(elapsed / (forehand ? 0.33 : 0.075)) : 0
+      const age = tick - this.#transition
+      const delayed = (ticks - 12 * ease(age / returnSteps)) / HZ
+      const clock = forehand || backhand ? ticks / HZ : delayed
+      if (!this.#confirmed) phase = backhand && age > returnSteps ? clock : delayed
+      const correction = this.#confirmed ? ease(elapsed / (forehand ? 0.33 : backhand ? 0.19 : 0.075)) : 0
       t = clock + (elapsed - clock) * correction
     }
-    // The stage reports the event immediately. Body weight transfers over
-    // several frames as the motion synchronizes with that authoritative tick.
     this.stage =
       phase < -lead || phase >= end
         ? 'ready'
@@ -220,13 +229,13 @@ export class Motion {
     this.pelvis = from[5] * (1 - blend) + pelvis * blend
     const weight = forehand ? (load + legLoad * (1 - drive)) * 0.5 : load
     const transfer = forehand ? (release + drive * unload) * 0.5 : release
-    this.shift = from[1] * (1 - blend) + (wind * weight * 0.11 + unwind * transfer * 0.14) * blend
+    const lateral = backhand ? wind * 0.15 * preload * unload : wind * weight * 0.11 + unwind * transfer * 0.14
+    this.shift = from[1] * (1 - blend) + lateral * blend
     this.compression = from[2] * (1 - blend) + sink * (weight + 0.17 * transfer) * blend
     this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend
-    // Transfer toward the table before the grip starts moving. Hold the
-    // preload through the stroke, then release it with the shoulders.
-    const stepIn = forehand ? ease((t + lead) / 0.204) * settle : 0
-    this.forward = from[6] * (1 - stepBlend) + this.#stepScale * stepIn * stepBlend
+    const stepIn = backhand ? 0.32 * drive * unload : forehand ? ease((t + lead) / 0.204) * settle : 0
+    const forwardBlend = backhand ? blend : stepBlend
+    this.forward = from[6] * (1 - forwardBlend) + this.#stepScale * stepIn * forwardBlend
     this.toss = from[4] * (1 - blend) + toss * blend
   }
 }
