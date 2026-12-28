@@ -38,7 +38,8 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   game.append(element('span', 'tt-game-long', 'ame '), number)
   const serve = element('span', 'tt-cue')
   const status = element('span', 'tt-stakes')
-  context.append(game, serve, status)
+  const help = element('span', 'tt-hint')
+  context.append(game, serve, status, help)
   heading.append(context, element('span', 'tt-column', 'G'), element('span', 'tt-column', 'Pts'))
   const rows = [scoreRow(), scoreRow()] as const
   let previous: Score | undefined
@@ -92,10 +93,14 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
     previous = { ...score, games: [...games], points: [...points] }
   }
   let cue = ''
-  function prompt(value: string) {
-    if (cue === value) return
-    // Keep score announcements intact while explaining the retry separately.
-    label(feedback, value === 'Serve again' ? 'Serve again. The last input arrived late.' : '')
+  let hint: { cue: string; spoken: string } | undefined
+  function prompt(value: string, nextHint?: typeof hint) {
+    if (nextHint && status.textContent) nextHint = undefined
+    if (cue === value && hint === nextHint) return
+    // Keep the score announcement intact while explaining a retry or return.
+    label(feedback, value === 'Serve again' ? 'Serve again. The last input arrived late.' : nextHint?.spoken ?? '')
+    hint = nextHint
+    label(help, hint?.cue ?? '')
     cue = value
     label(serve, value)
   }

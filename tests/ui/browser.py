@@ -58,6 +58,7 @@ with sync_playwright() as api:
     announcements = board.get_by_role('status')
     assert announcements.count() == 2
     assert 'Deuce' in announcements.first.text_content()
+    assert 'A. Kaya 10, S. Ventura 10' in announcements.first.text_content()
     assert announcements.last.text_content() == ''
     assert board.locator('.tt-at-point').count() == 0
     assert page.locator('.tt-cue').text_content() == 'Serve · Space'
