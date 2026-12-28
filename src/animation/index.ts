@@ -1,14 +1,13 @@
 import { bindAthlete } from './athlete'
 import { HZ, type Side, type StudioContext, type StudioModule } from '../contracts'
 import { PlayerRig } from './rig'
-import { classify, returnSteps, type Stroke } from './strokes'
+import { classify, returnSteps, tossToStrike, type Stroke } from './strokes'
 
 export { PlayerRig } from './rig'
 export { strokes, type Stroke, type Stage } from './strokes'
 
 // Matches the prescribed pose schedule in native/engine/src/rally.cpp.
 // These are cue estimates only. A paddle event takes priority.
-const tossToStrike = 95
 const commandToStrike = 18
 // The native rally loop prescribes service motion for both players
 // through tick release+103, even if the user taps swing in the meantime.
@@ -43,11 +42,11 @@ export function createModule(ctx: StudioContext): AnimationModule {
     },
     input(command, state) {
       advance(state.tick)
-      const serving = state.phase === 'ready' && state.server === 0 && command.serve
-      const returning = state.phase === 'rally' && state.tick >= committedUntil && command.swing
-      if (!serving && !returning) return
-      if (returning) committedUntil = state.tick + returnSteps
-      rigs[0].feet.plant(state.tick + 1, serving ? 134 : 56)
+      // world.cpp can latch a serve for an entire approach or let pause.
+      // Neither the toss clock nor the planted stance starts on that input.
+      if (state.phase !== 'rally' || state.tick < committedUntil || !command.swing) return
+      committedUntil = state.tick + returnSteps
+      rigs[0].feet.plant(state.tick + 1, 56)
       const player = state.players[0]
       const { position, velocity } = state.ball
       // At input the resting racket is still on the forehand side. Read
@@ -55,17 +54,14 @@ export function createModule(ctx: StudioContext): AnimationModule {
       const lead = commandToStrike / HZ
       const incoming = velocity.z > 0.8 && position.z + lead * velocity.z > 0
       const lane = incoming ? position.x + lead * velocity.x : player.paddle.x
-      const stroke = classify(player, 0, serving ? command : { ...command, serve: false }, lane)
-      rigs[0].motion.cue(
-        stroke,
-        state.tick + (serving ? tossToStrike : commandToStrike),
-        state.tick,
-        returning,
-      )
+      const stroke = classify(player, 0, { ...command, serve: false }, lane)
+      rigs[0].motion.cue(stroke, state.tick + commandToStrike, state.tick, true)
     },
     event(event, state) {
       advance(state.tick)
-      if (event.kind === 'point' && state.phase === 'point') {
+      // Singles holds both decisions for one second. A let has no point
+      // event, and the same server must still present the next ball.
+      if ((event.kind === 'point' || event.kind === 'let') && state.phase === 'point') {
         for (const rig of rigs) rig.endPoint(event.tick)
         rigs[state.server].prepareService(event.tick + HZ)
       }
@@ -74,7 +70,8 @@ export function createModule(ctx: StudioContext): AnimationModule {
       const action = rig.motion
       if (event.kind === 'serve') {
         committedUntil = event.tick + serviceDuration
-        rig.release(event)
+        rig.feet.plant(event.tick, 134)
+        rig.release(event, state.players[event.side].position.z)
         action.cue('serve', event.tick + tossToStrike, event.tick)
         return
       }

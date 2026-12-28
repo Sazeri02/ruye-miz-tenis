@@ -315,3 +315,31 @@ At a 512×288 drawing buffer inside a 640×360 layout, the high presenter restor
 ## Cycle 5 · Projected colour masks and repeatable captures
 
 The existing close-only check passed the first sideline imbalance. Exercise direct, high and direct fallback with production materials, lights and three camera positions at two buffer scales. Project the true ball centre and test all RGB channels within 70% of its radius. Against the previous shader this gate failed at 60 versus 37 in the first shot. The revised shader passed all six and reproduced direct variation exactly after each fallback. The largest RGB core change was one level on the scaled sideline. Reviewed those browser frames and the approach and contact inserts. Set VFX_CAPTURE to an output filename prefix when running node tests/vfx/browser.mjs --court to save all twelve frames locally. TypeScript, 31 VFX tests, the motion preference checks and native point review passed. Next verify the release through the keyboard entry on the integrated branch.
+
+# Flight speed and contact · ninth review
+
+## How the exposure responds
+
+When the requested shutter path exceeds 26 mm or 1.8% of picture height, keep the central part of the original triangular response. The retained fraction sets the slope. This lets a faster shot fill in the outer edge without widening the streak further. Use the weighted time within each visible interval for lighting and depth. Normalize before clipping against the court and blades so an obstruction never amplifies the remaining edge.
+
+Keep the native contact pose sharp and continue sampling camera and blade motion through it. An adjacent pair of rally velocities gives the size of the change at a paddle, table or net. A change of one ball diameter per tick gives the full response. After contact, ease the trailing half of the shutter back in over two diameters of outgoing travel or four source ticks, whichever comes first. Without adjacent velocities only the contact stays sharp. Also suppress fractional poses that interpolate across the impact. These are presentation choices. No change to physics, the opaque ball or particle emission.
+
+## Browser comparisons
+
+Each row contains six unscaled 112×96 crops from 960×540 Chromium WebGL2 frames on SwiftShader with the production court, lighting, match ball and a fixed diagnostic camera. The first row of each pair uses base `8f98c20`. The second uses the revised shutter.
+
+**Speed sweep.** Left to right, 5.2, 8.32, 9.6, 12, 17.33 and 24 m/s down the table. The [reference ledger](../reference/observations.json) records 5.2 and 17.33 as caption annotations. The sweep, shutter curve and recovery timing are test and design choices. The wide scale fixture separately measures a 31.31% table width within the ledger's 31–32% range.
+
+![Original speed sweep](16-vfx/drive-before.png)
+![Revised speed sweep](16-vfx/drive-after.png)
+
+In a 96 px square centred on the projected ball, sum absolute red-channel differences over one code level between draws with and without exposure. The old totals plateaued at 5,687 from 9.6 m/s up. The new totals across all six speeds were 3,383, 5,608, 6,344, 7,066, 7,730 and 8,048. The inner 70% of the radius stayed unchanged in all six shots.
+
+**Paddle contact.** WASM seed 14 with aim (1, 0), power 0, spin 1 and serve on the first tick. The sequence shows ticks 299–304. The second frame is the strike.
+
+![Original paddle sequence](16-vfx/impact-before.png)
+![Revised paddle sequence](16-vfx/impact-after.png)
+
+The strike frame matched exactly. One tick later the trailing side fell from 2,259 to 820 summed red levels as the ball left the blade. The leading half remained open. At the normal 640×360 game entry, a separate controlled Space-key run matched ball packets and events at 14 sampled ticks. The two paddle strikes and sampled table contact matched pixel for pixel. The largest RGB difference across the samples was three code levels.
+
+After building the release, run `npm test -- tests/vfx` and `node tests/vfx/browser.mjs --court --review --streak`. The latter exercises the entry, tracked contacts, reduced motion, occlusion, direct and high output at two buffer scales, a native replay and the two strips above. Use `VFX_CAPTURE=/tmp/vfx- node tests/vfx/browser.mjs --streak` to save the current build’s `drive.png` and `impact.png` with that prefix. These software renders do not establish physical-device GPU timing.

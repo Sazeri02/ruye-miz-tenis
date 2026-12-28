@@ -318,6 +318,47 @@ with sync_playwright() as pw:
             if getenv("CONTROLS_REQUIRE_REVERSAL"):
                 assert rotations[0] > 0 > rotations[1], rotations
         assert not errors, errors
+    if getenv("CONTROLS_TOUCH"):
+        # Trusted Chromium contacts through the shipped panel, with the
+        # command and eventual toss observed separately at the ABI.
+        p.set_viewport_size({"width": 480, "height": 270})
+        p.goto(f"http://127.0.0.1:{port}/?controlMode=tap&controlHand=left")
+        p.wait_for_function("window.calls?.length > 8")
+        client = p.context.new_cdp_session(p)
+
+        def contact(element, identifier, x=.5, y=.5):
+            box = element.bounding_box()
+            return {"x": box["x"] + x * box["width"], "y": box["y"] + y * box["height"],
+                    "id": identifier}
+
+        def touches(kind, *fingers):
+            client.send("Input.dispatchTouchEvent", {"type": "touch" + kind, "touchPoints": fingers})
+
+        move = contact(p.get_by_label("Drag to move"), 1, y=.1)
+        top = contact(p.get_by_role("button", name="Topspin"), 2)
+        touches("Start", move)
+        touches("Start", move, top)
+        advance()
+        live = p.evaluate("calls.at(-1).args")
+        assert live[1] < -.999 and live[5] == .4, live
+        touches("End")
+        place = p.get_by_label("Tap to set placement")
+        touches("Start", contact(place, 1))
+        touches("Move", contact(place, 1, .1, .1))
+        advance()
+        live = p.evaluate("calls.at(-1).args")
+        assert live[:2] == [0, 0] and live[2] < -.879 and live[3] < -.879, live
+        touches("End")
+        p.get_by_role("button", name="Serve").tap()
+        advance()
+        serves = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(serves) == 1, serves
+        command = serves[0]["args"]
+        assert command[2:4] == live[2:4] and command[5] == 1, command
+        verify_toss(serves[0])
+        assert not errors, errors
+        print("Short landscape movement, two-finger spin and drag placement passed.", command)
+        p.set_viewport_size({"width": 640, "height": 360})
     if getenv("CONTROLS_RALLY"):
         # Observe the same production buttons as an assistive activation.
         # Schedule in a frame callback so the slow software renderer does not

@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
 const scenario = process.argv[2] ?? 'movement'
-assert.ok(['movement', 'late', 'short', 'low', 'cross', 'serve', 'return'].includes(scenario))
+assert.ok(['movement', 'cuts', 'late', 'short', 'low', 'cross', 'serve', 'return'].includes(scenario))
 
 function observe(modules, scene, scenario) {
   const rig = modules.find(m => m.rigs)?.rigs[0]
@@ -41,7 +41,8 @@ function observe(modules, scene, scenario) {
       window.playerSamples.push({
         tick: state.tick,
         blade: paddle.position.toArray(),
-        inside: scenario === 'movement' || state.tick < (scenario === 'serve' ? 110 : scenario === 'return' ? 370 : 400)
+        inside: scenario === 'movement' || scenario === 'cuts' ||
+          state.tick < (scenario === 'serve' ? 110 : scenario === 'return' ? 370 : 400)
           ? 0 : countInside(),
         root: avatar.position.toArray(),
         hip: world('hips').toArray(),
@@ -91,6 +92,27 @@ function inspect(samples) {
   assert.ok(grip < .002 && pairs >= 20 && slip < .001)
 }
 
+// Observe the posed player after three changes of direction. Use a
+// window for each extremum since presentation can skip simulation ticks.
+function inspectCuts(samples) {
+  const { horizontal, pairs } = planted(samples)
+  const grip = Math.max(...samples.map(f => f.grip))
+  const turn = (start, end, direction) => samples
+    .filter(f => f.tick >= start && f.tick <= end)
+    .reduce((a, b) => direction * (b.root[0] - a.root[0]) > 0 ? b : a)
+  const turns = [turn(52, 150, 1), turn(163, 255, -1), turn(264, 326, 1)]
+  const [first, second, third] = turns.map(f => f.root[0])
+  const last = samples.at(-1)
+  console.log({
+    turns: turns.map(f => ({ tick: f.tick, x: f.root[0] })),
+    finalX: last.root[0], plantedPairs: pairs, slipMm: horizontal * 1000, gripMm: grip * 1000,
+  })
+  assert.ok(first > .35 && second < -.22 && third - second > .25)
+  assert.ok(last.tick >= 440 && third - last.root[0] > .05)
+  assert.ok(samples.filter(f => f.tick >= 400).every(f => Math.abs(f.root[0] - last.root[0]) < .001))
+  assert.ok(pairs >= 40 && horizontal < .001 && grip < .002)
+}
+
 const server = await createServer({
   configFile: false, logLevel: 'error', server: { host: '127.0.0.1', hmr: false },
   plugins: [{
@@ -118,24 +140,30 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?render=low')
   await page.waitForSelector('canvas[data-presenter]', { state: 'attached' })
   await page.clock.fastForward(20)
-  if (scenario === 'movement') {
-    const keys = new Map([
+  if (scenario === 'movement' || scenario === 'cuts') {
+    const cuts = scenario === 'cuts'
+    const keys = new Map(cuts ? [
+      [0, 'd'], [220, 'a'], [680, 'd'], [1100, 'a'], [1360, ''],
+    ] : [
       [0, 'd'], [440, ''], [800, 'w'], [1160, 's'], [1660, 'w'], [2080, 's'], [2460, ''],
     ])
+    const captures = cuts ? [200, 380, 840, 1220, 1840] : [1160, 1360, 2080, 2680, 3000]
     let active
-    for (let t = 0; t <= 3000; t += 20) {
+    for (let t = 0; t <= (cuts ? 1880 : 3000); t += 20) {
       if (keys.has(t)) {
         if (active) await page.keyboard.up(active)
         active = keys.get(t)
         if (active) await page.keyboard.down(active)
       }
       await page.clock.fastForward(20)
-      if (process.env.CAPTURE && [1160, 1360, 2080, 2680, 3000].includes(t)) {
+      if (process.env.CAPTURE && captures.includes(t)) {
         await page.screenshot({ path: process.env.CAPTURE + t + '.png' })
       }
     }
     assert.deepEqual(errors, [])
-    inspect(await page.evaluate(() => window.playerSamples))
+    const samples = await page.evaluate(() => window.playerSamples)
+    if (cuts) inspectCuts(samples)
+    else inspect(samples)
   } else {
     await trackBlade(page)
     assert.deepEqual(errors, [])

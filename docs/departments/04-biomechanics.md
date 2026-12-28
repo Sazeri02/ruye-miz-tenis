@@ -777,3 +777,32 @@ The same opening delay applied even where the engine no longer rolls the wrist. 
 In the first 12 seeded matches, 2,466/3,424 low contacts were clean. In 24 additional seeds, 4,437/6,251 were clean vs 4,824/6,819 on base. Combined rates were 71.35% vs 71.24%. The sample paths differ, so there is no evidence for a material shift in clean-return rate. No sampled deck entries in 174,465 drive and 128,569 mixed live ticks. The independent engine post-point blend still put the handle in the deck in 237 and 246 ticks respectively. Share that result with core.
 
 In the Chromium low-drive view the player moved away from the table with bent knees, took the blade past the leading knee and missed the departing ball. The separate tick-374 return fixture remains the positive contact control. Next inspect hand and root motion as the core changes from point recovery to service positioning.
+
+## Seventh series · Braking and outside-foot support
+
+The [movement ledger](../reference/calibration.md#timing-and-movement)
+distinguishes a wide loaded retreat from a compact shuffle. It gives no
+measured foot speeds or forces. The settings below are simulation choices.
+
+A cut unloads the previous push along the new force direction. Canceling
+it before momentum reverses briefly damps the renewed push. Releasing
+the stick still requests zero velocity immediately. Lateral braking
+grades the existing 48-tick hold over 1.35–2.15 m/s and 40–80% of the
+14 m/s² braking budget. The retained weight shift reduces balance even
+without a swing. The footstep observer estimates the same hold from roots.
+Snapshot v1 still has no native pressure or stance fields.
+
+Run `WASM=1 RELEASE=1 ENGINE=1 native/biomech/tests/run.sh` after
+`npm run release`. Compared with 8f98c201, the largest first-tick
+acceleration change in 300 mirrored cuts fell from 24.254 to 11.321 m/s².
+The largest travel beyond the constant-braking estimate increased from
+1.093 to 14.109 mm. In 901 stops spaced 1 mm/s apart, the largest change
+in peak stance width fell from 150.941 to 5.811 mm. The 1 m sprint and
+release still take 107 and 73 ticks.
+
+Run `node native/biomech/tests/court.mjs cuts` to check repeated D/A
+changes through Chromium. Set `CAPTURE` to a path prefix outside the
+repository for five screenshots. The test reports the rendered root at
+each sampled turn and checks horizontal ankle drift between unchanged
+planted anchors. Run `AUDIO_NATIVE=1 npm test -- tests/audio/native.test.ts`
+to compare footstep timing and position against native support.

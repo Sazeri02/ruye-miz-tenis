@@ -3,12 +3,13 @@ import type { InputCommand, Snapshot } from '../../src/contracts'
 interface LowReplay {
   seed: number
   edge: number
+  aimZ?: number
   tick: number
 }
 
-export function lowReplay(step: number, { edge }: LowReplay): InputCommand {
+export function lowReplay(step: number, { edge, aimZ = -0.5 }: LowReplay): InputCommand {
   return {
-    moveX: 0, moveZ: 0, aimX: -0.55, aimZ: -0.5, power: 0.85, spin: 0.1,
+    moveX: 0, moveZ: 0, aimX: -0.55, aimZ, power: 0.85, spin: 0.1,
     serve: step === 1, swing: (step - 1) % 80 === edge,
   }
 }
@@ -22,9 +23,11 @@ export function findLowReplay(engine: {
 }): LowReplay {
   let best: LowReplay | undefined
   let lowest = Infinity
-  for (const [seed, edge] of [[2, 6], [0, 16], [2, 18], [2, 19]]) {
+  // Include a short serve. The deep serves alone can end the point
+  // before a trailing forehand is reached on newer return trajectories.
+  for (const [seed, edge, aimZ = -0.5] of [[2, 6], [0, 16], [2, 18], [2, 19], [0, 20, 0.5]]) {
     engine.reset(seed)
-    const candidate = { seed, edge, tick: 0 }
+    const candidate = { seed, edge, aimZ, tick: 0 }
     for (let tick = 1; tick <= 880; tick++) {
       const { state } = engine.step(lowReplay(tick, candidate))
       if (state.phase !== 'rally') break

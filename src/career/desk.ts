@@ -2,13 +2,14 @@ import { drawSelection } from './selection'
 import { series } from './series'
 import { headToHead } from './rival'
 import { bracket } from './bracket'
+import { matchPanel } from './matchPanel'
 import { seasonPanel } from './seasonPanel'
 import { rankingTable } from './rankingTable'
 import { drawService, type PreparedAppearance } from './appearance'
 import { careerHost } from './host'
 import type { CareerMatch } from './fixture'
 import type { CareerModule } from './index'
-import { calendar, createCareer, matchAttributes, nextMatch, prepare, rankingPoints, trainingCost } from './progression'
+import { calendar, createCareer, fatiguePenalty, matchAttributes, nextMatch, prepare, rankingPoints, trainingCost } from './progression'
 import type { Attributes, Award, Career, Hand, Practice, Style } from './progression'
 import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
@@ -22,7 +23,7 @@ function ratings(attributes: Attributes, permanent = attributes) {
     const item = node('div', skill)
     const value = node('strong', String(attributes[skill]))
     const delta = attributes[skill] - permanent[skill]
-    if (delta) value.append(node('small', ' ' + delta))
+    if (delta) value.append(node('small', (delta > 0 ? ' +' : ' −') + Math.abs(delta)))
     item.append(value)
     skills.append(item)
   }
@@ -34,35 +35,57 @@ const awardNames: Record<Award, string> = {
   'top-ten': 'Top ten', 'number-one': 'Ranked No. 1', specialist: 'Specialist'
 }
 
+function weekTrack(state: Career) {
+  const track = node('div', '', 'weeks')
+  track.setAttribute('role', 'img')
+  track.setAttribute('aria-label', 'Week ' + state.week + ' of ' + calendar.length)
+  for (const [index, event] of calendar.entries()) {
+    const week = node('span')
+    week.title = event.name
+    if (index + 1 < state.week) week.className = 'complete'
+    if (index + 1 === state.week) week.setAttribute('aria-current', 'step')
+    track.append(week)
+  }
+  return track
+}
+
 function schedule(state: Career) {
-  const list = node('ol', '', 'stops')
+  const list = node('ol', '', 'stops schedule')
+  list.setAttribute('aria-label', 'Season schedule')
   calendar.forEach((event, index) => {
     const row = node('li')
+    row.tabIndex = 0
     const title = node('div', event.name)
-    const result = state.results.find(r => r.week === index + 1 && r.season === state.season && r.points)
-    title.append(node('small', event.city))
     const week = index + 1
-    if (week === state.week) row.setAttribute('aria-current', 'step')
+    const result = state.results.find(r => r.week === week && r.season === state.season && r.points)
+    let detail: string = event.city
+    if (result) detail += ' · ' + (result.won ? 'Champion' : result.round)
+    if (week === state.week) {
+      row.setAttribute('aria-current', 'step')
+      detail += ' · ' + (nextMatch(state)?.round ?? 'Training')
+    }
+    title.append(node('small', detail))
     row.append(node('span', String(week).padStart(2, '0')), title,
-      node('span', result ? '+' + result.points : event.points + ' pts'))
+      node('span', result ? '+' + result.points + ' pts' : event.points + ' pts'))
     list.append(row)
   })
   return list
 }
 
-function record(state: Career) {
-  const record = node('div')
+function record(state: Career, backup?: () => void) {
+  const record = node('div', '', 'record')
+  const profile = node('div', '', 'profile-stats')
   const count = (n: number, single: string, plural = single + 's') => n + ' ' + (n === 1 ? single : plural)
   const totals = [count(state.wins, 'win'), count(state.losses, 'loss', 'losses'), count(state.titles, 'title')]
-  record.append(node('h2', state.player.name), node('p', totals.join('   ·   ')),
-    node('p', rankingPoints(state) + ' points   ·   Best rank ' + state.bestRank),
-    ratings(state.attributes), seasonPanel(state), node('p', 'Achievements', 'caption'))
-  if (state.achievements.length) {
-    for (const award of state.achievements) record.append(node('p', awardNames[award], 'award'))
-  } else record.append(node('p', 'Win a match to earn your first achievement.'))
-  if (state.results.length) record.append(node('p', 'Latest matches', 'caption'))
+  const player = node('h2', state.player.name)
+  player.dir = 'auto'
+  profile.append(player, node('p', totals.join(' · ')),
+    node('p', rankingPoints(state) + ' ranking points · Best rank ' + state.bestRank),
+    ratings(state.attributes), seasonPanel(state))
+  const latest = node('div', '', 'recent-list')
+  if (state.results.length) latest.append(node('p', 'Latest matches', 'caption'))
   for (const result of state.results.slice(-6).reverse()) {
-    const card = node('article', '', 'recent-match')
+    const card = node('article', '', result.won ? 'recent-match victory' : 'recent-match')
     const context = 'S' + result.season + ' · ' + calendar[result.week - 1]!.name + ' · ' + result.round
     card.setAttribute('aria-label', context)
     card.tabIndex = 0
@@ -70,8 +93,17 @@ function record(state: Career) {
     row.append(node('span', result.opponent), node('strong', (result.won ? 'W ' : 'L ') + result.games.join('–')))
     card.append(node('small', context), row)
     if (result.card) card.append(gameScores(result.card))
-    record.append(card)
+    latest.append(card)
   }
+  const awards = node('div', '', 'awards')
+  awards.append(node('p', 'Achievements', 'caption'))
+  if (state.achievements.length) {
+    for (const award of state.achievements) awards.append(node('p', awardNames[award], 'award'))
+  } else awards.append(node('p', 'Win a match to earn your first achievement.'))
+  if (backup) awards.append(node('p', 'Saved on this device', 'caption'), button('Download backup', backup))
+  record.append(profile)
+  if (state.results.length) record.append(latest)
+  record.append(awards)
   return record
 }
 
@@ -93,16 +125,20 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     if (recorded) {
       selection.forget()
       const event = calendar[result.week - 1]!
-      const outcome = result.won ? 'Win' : 'Loss'
+      const outcome = result.won ? (result.points ? 'Champion' : 'Win') : 'Loss'
       summary.append(node('small', event.name + '  /  ' + result.round),
         node('strong', outcome + '  ' + result.games.join('–') + '  ·  ' + result.opponent))
-      if (result.card) summary.append(node('span', result.card.map(pair => pair.join('–')).join('  ·  ')))
+      if (result.card) summary.append(gameScores(result.card))
       const reward = result.points ? result.points + ' event points' : 'Advanced to ' + nextMatch(state)?.round
       summary.append(node('span', reward + '  ·  ' + rank))
       const change = rankingPoints(state) - pending.points
       if (result.points && change !== result.points) {
         const net = change > 0 ? '+' + change : String(change)
         summary.append(node('span', 'Ranking points ' + net + ' after ' + (result.points - change) + ' expired'))
+      }
+      if (result.points) {
+        const next = calendar[state.week - 1]!
+        summary.append(node('span', 'Next · ' + next.name + ' · Season ' + state.season, 'next-event'))
       }
     } else {
       summary.append(node('strong', 'Result not recorded'), node('span', 'Return to the fixture to play again.'))
@@ -143,10 +179,12 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   const url = new URL(location.href)
   url.searchParams.delete('career')
   exit.href = url.href
-  function heading(kicker: string, title: string) {
+  function heading(kicker: string, title: string, state?: Career) {
     const strip = node('header')
     strip.append(node('span', kicker), exit)
-    section.replaceChildren(strip, node('h1', title))
+    section.replaceChildren(strip)
+    if (state) section.append(weekTrack(state))
+    section.append(node('h1', title))
   }
   function backup() {
     const link = node('a')
@@ -303,10 +341,15 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     const state = career.state
     if (!state) return profile()
     const event = calendar[state.week - 1]!
-    heading('SEASON ' + state.season + '   /   WEEK ' + state.week, event.name)
-    const line = node('div', '', 'meta')
-    line.append(node('span', event.city + '   ·   ' + event.points + ' points'), node('span', 'Rank ' + state.rank))
+    heading('SEASON ' + state.season + '   /   WEEK ' + state.week, event.name, state)
+    const line = node('div', '', 'meta location')
+    line.append(node('span', event.city + ' · ' + event.points + ' pts for title'), node('b', 'Rank ' + state.rank))
     const energy = node('progress')
+    const fatigue = fatiguePenalty(state)
+    if (fatigue) {
+      energy.className = 'tired'
+      energy.setAttribute('aria-valuetext', state.energy + ' of 100. Fatigue lowers each rating by ' + fatigue + '.')
+    }
     energy.max = 100
     energy.value = state.energy
     energy.setAttribute('aria-label', 'Energy')
@@ -327,11 +370,8 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     desk.scrollTop = 0
     if (page === 'Calendar') return section.append(rankPreview(state), rankingTable(state), schedule(state))
     if (page === 'Record') {
-      section.append(record(state))
-      if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
-        section.append(node('p', 'Saved on this device', 'caption'), button('Download backup', backup))
-      }
-      return
+      const saved = career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered'
+      return section.append(record(state, saved ? backup : undefined))
     }
     const match = appearance?.fixture ?? nextMatch(state)
     if (match) {
@@ -355,14 +395,16 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
         section.append(bracket(appearance, backToFixture))
         return
       }
-      const rivals = node('div', '', 'rivals')
-      rivals.append(node('h2', state.player.name), node('span', 'VS'), node('h2', match.opponent))
-      section.append(node('p', match.round + '   ·   Best of five', 'caption'), rivals,
-        node('p', 'Energy ' + state.energy + ' / 100'), energy,
-        node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
+      const fixture = node('div', '', 'fixture')
+      const controls = node('div', '', 'match-controls')
+      const info = node('div', '', 'meta')
+      info.append(node('span', 'Match ratings', 'caption'), node('span', 'Energy ' + state.energy + ' / 100'))
+      controls.append(info, energy, ratings(match.attributes, state.attributes))
+      fixture.append(matchPanel(state, match, appearance), controls)
+      section.append(fixture)
       const meetings = headToHead(state, match.opponent)
-      if (meetings) section.append(series(meetings))
-      if (appearance) section.append(button('Seeded draw · 8 players', () => {
+      if (meetings) controls.append(series(meetings))
+      if (appearance) controls.append(button('Seeded draw · 8 players', () => {
         exploring = true
         render()
         section.querySelector<HTMLButtonElement>('.bracket .back')?.focus()
@@ -379,9 +421,11 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
           section.append(alert)
         }
       }, 'primary')
-      section.append(launch)
+      const actions = node('div', '', 'match-actions')
+      actions.append(launch)
+      controls.append(actions)
       if (prepareDraw && !state.round) {
-        section.append(appearance
+        actions.append(appearance
           ? button('Return to schedule', returnToSchedule, 'draw')
           : button('Enter seeded draw', requestDraw, 'draw'))
       }
@@ -398,12 +442,20 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       editor.querySelector<HTMLButtonElement>('button:enabled:not([hidden])')?.focus({ preventScroll: true })
       return
     }
-    const info = node('div', '', 'meta')
-    info.append(node('span', 'Energy ' + state.energy + ' / 100'), node('span', state.sessions === 1 ? '1 session left' : '2 sessions left'))
-    section.append(node('h2', state.player.name), info, energy)
+    const training = node('div', '', 'training')
+    const intro = node('div', '', 'training-info')
+    const player = node('div', '', 'meta')
+    const name = node('h2', state.player.name)
+    name.dir = 'auto'
+    player.append(name, node('span', state.sessions === 1 ? '1 session left' : '2 sessions left'))
+    const meter = node('div', '', 'meta energy')
+    meter.append(node('span', 'Energy ' + state.energy + ' / 100'), energy)
+    intro.append(player, meter)
+    const drills = node('div', '', 'drills')
     const columns = node('div', '', 'columns')
     columns.append(node('span', 'Practice'), node('span', 'Rating'), node('span', 'Energy'))
-    section.append(columns)
+    drills.append(columns)
+    const current = matchAttributes(state)
     for (const practice of Object.keys(trainingCost) as Practice[]) {
       const title = practice[0]!.toUpperCase() + practice.slice(1)
       const drill = button('', () => { career.train(practice); render(); navActive() }, 'drill')
@@ -411,18 +463,21 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       try {
         const result = prepare(state, practice)
         const rating = practice === 'rest' ? 'Recovery' :
-          matchAttributes(state)[practice] + ' → ' + matchAttributes(result)[practice]
-        drill.append(node('span', rating))
-        drill.append(node('span', String(result.energy), result.energy < 75 ? 'low' : ''))
+          current[practice] + ' → ' + matchAttributes(result)[practice]
+        const after = node('span', String(result.energy), fatiguePenalty(result) ? 'low' : '')
+        const change = result.energy - state.energy
+        if (change) after.append(node('small', ' (' + (change > 0 ? '+' : '−') + Math.abs(change) + ')'))
+        drill.append(node('span', rating), after)
       } catch {
         drill.disabled = true
         const low = state.energy < trainingCost[practice]
         drill.append(node('span', low ? 'Need ' + trainingCost[practice] : 'At peak'), node('span', '—'))
       }
-      section.append(drill)
+      drills.append(drill)
     }
-    section.append(button('Plan sessions', () => { planning = true; render() }, 'plan'))
-    section.append(node('p', 'Below 75 energy, fatigue reduces match ratings.', 'hint'))
+    training.append(intro, drills, button('Plan sessions', () => { planning = true; render() }, 'plan'),
+      node('p', 'Below 75 energy, fatigue reduces match ratings.', 'hint'))
+    section.append(training)
   }
   desk.append(node('style', styles), section)
   root.append(desk, summary)

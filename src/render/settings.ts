@@ -18,6 +18,8 @@ export interface RenderOptions {
   glare?: number;
   /** Screen-space ambient occlusion strength. Available on high only. */
   occlusion?: number;
+  /** Apply the broadcast rig's focus and shutter on high-quality matches. */
+  broadcastLens?: boolean;
   /** Optional live HDR subpixel smoothing strength. No temporal feedback. */
   smoothing?: number;
   /** Reserve memory for multi-frame AA. Only active when present receives a still ID. */
@@ -75,6 +77,7 @@ export function settings(options: RenderOptions) {
     temporal: options.temporal ?? false,
     pausedAA: options.pausedAA ?? tier === 'high',
     smoothing: bounded(options.smoothing, tier === 'high' ? .65 : 0, 0, 1),
+    broadcastLens: tier === 'high' && (options.broadcastLens ?? true),
     occlusion: tier === 'high' ? bounded(options.occlusion, 0, 0, 1) : 0,
     glare: bounded(options.glare, defaults.glare, 0, .25),
   };

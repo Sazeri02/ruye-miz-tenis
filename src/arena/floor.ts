@@ -1,7 +1,7 @@
 import { applyScuffs, nextSeed } from './floorWear'
 import { applyInk } from './floorPrint'
 import {
-  BoxGeometry,
+  BufferGeometry, Float32BufferAttribute,
   RGFormat,
   DataTexture,
   LinearFilter,
@@ -32,22 +32,47 @@ export function weldedMat() {
     }
   }
   profile.push({ x: width / 2, drop: 0, slope: 0 })
-  const segments = profile.length - 1
-  const geometry = new BoxGeometry(width, thickness, length, segments)
-  const { position, normal, uv } = geometry.attributes
-  // Remap the end caps as well as the top so no open edges remain. Use a
-  // single projection on the whole slab, including the unprinted cut edges.
-  for (let i = 0; i < position.count; i++) {
-    const column = Math.round((position.getX(i) / width + 0.5) * segments)
-    const { x, drop, slope } = profile[column]!
-    position.setX(i, x)
-    if (position.getY(i) > 0) position.setY(i, thickness / 2 - drop)
-    if (normal.getY(i) > 0) {
-      const scale = 1 / Math.hypot(slope, 1)
-      normal.setXYZ(i, -slope * scale, scale, 0)
-    }
-    uv.setXY(i, x / width + 0.5, 0.5 - position.getZ(i) / length)
+  // Only the play surface needs weld subdivisions. Keep the slab closed
+  // while triangulating each vertical end against the two bottom corners
+  // and leaving the hidden underside as one quad.
+  const vertices: number[] = [], normals: number[] = [], coordinates: number[] = [], triangles: number[] = []
+  function vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number) {
+    const i = vertices.length / 3
+    vertices.push(x, y, z); normals.push(nx, ny, nz)
+    coordinates.push(x / width + 0.5, 0.5 - z / length)
+    return i
   }
+  const top = thickness / 2, bottom = -top, left = -width / 2, right = width / 2
+  const near = length / 2, far = -near
+  const front: number[] = [], back: number[] = []
+  for (const { x, drop, slope } of profile) {
+    const scale = 1 / Math.hypot(slope, 1)
+    front.push(vertex(x, top - drop, near, -slope * scale, scale, 0))
+    back.push(vertex(x, top - drop, far, -slope * scale, scale, 0))
+  }
+  for (let i = 0; i < profile.length - 1; ++i)
+    triangles.push(front[i], front[i + 1], back[i + 1], front[i], back[i + 1], back[i])
+  function end(z: number, sign: number) {
+    const a = vertex(left, bottom, z, 0, 0, sign)
+    const b = vertex(right, bottom, z, 0, 0, sign)
+    const row = profile.map(({ x, drop }) => vertex(x, top - drop, z, 0, 0, sign))
+    const tri = (x: number, y: number, k: number) => sign > 0 ? triangles.push(x, y, k) : triangles.push(x, k, y)
+    tri(a, b, row.at(-1)!)
+    for (let i = row.length - 1; i > 0; --i) tri(a, row[i], row[i - 1])
+  }
+  end(near, 1); end(far, -1)
+  const quad = (points: [number, number, number][], n: [number, number, number]) => {
+    const row = points.map(([x,y,z]) => vertex(x,y,z,...n))
+    triangles.push(row[0],row[1],row[2],row[0],row[2],row[3])
+  }
+  quad([[left,bottom,far],[right,bottom,far],[right,bottom,near],[left,bottom,near]], [0,-1,0])
+  quad([[left,bottom,near],[left,top,near],[left,top,far],[left,bottom,far]], [-1,0,0])
+  quad([[right,bottom,far],[right,top,far],[right,top,near],[right,bottom,near]], [1,0,0])
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute(vertices,3))
+  geometry.setAttribute('normal',new Float32BufferAttribute(normals,3))
+  geometry.setAttribute('uv',new Float32BufferAttribute(coordinates,2))
+  geometry.setIndex(triangles)
   return geometry
 }
 

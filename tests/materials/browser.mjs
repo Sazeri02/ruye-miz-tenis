@@ -29,6 +29,14 @@ try {
         return Array.from(data.subarray(p, p + 3));
       };
       const view = new URLSearchParams(location.search).get('view');
+      if (view === 'diffusion') {
+        const mid = (width - 1) / 2;
+        const row = Array.from({ length: width }, (_, i) => rgb(i, height / 2));
+        const integral = [0, 1, 2].map(c => 2 * row.reduce((sum, p) => sum + p[c], 0) / (255 * width));
+        // Compare consecutive slopes either side of zero over Δ(n·l) ≈ 0.047.
+        const bend = row[mid].map((value, c) => row[mid - 12][c] + row[mid + 12][c] - 2 * value);
+        return { integral, bend, grazing: row[mid], shaded: row[mid - 64], back: row[0] };
+      }
       if (view === 'fabric') {
         function measure(x0) {
           const mean = [0, 0, 0];
@@ -107,13 +115,28 @@ try {
     assert.ok(paint.every((value, i) => Math.abs(value - base.paint[i]) < 6),
       'Quality change altered the vertex-painted jersey');
   }
+  const sweep = await inspect('view=diffusion');
+  assert.ok(sweep.integral.every(n => Math.abs(n - 0.5) < 0.002), 'Skin diffusion changed channel energy');
+  assert.ok(sweep.bend.every(n => Math.abs(n) <= 4), 'Hard crease at the skin terminator');
+  const [red, green, blue] = sweep.grazing;
+  assert.ok(red > green && green > blue && blue > 0, 'Expected a warm, soft terminator');
+  assert.ok(sweep.shaded[0] > 0 && !sweep.shaded[2], 'Red should scatter farther than blue');
+  assert.deepEqual(sweep.back, [0, 0, 0]);
+  const cool = await inspect('view=diffusion&key=cool');
+  assert.equal(cool.integral[0], 0, 'Skin emits red under a key with no red component');
+  assert.ok(Math.abs(cool.integral[1] - 0.25) < 0.002 && Math.abs(cool.integral[2] - 0.5) < 0.002,
+    'Skin diffusion changed the colour of the integrated light');
   const dry = await inspect('view=portrait&moisture=0');
   const wet = await inspect('view=portrait&moisture=1');
+  for (const skin of [dry, wet]) {
+    assert.ok(skin.summary.endsWith('1 draws · 1 textures'), 'Projected skin exceeded its draw or map budget');
+  }
   assert.ok(wet.bright > dry.bright, 'A wet surface has no additional glints');
   assert.ok(wet.bright < 4400, 'Film highlights swamp the surface');
-  for (const key of ['front', 'side']) {
-    const motion = await inspect('view=translation&key=' + key);
+  for (const key of ['front', 'side']) for (const moisture of [0, 1]) {
+    const motion = await inspect('view=translation&key=' + key + '&moisture=' + moisture);
     assert.ok(motion.mean < 0.1, 'One-pixel shift changed pore lighting');
+    assert.ok(motion.halfPixel < 0.5, 'Pore lighting aliases during subpixel motion');
     assert.ok(motion.texture > 0.4, 'Relief disappeared');
   }
   const still = await inspect('view=match&spin=0');

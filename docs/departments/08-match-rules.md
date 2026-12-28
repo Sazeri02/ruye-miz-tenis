@@ -41,6 +41,52 @@ Basis: [ITTF Statutes 2026, chapter 2, pp. 40–45](https://db.ittf.com/sites/de
 especially 2.5–2.14. Standing singles only. Equipment, visibility and
 officiating judgements require external observations.
 
+## Close calls and replay evidence
+
+- Use the incoming ball at the instant of the server's strike to judge descent
+  and clearance under 2.6.2–4. A brush can reverse vertical speed. The last
+  sample uses only the elapsed portion of that tick when estimating the apex.
+  The public snapshot still describes the outgoing ball. A reviewer can
+  independently check the sampled rise and last full incoming tick.
+- For obstruction under 2.5.8, the engine checks whether the incoming centre
+  is over the surface, including the strip near a sideline. Outside it, the
+  approach test uses velocity toward the nearest point on the table. The
+  contact-only adapter retains its uncertainty band for callers without a
+  measured centre. A netted service obstructed by the receiver is a let
+  under 2.9.1.1. A netted service that misses the receiving court costs a point.
+- For 2.5.14 and 2.10.1.4, wait until the entire ball has crossed the extended
+  receiving end line. Apply the swept contacts first. A legal rim bounce keeps
+  the ball playable beyond that line. Check an alleged top contact by distance
+  to the nearest point on the rectangle, including the corners. These sphere
+  and direction tests are simulation choices. The [reference ledger](../reference/observations.json)
+  provides screen observations and annotations. It does not measure these calls.
+- Formatted singles archives check whether the toss, return counts, winner
+  and reason agree before announcing a score. A let does not spend an
+  opportunity at deuce. The optional Wasm export `tt_engine_best_of()`
+  supplies the exhibition format for game and match point labels. Explicit
+  fixtures still supply their own format. Older builds can omit this export.
+- `failedReturnEvidence` requires every frame from the strike through the
+  award. Provide `View::FixedCourt` for a stationary court or use the default
+  `View::FollowA` for engine history. In a shared tick the sequence of contacts
+  distinguishes a net before the receiver strikes, a live deflection and a
+  dead-ball contact after a wrong-court bounce.
+
+Run the native and Wasm match tests with the SDK active. After a release
+build, the stress comparison also checks the score decoder, match format,
+history and keyboard play. The browser command plays a full exhibition.
+
+```sh
+npm test -- native/match/tests/rules.test.mjs
+QA_RELEASE=1 MATCH_STRESS=1 npm test -- native/match/tests/rules.test.mjs
+node native/match/tests/browser_match.mjs --strict-labels
+```
+
+In this best-of-five keyboard exhibition, Player 2 leads by two games and
+10–0 in game three. These Chromium frames show the call
+[before](08-rules-evidence/before.png) and [after](08-rules-evidence/after.png)
+passing the exhibition format to the scoreboard. Winning the next point
+ends the match.
+
 ## Verification
 
 From the repository root with C++17 and Emscripten 4.0.10 activated:

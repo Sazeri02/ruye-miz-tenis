@@ -73,8 +73,8 @@ export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uin
       }
       if (!weighted) continue
       seen[j] = 1
-      // Thigh clearance includes a 10 mm allowance for upward migration.
-      // Sleeve cross-sections are tilted, so account for axial travel below.
+      // Keep the thigh's fit allowance at rest. The sloped contact plane
+      // below also protects the turned edge when it slides beyond this.
       const y = Math.min(fit[i+1] + (arm ? 0 : 0.01), rows[rows.length-1].center.y)
       if (y < rows[0].center.y - 0.02 || y < fit[i+1]-0.02) continue
       // The inward return can cross the lowest row by a few millimetres.
@@ -88,19 +88,16 @@ export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uin
       normal.set(x/(radius.x**2), 0, z/(radius.z**2)).normalize()
       const support = Math.hypot(radius.x*normal.x, radius.z*normal.z)
       const gap = x*normal.x + z*normal.z - support
-      let allowance = 0.005
-      if (arm) {
-        // Project the sleeve plane along the slope of the upper arm. A
-        // horizontal plane alone lets cloth slide into the slanted biceps.
-        const dh = b.center.y - a.center.y
-        const centerSlope = normal.x*(b.center.x-a.center.x) + normal.z*(b.center.z-a.center.z)
-        const radiusSlope = Math.hypot(b.radii.x*normal.x, b.radii.z*normal.z)
-          - Math.hypot(a.radii.x*normal.x, a.radii.z*normal.z)
-        normal.y = -(centerSlope + radiusSlope) / dh
-        // Preserve the cuff's inward return instead of inflating it into
-        // the adjacent rows of piping.
-        allowance = gap < -0.002 ? 0.0015 : 0.004
-      }
+      // A horizontal normal allows the opening to slide into a widening
+      // thigh or slanted biceps. Differentiate the ellipse support along
+      // the limb so upward travel consumes the available radial gap.
+      const dh = b.center.y - a.center.y
+      const centerSlope = normal.x*(b.center.x-a.center.x) + normal.z*(b.center.z-a.center.z)
+      const radiusSlope = Math.hypot(b.radii.x*normal.x, b.radii.z*normal.z)
+        - Math.hypot(a.radii.x*normal.x, a.radii.z*normal.z)
+      normal.y = -(centerSlope + radiusSlope) / dh
+      // Preserve the cuff's inward return below the adjacent piping.
+      const allowance = arm ? (gap < -0.002 ? 0.0015 : 0.004) : 0.005
       // A straight cuff edge cuts inside an arm section even if both
       // endpoints clear it. Add the approximate chord sagitta L²/(8R)
       // to the inward lip only. Keep the existing sliding allowance.

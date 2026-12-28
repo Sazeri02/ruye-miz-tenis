@@ -1,11 +1,13 @@
 import { blazer } from './blazer'
 import { channelLetters, channelLens } from './lettering'
 import { digit, handSkin } from './digit'
-import { galleryHead, gallerySkin } from './gallery'
+import { galleryHead, galleryLegs, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
+import { apronRail, powderCoat, rubberPad, socketHead } from './hardware'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
+import { glazing, grabRail, terraceSection } from './terrace'
 import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor, weldedMat } from './floor'
@@ -43,6 +45,8 @@ export type Finish =
   | 'apron'
   | 'lacquer'
   | 'alloy'
+  | 'fitting'
+  | 'powder'
   | 'glass'
   | 'diode'
   | 'vinyl'
@@ -56,9 +60,17 @@ type Shape =
   | 'MIZ'
   | 'RUYE'
   | 'digit'
+  | 'pane'
+  | 'grab'
+  | 'terrace'
+  | 'nosing'
   | 'seat'
   | 'tape'
   | 'screw'
+  | 'rail'
+  | 'pad'
+  | 'stud'
+  | 'socket'
   | 'portrait'
   | 'gallery'
   | 'forearm'
@@ -86,10 +98,29 @@ function makeGeometry(shape: Shape): BufferGeometry {
       return channelLetters(shape)
     case 'digit':
       return digit()
+    case 'pane':
+      return glazing()
+    case 'grab':
+      return grabRail()
+    case 'terrace':
+    case 'nosing':
+      return terraceSection(shape)
     case 'seat':
       return bucketSeat()
     case 'tape':
       return binding()
+    case 'rail':
+      return apronRail()
+    case 'pad':
+      return rubberPad()
+    case 'stud': {
+      // The flats of each locknut run from the pad into the sill.
+      const stud = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true).toNonIndexed()
+      stud.computeVertexNormals()
+      return stud
+    }
+    case 'socket':
+      return socketHead()
     case 'screw':
       return screwThread()
     case 'portrait':
@@ -111,15 +142,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
     case 'jacket':
       return galleryJacket()
     case 'lap':
-      return profile(
-        [
-          [0.01, 0.21, 0.14, 0.345],
-          [0.398, 0.24, 0.097, 0.32],
-          [0.438, 0.24, 0.297, 0.14],
-          [0.534, 0.204, 0.292, 0.128],
-        ],
-        4,
-      )
+      return galleryLegs()
     case 'block':
       return new BoxGeometry()
     case 'limb':
@@ -145,6 +168,7 @@ function makeSurface(finish: Finish) {
   if (finish === 'binding') return tapeCloth()
   if (finish === 'wardrobe') return spectatorCloth()
   if (finish === 'yarn') return netYarn()
+  if (finish === 'powder') return powderCoat()
   if (finish === 'paint') throw new Error('Register inlaid paint before building panels')
   if (finish === 'floor') return sportsFloor()
   if (finish === 'display') {
@@ -157,14 +181,15 @@ function makeSurface(finish: Finish) {
     // MSAA samples in front of the playing field. Bias just these rails by
     // half the depth change across a pixel. Geometry and shadows stay fixed.
     apron: {
-      roughness: 0.56,
-      metalness: 0.12,
+      roughness: 0.48,
+      metalness: 0.21,
       polygonOffset: true,
       polygonOffsetFactor: 0.5,
       polygonOffsetUnits: 1,
     },
     seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
+    fitting: { vertexColors: true, roughness: 0.32, metalness: 0.59 },
     alloy: { roughness: 0.35, metalness: 0.62 },
     glass: { roughness: 0.14, transparent: true, opacity: 0.145, depthWrite: false },
     diode: { roughness: 0.54, emissive: 0x254056, emissiveIntensity: 0.65 },
