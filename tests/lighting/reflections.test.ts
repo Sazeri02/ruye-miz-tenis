@@ -70,7 +70,7 @@ it('keeps one borrowed coating across all paint pieces and restores the venue ho
   const { library, venue, rig, inspect, original } = mount()
   const { shader, material } = inspect('table-fields')
   expect(inspect('table-lines').material).toBe(material)
-  expect(shader.uniforms.paintLimits.value[0]).toBe(.0015)
+  expect(shader.uniforms.paintLimits.value).toEqual([TABLE.width / 2, TABLE.length / 2, .0015, .02])
   expect(shader.vertexShader).toContain('vRoughnessMapUv = (roughnessMapTransform * deckUv)')
   expect(shader.fragmentShader).toContain('courtCoverage')
   const shared = library.get('table')

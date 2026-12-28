@@ -1,9 +1,10 @@
 import {
-  BufferGeometry, ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, Float32BufferAttribute, HalfFloatType, Mesh, NoBlending,
+  BufferGeometry, ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, Float32BufferAttribute, HalfFloatType, Matrix4, Mesh, NoBlending,
   OneMinusConstantAlphaFactor, OrthographicCamera,
-  ShaderMaterial, Vector2, WebGLRenderTarget,
+  ShaderMaterial, Vector2, Vector3, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
+import { lensPass, type BroadcastLens } from './lens';
 import { contactPass, liveSector, stillSectors } from './contacts';
 import { targetBytes, type settings } from './settings';
 import { scatterKernel } from './scatter';
@@ -128,15 +129,16 @@ const radiance = /* glsl */ `
     return vec4(total / max(count, 1.), c.a);
   }`;
 
-const average = radiance + contactPass + /* glsl */ `
+const average = radiance + contactPass + lensPass + /* glsl */ `
   uniform sampler2D source;
   void main() {
     vec4 current = radianceAt(source);
-    current.rgb *= visibility();
+    vec2 vUv = gl_FragCoord.xy / vec2(textureSize(source, 0));
+    current.rgb = lensLight(source, vUv, current.rgb) * visibility();
     gl_FragColor = current;
   }`;
 
-const finish = radiance + contactPass + /* glsl */ `
+const finish = radiance + contactPass + lensPass + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
   uniform float amount;
@@ -146,23 +148,27 @@ const finish = radiance + contactPass + /* glsl */ `
   void main() {
     vec2 vUv = gl_FragCoord.xy / vec2(textureSize(source, 0));
     gl_FragColor = radianceAt(source);
-    // Four half-texel bilinear taps form a separable tent around a single
-    // current-frame sample. Protect steep transitions (paint, ball and LED edges).
+    // Reconstruct from four half-texel taps of this frame only. A bright
+    // ball cannot leave radiance in the next frame, even after a camera cut.
     if (smoothing > 0.) {
       vec2 b = vec2(stepUV.x, -stepUV.y);
       vec3 nw = filteredTap(source, vUv - stepUV, gl_FragColor.rgb);
       vec3 se = filteredTap(source, vUv + stepUV, gl_FragColor.rgb);
       vec3 ne = filteredTap(source, vUv + b, gl_FragColor.rgb);
       vec3 sw = filteredTap(source, vUv - b, gl_FragColor.rgb);
-      vec3 mean = .25 * (nw + se + ne + sw);
-      vec3 delta = abs(nw - se) + abs(ne - sw);
-      float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
-      // Protect a compact white highlight but reconstruct dimmer
-      // high-contrast edges more aggressively at native resolution.
+      // Prefer the diagonal that follows a silhouette. Equal gradients
+      // give the ordinary tent, and the floor keeps flat patches stable.
+      float nwContrast = length(nw - se);
+      float neContrast = length(ne - sw);
+      float along = (nwContrast + .005) / (nwContrast + neContrast + .01);
+      vec3 mean = .5 * mix(nw + se, ne + sw, along);
       vec3 sampleLight = gl_FragColor.rgb;
       float white = min(sampleLight.r, min(sampleLight.g, sampleLight.b));
       float keep = max(smoothstep(.75, 1.4, white), resample);
-      float weight = smoothing * mix(1., mix(.43, .17, keep), smoothstep(.3, .9, edge));
+      // Spend more of the filter weight when the taps agree on an
+      // edge direction. Compact highlights and scaled frames keep detail.
+      float directionality = abs(2. * along - 1.);
+      float weight = smoothing * mix(mix(.5, .8, directionality), .17, keep);
       vec3 filtered = mix(gl_FragColor.rgb, mean, weight);
       if (resample > 0.) {
         // Browser enlargement adds another low-pass filter. Restore contrast
@@ -177,7 +183,7 @@ const finish = radiance + contactPass + /* glsl */ `
       }
       gl_FragColor.rgb = filtered;
     }
-    gl_FragColor.rgb *= visibility();
+    gl_FragColor.rgb = lensLight(source, vUv, gl_FragColor.rgb) * visibility();
     if (amount > 0.) {
       // A partial tile at the right or top edge still spans four source pixels.
       vec2 scale = vec2(textureSize(source, 0)) / (4. * vec2(textureSize(halo, 0)));
@@ -192,6 +198,8 @@ function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
       sector: { value: liveSector }, occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
+      focusDistance: { value: 0 }, ballGuard: { value: new Vector3() },
+      priorClip: { value: new Matrix4() }, shutter: { value: 0 },
       resample: { value: 0 }, smoothing: { value: 0 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
@@ -389,12 +397,23 @@ export class Optics {
     return this.history!;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, profile: ReturnType<typeof settings>, stillId?: StillId) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, profile: ReturnType<typeof settings>, stillId?: StillId, lens?: BroadcastLens) {
     const { glare, smoothing, targetBytes: budget, occlusion } = profile;
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
       const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0 && !this.glareRejected, true) <= budget;
+      // Resolve focus with each matching depth sample, before accumulating
+      // the paused image. Never re-filter history with the last sample's depth.
+      const focus = this.depth && lens ? camera.focus : 0;
+      if (this.blend.uniforms.focusDistance!.value !== focus) this.sequence.reset();
+      this.blend.uniforms.focusDistance!.value = focus;
+      if (this.depth && lens) {
+        lens.prepare(camera, width, height, stillId !== undefined);
+        this.blend.uniforms.ballGuard!.value = this.display.uniforms.ballGuard!.value = lens.guard;
+        this.display.uniforms.priorClip!.value = lens.priorClip;
+        this.display.uniforms.shutter!.value = lens.shutter;
+      }
       const source = this.capture(renderer, scene, camera, stillId, fits, occlusion);
       if (glare > 0 && !this.glareRejected && this.haloExposure !== renderer.toneMappingExposure) {
         try {
@@ -411,6 +430,7 @@ export class Optics {
       this.display.uniforms.halo!.value = glare > 0 && !this.glareRejected ? this.a.texture : null;
       this.display.uniforms.amount!.value = this.glareRejected ? 0 : glare;
       this.contacts(this.display, camera, this.accumulated ? 0 : occlusion);
+      this.display.uniforms.focusDistance!.value = this.accumulated ? 0 : focus;
       this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
       this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;

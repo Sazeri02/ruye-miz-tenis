@@ -2,6 +2,7 @@ import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
 import { withBroadcastGrade } from './grade';
+import { BroadcastLens } from './lens';
 import { IncompleteTarget, Optics } from './optics';
 import { commonSamples, requestedEV, requestedMinDpr, requestedOcclusion, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
 
@@ -36,6 +37,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   const search = canvas.ownerDocument.defaultView?.location.search ?? '';
   options = {
     ...options,
+    broadcastLens: options.broadcastLens ?? (new URLSearchParams(search).get('renderLens') !== '0'),
     tier: options.tier ?? requestedTier(search),
     occlusion: options.occlusion ?? requestedOcclusion(search),
     exposureEV: options.exposureEV ?? requestedEV(search),
@@ -51,6 +53,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   let size: [number, number, number] | undefined;
   let profile = settings(options);
   let optics: Optics | undefined;
+  let lens: BroadcastLens | undefined;
   let disposed = false;
   let fallback: RenderFallback = null;
   let depthRejected = false;
@@ -112,7 +115,10 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       fallback = !requested ? null : !hasHDR ? 'no-hdr' : preserveCanvasAA ? 'canvas-aa' : null;
     }
     const needsHDR = !fallback && requested;
-    const depth = profile.occlusion > 0 && !depthRejected;
+    if (needsHDR && profile.broadcastLens) {
+      lens ??= new BroadcastLens(canvas.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)'));
+    } else lens = undefined;
+    const depth = (profile.occlusion > 0 || !!lens?.directed(camera)) && !depthRejected;
     if (!needsHDR || optics?.samples !== samples || optics.depth !== depth) {
       optics?.dispose();
       optics = needsHDR ? new Optics(samples, depth) : undefined;
@@ -125,6 +131,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   // A repeated tick while a match is running does not imply a static scene.
   // Require both the host pause signal and the paused simulation's zero delta.
   const frame: NonNullable<StudioModule['frame']> = (state, dt) => {
+    lens?.frame(state.ball.position, state.tick, dt);
     pausedTick = dt === 0 && canvas.dataset.paused === 'true' ? state.tick : undefined;
   };
 
@@ -140,6 +147,10 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   }
 
   function submit(stillId?: StillId) {
+    // The director runs after frame(). Enable depth only once it has
+    // supplied an actual shot. Standalone renders retain their existing path.
+    const shot = lens?.directed(camera) ? lens : undefined;
+    if (shot && optics && !optics.depth && !depthRejected) configure({});
     const info = renderer.info;
     const reset = info.autoReset;
     if (reset) info.reset();
@@ -153,7 +164,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     try {
       while (optics && !device.gl.isContextLost()) {
         try {
-          optics.render(renderer, scene, camera, profile, captureId(stillId));
+          optics.render(renderer, scene, camera, profile, captureId(stillId), shot);
           break;
         } catch (error) {
           if (!(error instanceof IncompleteTarget)) throw error;
@@ -181,7 +192,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function currentFallback(): RenderFallback {
     if (!optics) return fallback;
-    if (depthRejected && profile.occlusion > 0) return 'no-depth';
+    if (depthRejected && (profile.occlusion > 0 || lens?.directed(camera))) return 'no-depth';
     if (optics.holdingWithoutHistory) return 'no-history';
     if (optics.glareRejected && profile.glare > 0) return 'no-glare';
     return null;
@@ -207,6 +218,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     savedAlpha = renderer.getClearAlpha();
     optics?.dispose();
     optics = undefined;
+    lens?.reset();
     calls = triangles = 0;
   }
 

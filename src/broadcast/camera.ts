@@ -510,6 +510,10 @@ export class BroadcastRig {
       camera.lookAt(aim)
       camera.updateMatrixWorld()
     }
+    // Keep focus on the face when framing deliberately leads the winner.
+    camera.focus = cue.shot === 'reaction' && cue.head
+      ? -this.scratch.copy(cue.head).applyMatrix4(camera.matrixWorldInverse).z : eye.distanceTo(aim)
+    camera.userData.broadcastShot = cue.shot
     let tangent = Math.tan(MathUtils.degToRad(fov / 2))
     if (bounds) {
       for (let i = 0; i < bounds.length; ++i) {
