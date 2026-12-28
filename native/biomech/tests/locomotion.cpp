@@ -881,6 +881,38 @@ void forecastTiming() {
               wide.first, wide.last, near.first, near.last, crossing.first, crossing.last);
 }
 
+void gripReach() {
+  for (int side : {0, 1}) {
+    const double s = side ? -1. : 1.;
+    auto p = athlete(s * 2.);
+    p.paddle = {.31 * s, 1., 1.65 * s};
+    const Vec3 cross{-.88 * s, 1.02, 1.75 * s};
+    const Vec3 open{.88 * s, cross.y, cross.z};
+    // Both requests fit the old blade ellipsoid. Only the one across
+    // the racket shoulder needs more room for the rolling handle.
+    const auto backhand = reach({}, p, side, cross);
+    const auto forehand = reach({}, p, side, open);
+    assert(backhand.effort == forehand.effort && backhand.effort < 1);
+    assert(!backhand.reachable && !backhand.bodyLimited && !backhand.obstructed);
+    assert(forehand.reachable && forehand.closest.x == open.x);
+    const auto b = backhand.closest;
+    assert(std::abs(std::hypot(b.x - .192 * s, b.y - 1.28, b.z - 1.85 * s) + .13 - 1.18) < 1e-12);
+    assert(reach({}, p, side, b).reachable);
+    // Clip on the original request ray, without sliding toward the net.
+    const double k = b.x / cross.x;
+    assert(k > .9 && k < 1);
+    assert(std::abs(b.y - 1.1 - k * (cross.y - 1.1)) < 1e-12);
+    assert(std::abs(b.z - 1.85 * s - k * (cross.z - 1.85 * s)) < 1e-12);
+
+    // A step toward the backhand opens a real window. Forecast must
+    // not count the earlier, blade-only opportunity while still at rest.
+    std::array<Vec3, Hz / 2> targets{};
+    targets.fill(cross);
+    const auto window = forecast({}, p, side, {-.5 * s, 0, 2. * s}, targets.data(), targets.size());
+    assert(window.first > 0 && window.first < Hz / 4 && window.last == Hz / 2 - 1);
+  }
+}
+
 void edgeContinuity() {
   double peak = 0;
   for (double sign : {-1., 1.}) {
@@ -1105,6 +1137,11 @@ void routeStability(bool corner) {
         : Vec3{p.position.x - 1 + unit() * 2, .1 + unit() * 2, p.position.z - .9 + unit() * 1.5};
     auto mirror = [](Vec3 v) { return Vec3{-v.x, v.y, -v.z}; };
     const auto r = reach(m, p, 0, aim);
+    // Table and torso routing must retain room to roll the handle.
+    const double span = std::hypot(r.closest.x - p.position.x - .192,
+                                   r.closest.y - (1.28 - m.compression + m.lift),
+                                   r.closest.z - (p.position.z - .15 - m.forwardShift));
+    assert(span + .13 <= 1.18 + 1e-10);
     // Compare the first actual 240 Hz blade displacement, as the
     // controller limits how far it moves toward the proposed target.
     auto firstStep = [&](Vec3 v) {
@@ -1229,6 +1266,7 @@ int main() {
   missingData();
   midStepReplay();
   forecastTiming();
+  gripReach();
   edgeContinuity();
   lowStance();
   openingDip();

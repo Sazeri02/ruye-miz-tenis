@@ -91,6 +91,26 @@ Court corridor(Vec3 p, Vec3 velocity, Vec3 request, double s) {
   return side;
 }
 
+// Bound a cross-body reach from the racket-side shoulder. The rig has
+// a 192 mm shoulder offset and a 130 mm blade-to-palm distance. Reserve
+// the latter in every direction as the core rolls the wrist after reach().
+// Shoulder height above the stance centre and combined torso/arm travel
+// are tuning choices in metres.
+double gripLimit(double shoulderX, Vec3 d) {
+  constexpr double shoulderY = .18;
+  constexpr double radius = 1.18 - .13;
+  if (square(d.x - shoulderX) + square(d.y - shoulderY) + square(d.z) <= square(radius))
+    return 1.;
+
+  // The ray starts inside the sphere. Solve |t*d - shoulder| = radius
+  // for its exit fraction. Keeping the same direction lets tableLimit
+  // check the full remaining path without a sideways jump.
+  const double reserve = square(radius) - square(shoulderX) - square(shoulderY);
+  const double dot = shoulderX * d.x + shoulderY * d.y;
+  const double length2 = square(d.x) + square(d.y) + square(d.z);
+  return (dot + std::sqrt(square(dot) + reserve * length2)) / length2;
+}
+
 // Allow a low reach to extend gradually as it clears an edge. A binary
 // ray-box test lets a nearly tangent ray jump the entire length of the
 // forearm the instant it misses the box. For each ray point below the
@@ -531,6 +551,9 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   // or miss it entirely on a close serve. Keep the reach and table
   // bounds, then resume trunk clearance once returns take over.
   const bool prescribed = m.service && m.strokeTicks >= serviceRecovery;
+  // Weight transfer already shifts the ray origin. The torso travel
+  // allowance starts from the midline, independent of the loaded foot.
+  const double shoulderX = p.x + s * .192 - center.x;
   auto project = [&](Vec3 target) -> Reach {
     const double dx = target.x - center.x;
     const double dy = target.y - center.y;
@@ -539,7 +562,10 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
                                     + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
     if (!std::isfinite(effort)) return {center, 2., false};
-    const double limit = 1 / std::max(1., effort);
+    // Keep Reach::effort as the original ellipsoid radius fraction.
+    const double blade = 1 / std::max(1., effort);
+    const double grip = gripLimit(shoulderX, {dx * blade, dy * blade, dz * blade});
+    const double limit = blade * grip;
     const double k = tableLimit(center, {dx, dy, dz}, limit);
     bool obstructed = k < limit;
     Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
@@ -602,8 +628,8 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
         result = along(lo);
       }
     }
-    return {result, effort, !preparing && !bodyLimited && !obstructed && effort <= 1 + 1e-12,
-            obstructed, bodyLimited};
+    const bool inRange = effort <= 1 + 1e-12 && grip >= 1 - 1e-12;
+    return {result, effort, inRange && !preparing && !bodyLimited && !obstructed, obstructed, bodyLimited};
   };
   Reach output = project(requested);
   const Vec3 result = output.closest;

@@ -5,9 +5,11 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
 const scenario = process.argv[2] ?? 'movement'
-assert.ok(['movement', 'cuts', 'late', 'short', 'low', 'cross', 'serve', 'return'].includes(scenario))
+assert.ok(['movement', 'cuts', 'late', 'short', 'low', 'cross', 'serve', 'return', 'lunge'].includes(scenario))
 
-function observe(modules, scene, scenario) {
+const startTick = { serve: 110, return: 370, lunge: 330 }[scenario] ?? 400
+
+function observe(modules, scene, scenario, startTick) {
   const rig = modules.find(m => m.rigs)?.rigs[0]
   const avatar = scene.getObjectByName('athlete-0')
   const paddle = scene.getObjectByName('Match paddle 0')
@@ -41,8 +43,7 @@ function observe(modules, scene, scenario) {
       window.playerSamples.push({
         tick: state.tick,
         blade: paddle.position.toArray(),
-        inside: scenario === 'movement' || scenario === 'cuts' ||
-          state.tick < (scenario === 'serve' ? 110 : scenario === 'return' ? 370 : 400)
+        inside: scenario === 'movement' || scenario === 'cuts' || state.tick < startTick
           ? 0 : countInside(),
         root: avatar.position.toArray(),
         hip: world('hips').toArray(),
@@ -121,7 +122,8 @@ const server = await createServer({
       if (!id.endsWith('/src/app/main.ts')) return
       const marker = 'modules.push(paddles(ctx))'
       assert.equal(source.split(marker).length, 2, 'Check presentation hook order')
-      return source.replace(marker, marker + '\n;(' + observe.toString() + ')(modules,ctx.scene,' + JSON.stringify(scenario) + ')')
+      const hook = `(${observe})(modules, ctx.scene, ${JSON.stringify(scenario)}, ${startTick})`
+      return source.replace(marker, marker + '\n;' + hook)
     },
   }],
 })
@@ -176,10 +178,13 @@ try {
 async function trackBlade(page) {
   const serving = scenario === 'serve'
   const returning = scenario === 'return'
+  const lunging = scenario === 'lunge'
   const drive = returning ? 1555 : scenario === 'late' ? 1796 : scenario === 'cross' ? 2122 : 2046
   const keys = serving
     ? new Map([[0, 'w'], [470, ''], [800, 'Space']])
-    : new Map([[0, 'Space'], [667, 'w'], [1125, ''], [1250, 'd'], [1667, ''], [drive, 'j']])
+    : lunging
+      ? new Map([[0, 'Space'], [500, 'd'], [750, ''], [833, 'w'], [1413, 'j'], [1601, 'j'], [1744, '']])
+      : new Map([[0, 'Space'], [667, 'w'], [1125, ''], [1250, 'd'], [1667, ''], [drive, 'j']])
   // Keep the original short receive. Withdraw for the lower return
   // so the actual blade travels below the engine's over-table limit.
   if (scenario === 'low' || returning) {
@@ -192,6 +197,11 @@ async function trackBlade(page) {
       2140, 2180, 2220, 2260, 2300, 2360, 2420, 2480, 2540, 2600, 2660, 2720, 2780,
       2840, 2900, 2960, 3020, 3080, 3140, 3200, 3260]
   if (returning) frames.push(1570, 1590, 1610, 1635, 1650, 1677, 1697, 1715, 1733, 1750, 1763, 1780, 1810)
+  // Leave a full display interval before each key edge so the previous
+  // simulation tick is visible to controls even on a slow renderer.
+  if (lunging) frames.push(1435, 1460, 1490, 1520, 1550, 1575, 1625, 1650, 1675, 1700, 1722, 1762, 1780)
+  const captures = lunging ? [1550, 1650, 1700, 1780, 1860, 1980]
+    : [1080, 1160, 1195, 1635, 1697, 1780, 1860, 1980, 2045, 2105, 2140, 2180, 2300]
   let active, ms = 0
   for (const t of [...new Set([...keys.keys(), ...frames])].sort((a, b) => a - b)) {
     const count = Math.ceil((t - ms) / 60)
@@ -201,8 +211,8 @@ async function trackBlade(page) {
       await page.clock.fastForward(next - ms)
       ms = next
     }
-    // Press while still moving right. Releasing D early misses the ball.
-    if (returning && t === drive) await page.keyboard.press('j')
+    // Keep the movement key held through the drive.
+    if ((returning || lunging) && keys.get(t) === 'j') await page.keyboard.press('j')
     else if (keys.has(t)) {
       if (active) await page.keyboard.up(active)
       const key = keys.get(t)
@@ -213,11 +223,15 @@ async function trackBlade(page) {
         await page.keyboard.down(key)
       }
     }
-    if (process.env.CAPTURE && [1080, 1160, 1195, 1635, 1697, 1780, 1860, 1980, 2045, 2105, 2140, 2180, 2300].includes(t))
+    if (process.env.CAPTURE && captures.includes(t))
       await page.screenshot({ path: process.env.CAPTURE + t + '.png' })
   }
   const [all, contacts] = await page.evaluate(() => [window.playerSamples, window.contacts])
-  const samples = all.filter(f => f.tick >= (serving ? 110 : scenario === 'return' ? 370 : 400))
+  const samples = all.filter(f => f.tick >= startTick)
+  if (lunging && process.env.CAPTURE) {
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(process.env.CAPTURE + 'trace.json', JSON.stringify({ contacts, samples }))
+  }
   const serve = contacts.find(e => e.kind === 'serve')
   const hit = contacts.find(e => e.kind === 'paddle' && e.side === 0)
   const swing = contacts.find(e => e.kind === 'drive')
@@ -234,10 +248,24 @@ async function trackBlade(page) {
   assert.ok(serve && hit && hit.tick - serve.tick === 95)
   assert.ok(grip < .002 && closest < 1.7)
   if (!serving) {
-    const expected = returning ? 374 : scenario === 'late' ? 432 : scenario === 'cross' ? 510 : 492
+    const expected = { lunge: 340, return: 374, late: 432, cross: 510 }[scenario] ?? 492
     assert.ok(swing && Math.abs(swing.tick - expected) <= 1)
     assert.ok(samples.length >= 30 && contacts.some(e => e.kind === 'point'))
     assert.equal(inside, 0)
+    if (lunging) {
+      // A second attempt starts with the hand still across the trunk.
+      // Observe the skinned hand in metres relative to the moving root.
+      const drives = contacts.filter(e => e.kind === 'drive')
+      assert.equal(drives.length, 2)
+      assert.ok(Math.abs(drives[1].tick - 385) <= 1)
+      const stroke = samples.filter(f => f.tick >= drives[1].tick && f.tick <= 420)
+      const across = Math.max(...stroke.map(f => f.root[0] - f.hand[0]))
+      const hip = Math.max(...stroke.map(f => f.root[0] - f.hip[0]))
+      const guard = samples.find(f => f.tick > 420 && f.hand[0] - f.root[0] > .2)
+      console.log({ across, hip, guard: guard?.tick })
+      assert.ok(stroke.length >= 6 && across > .85 && across < .96)
+      assert.ok(hip < .2 && guard && guard.tick < 520)
+    }
     if (returning) {
       const strike = contacts.find(e => e.kind === 'paddle' && e.side === 0 && e.tick > swing.tick)
       assert.ok(strike && strike.tick - swing.tick <= 32)
