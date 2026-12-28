@@ -1,9 +1,11 @@
+import { menuIcon, type MenuIcon } from './menuIcon'
 import type { CareerFeed } from './career'
 import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
+import { replayControls, type Review } from './replay'
 import { preferences } from './preferences'
-import { navigation, neighbor, type Direction } from './navigation'
+import { menuPads, neighbor, type Direction } from './navigation'
 import { element, label } from './board'
 import type { Pair, Score } from './score'
 
@@ -20,8 +22,14 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
+function homeButton(icon: MenuIcon, text: string, action: () => void, primary = false) {
+  const node = button(text, action, primary ? 'tt-primary' : '')
+  node.prepend(menuIcon(icon))
+  return node
+}
+
 export function createMenu(
-  hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
+  hud: HTMLElement, names: Pair<string>, actions: MatchActions & { review?: Review }, stats: MatchStatistics,
   shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed, tap = false,
 ) {
   const prefs = preferences(hud)
@@ -57,18 +65,43 @@ export function createMenu(
     row.append(player)
     return { identity, games: row.insertCell(), points: row.insertCell() }
   })
-  dialog.append(kicker, title, body, list)
+  const panel = element('div', 'tt-panel')
+  const context = element('div', 'tt-context')
+  const mark = element('span', 'tt-mark', 'RMT')
+  mark.setAttribute('aria-hidden', 'true')
+  context.append(mark, kicker)
+  panel.append(context, title, body)
+  const hints = element('div', 'tt-hints')
+  for (const [keys, pad, action] of [['Tab', 'D-pad', 'Move'], ['Enter', 'A', 'Select'], ['Esc', 'B', 'Close']]) {
+    const hint = element('span')
+    hint.append(element('kbd', '', keys), element('kbd', '', pad), action)
+    hints.append(hint)
+  }
+  dialog.append(panel, list, hints)
   hud.append(mount, dialog)
+
+  // Rotation or a virtual keyboard can put a focused action below the fold.
+  const bounds = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    const active = document.activeElement
+    if (dialog.open && active && dialog.contains(active) && dialog.scrollHeight > dialog.clientHeight) {
+      active.scrollIntoView({ block: 'nearest' })
+    }
+  }) : undefined
+  bounds?.observe(dialog)
 
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' | 'draw' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' | 'replay' | 'draw' = 'match'
   let statsIndex = 0
+  let replayIndex = 0
+  let lastColumn = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
+    lastColumn = 0
     label(title, name)
     dialog.dataset.page = page === 'match' && career?.active ? 'careerMatch' : page
+    dialog.classList.toggle('tt-home', page === 'match')
     dialog.setAttribute('aria-label', name)
     body.replaceChildren(content)
     list.replaceChildren(...buttons)
@@ -80,7 +113,18 @@ export function createMenu(
   function addReview(buttons: HTMLButtonElement[], primary = false) {
     if (!stats.hasPoints) return
     statsIndex = buttons.length
-    buttons.push(button('Match stats', () => review(), primary ? 'tt-primary' : ''))
+    buttons.push(homeButton('stats', 'Match stats', () => review(), primary))
+    const replay = actions.review
+    const clip = replay?.prepare()
+    if (!replay || !clip || !actions.setPaused) return
+    replayIndex = buttons.length
+    buttons.push(button('Replay last point', () => {
+      page = 'replay'
+      // The result modal normally leaves the completed match clock running.
+      if (!paused) actions.setPaused?.(true)
+      const { content, buttons } = replayControls(replay, clip, shortNames, button, back)
+      screen('Point replay', content, buttons)
+    }))
   }
 
   function review(offset = 0) {
@@ -150,7 +194,8 @@ export function createMenu(
   function addCareer(buttons: HTMLButtonElement[]) {
     if (career?.active) {
       careerIndex = buttons.length
-      buttons.push(button(result === undefined ? 'Leave fixture' : 'Continue career', () => {
+      const name = result === undefined ? 'Leave fixture' : 'Continue career'
+      buttons.push(homeButton(result === undefined ? 'leave' : 'career', name, () => {
         page = 'career'
         label(kicker, eventTitle?.() || 'Career')
         const pending = result === undefined
@@ -189,7 +234,7 @@ export function createMenu(
     }
     if (!career?.available || !actions.restart || season?.participating || season?.active) return
     careerIndex = buttons.length
-    buttons.push(button('Career', () => {
+    buttons.push(homeButton('career', 'Career', () => {
       page = 'career'
       const profile = career.profile
       const panel = element('div', 'tt-guide')
@@ -221,7 +266,7 @@ export function createMenu(
       close()
     }
     if (season.active) {
-      buttons.push(button('Leave fixture', () => {
+      buttons.push(homeButton('leave', 'Leave fixture', () => {
         page = 'leave'
         label(kicker, 'Circuit  /  Exhibition')
         screen('Leave this fixture?', element('p', '',
@@ -231,8 +276,8 @@ export function createMenu(
         ])
       }))
     } else {
-      buttons.push(button('Tournament', verifyTables))
-      if (season.participating) buttons.push(button('Start exhibition', exhibition))
+      buttons.push(homeButton('cup', 'Tournament', verifyTables))
+      if (season.participating) buttons.push(homeButton('play', 'Start exhibition', exhibition))
     }
   }
 
@@ -299,7 +344,7 @@ export function createMenu(
     input.onkeydown = event => {
       if (event.key !== 'Enter' || event.isComposing) return
       event.preventDefault()
-      save()
+      if (!event.repeat) save()
     }
     const buttons = [button('Use name', save, 'tt-primary'), button('Cancel', done)]
     const saved = career?.profile
@@ -311,8 +356,9 @@ export function createMenu(
       copy.title = saved.name
       buttons.push(copy)
     }
-    screen('Change name', field, buttons, controller && saved ? 2 : 0)
-    if (!controller) {
+    const usingPad = dialog.classList.contains('tt-pad')
+    screen('Change name', field, buttons, usingPad && saved ? 2 : 0)
+    if (!usingPad) {
       input.focus()
       input.select()
     }
@@ -397,21 +443,21 @@ export function createMenu(
       addReview(buttons, true)
       addCareer(buttons)
       addCircuit(buttons)
-      if (actions.restart && !season?.participating && !career?.active) buttons.push(button('Play again', () => {
+      if (actions.restart && !season?.participating && !career?.active) buttons.push(homeButton('restart', 'Play again', () => {
         actions.restart?.()
         close()
-      }, stats.hasPoints ? '' : 'tt-primary'))
-      buttons.push(button('View court', close))
+      }, !stats.hasPoints))
+      buttons.push(homeButton('court', 'View court', close))
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
     label(kicker, eventTitle?.() || 'Exhibition  /  Singles')
     const buttons = [
-      button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
-      button('How to play', () => guide(0)),
-      button('Display settings', settings),
+      homeButton('play', paused ? 'Resume' : 'Return to court', close, true),
+      homeButton('guide', 'How to play', () => guide(0)),
+      homeButton('display', 'Display settings', settings),
     ]
-    if (actions.restart) buttons.push(button('Restart match', confirm))
+    if (actions.restart) buttons.push(homeButton('restart', 'Restart match', confirm))
     addReview(buttons)
     addCareer(buttons)
     addCircuit(buttons)
@@ -517,9 +563,15 @@ export function createMenu(
     ])
   }
 
+  function stopReplay() {
+    actions.review?.stop()
+    if (!paused) actions.setPaused?.(false)
+  }
+
   function close() {
     if (!dialog.open) return
     if (page === 'circuit') { request++; season?.cancel() }
+    if (page === 'replay') stopReplay()
     dialog.close()
     if (paused) actions.setPaused?.(false)
     paused = false
@@ -541,6 +593,7 @@ export function createMenu(
     }
     else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
+    else if (page === 'replay') { stopReplay(); home(replayIndex) }
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
@@ -554,32 +607,43 @@ export function createMenu(
     home()
   }
 
-  function move(direction: Direction, linear = false) {
-    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-actions button'))
+  function move(direction: Direction | 'first' | 'last', linear = false) {
+    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-review input, .tt-actions button'))
     const i = items.findIndex(item => item === document.activeElement)
+    if (i < 0 || direction === 'first' || direction === 'last') {
+      lastColumn = 0
+      if (direction === 'first') dialog.scrollTop = 0
+      items[direction === 'last' ? items.length - 1 : 0]?.focus()
+      return
+    }
+    // Read the actual layout on a navigation edge, including after rotation.
     const singleRow = page === 'draw' && items.length > 1 && items[0].offsetTop === items.at(-1)!.offsetTop
     if (singleRow && direction === 'left') direction = 'previous'
     if (singleRow && direction === 'right') direction = 'next'
     const paired = !linear && ((page === 'match' && items.length >= 5) ||
       (page === 'draw' && !singleRow && items.length > 2)) && items[0].offsetTop === items[1].offsetTop
-    if (i < 0) items[0]?.focus()
-    else items[neighbor(i, items.length, direction, paired)].focus()
+    if (!paired) lastColumn = 0
+    else if (items.length % 2 === 0 || i !== items.length - 1) lastColumn = i % 2
+    items[neighbor(i, items.length, direction, paired, lastColumn)].focus()
   }
 
-  let controller = false
-  const navigate = navigation()
+  const pads = menuPads()
   function poll(transition: boolean) {
-    let pad: Gamepad | null | undefined
+    let devices: (Gamepad | null)[] | undefined
     try {
-      pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
+      if (!document.hidden && document.hasFocus()) devices = navigator.getGamepads?.()
     } catch { /* Gamepad access can be unavailable in embedded players. */ }
-    controller = !!pad
-    const key = navigate(pad)
-    // Consume the final swing edge without activating a newly mounted result.
-    if (!key || transition) return
+    const connected = pads.connected
+    const key = pads.poll(devices)
+    if (connected && !pads.connected) dialog.classList.remove('tt-pad')
+    // A stroke must not select a result or change the next menu's input hints.
+    if (!key || transition || (!dialog.open && key !== 'toggle')) return
     dialog.classList.add('tt-pad')
+    if (page === 'replay' && dialog.open) {
+      if (key === 'toggle') return back()
+      if (key === 'left' || key === 'right') return actions.review?.step(key === 'left' ? -1 : 1)
+    }
     if (key === 'toggle') return toggle()
-    if (!dialog.open) return
     if (key === 'back') back()
     if (key === 'select' && document.activeElement instanceof HTMLButtonElement &&
         list.contains(document.activeElement)) document.activeElement.click()
@@ -588,16 +652,25 @@ export function createMenu(
 
   function key(event: KeyboardEvent) {
     if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return
+    if (!dialog.open && event.key !== 'Escape') return
+    dialog.classList.remove('tt-pad')
     if (event.key === 'Escape') {
       if (!dialog.open && hud.ownerDocument.querySelector('dialog[open]')) return
       event.preventDefault()
       if (!event.repeat) dialog.open ? back() : toggle()
       return
     }
-    if (!dialog.open) return
-    if (page === 'registration' && event.target instanceof HTMLInputElement &&
-        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
-    let direction: Direction | undefined
+    if (page === 'replay' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault()
+      actions.review?.step(event.key === 'ArrowLeft' ? -1 : 1)
+      return
+    }
+    if (event.key === 'Enter' && event.repeat) event.preventDefault()
+    if (event.target instanceof HTMLInputElement &&
+        ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    let direction: Direction | 'first' | 'last' | undefined
+    if (event.key === 'Home') direction = 'first'
+    if (event.key === 'End') direction = 'last'
     if (event.key === 'ArrowUp') direction = 'previous'
     if (event.key === 'ArrowDown') direction = 'next'
     if (event.key === 'ArrowLeft') direction = 'left'
@@ -613,10 +686,20 @@ export function createMenu(
     event.preventDefault()
     back()
   }
-  dialog.onpointerdown = () => dialog.classList.remove('tt-pad')
+  function pointer() {
+    lastColumn = 0
+    dialog.classList.remove('tt-pad')
+  }
+  mount.onpointerdown = dialog.onpointerdown = pointer
+  // A suspended tab can receive no frames between losing and regaining focus.
+  function blur() {
+    pads.reset()
+    dialog.classList.remove('tt-pad')
+  }
+  window.addEventListener('blur', blur)
   window.addEventListener('keydown', key)
   return {
-    get controller() { return controller },
+    get controller() { return pads.connected },
     update(score: Score, firstServe = false, touch = false) {
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
@@ -636,9 +719,11 @@ export function createMenu(
       poll(transition)
       const discover = firstServe && !!actions.setPaused && !!(season || career?.available)
       if (launcher.hidden === discover) launcher.hidden = !discover
-      if (discover) label(launcher, touch ? 'Menu' : controller ? 'Menu · Start' : 'Menu · Esc')
+      if (discover) label(launcher, touch ? 'Menu' : pads.connected ? 'Menu · Start' : 'Menu · Esc')
     },
     dispose() {
+      bounds?.disconnect()
+      window.removeEventListener('blur', blur)
       window.removeEventListener('keydown', key)
       close()
     },

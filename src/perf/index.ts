@@ -1,3 +1,4 @@
+import { cullScenery } from './scenery';
 import { pausedPalettes } from './pose';
 import { captureStream } from './stream';
 import { contactFallback } from './overload';
@@ -309,10 +310,14 @@ export function createModule(ctx: StudioContext, options: {
   const shadows = pausedShadows(ctx);
   const palettes = pausedPalettes(ctx);
   const contacts = contactFallback(ctx);
+  // undefined until the first bound frame, null for an incompatible scene.
+  let releaseScenery: (() => void) | null | undefined;
   function releasePresentation() {
     shadows.clear();
     palettes.clear();
     contacts.restore();
+    releaseScenery?.();
+    releaseScenery = undefined;
   }
   const active: ActiveCapture = {
     profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false,
@@ -377,6 +382,7 @@ export function createModule(ctx: StudioContext, options: {
       active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
       if (applyTier) {
+        if (releaseScenery === undefined) releaseScenery = cullScenery(ctx) ?? null;
         contacts.frame(profiler.preferContacts, state.phase);
         shadows.frame(state.tick, dt);
         palettes.frame(state.tick, dt);
