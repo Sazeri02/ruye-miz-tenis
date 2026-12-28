@@ -1,4 +1,5 @@
 import { ballOcclusion } from './impact'
+import { courtReflections } from './reflections'
 import { lightGallery } from './gallery'
 import {
   Color, Group, HemisphereLight, LightProbe, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace, Vector3,
@@ -88,6 +89,8 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   let disposed = false
   let tier: LightingQuality | undefined
   let probe: ReturnType<typeof ceilingProbe> | null = null
+
+  const releaseReflections = courtReflections(scene, () => probe)
 
   function releaseProbe() {
     if (probe && scene.environment === probe) scene.environment = null
@@ -194,6 +197,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       key.dispose()
       fill.dispose()
       gallery.dispose()
+      releaseReflections()
       releaseGallery?.()
       contacts.dispose()
       impact.dispose()
