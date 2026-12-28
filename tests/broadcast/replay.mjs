@@ -50,11 +50,16 @@ try {
     assert.equal(result.shot, shot === 'departure' ? 'contact' : expected)
     if (shot === 'departure') {
       assert(Math.abs(result.ndc[0]) < 0.9 && Math.abs(result.ndc[1]) < 0.84)
-      if (portrait) assert(Math.abs(result.fov - atImpact) < 1.6)
+      assert(Math.abs(result.fov - atImpact) < 0.1, 'Contact zoom surge')
     }
     assert.equal(result.last, result.point - 1, 'Point replay lost the end of the rally')
+    if (shot === 'follow') assert.equal(result.tick, result.last, 'Landing never aired before returning to live')
     assert(result.triangles > 0)
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
+    if (shot === 'sideline') {
+      const [x, y] = result.ndc
+      assert(Math.abs(x) <= 0.901 && Math.abs(y) <= 0.881, 'Lost the landing on the cut back to live')
+    }
     if (portrait && process.env.HIGH && shot === 'approach') assert.deepEqual(result.hiddenBy, [])
     if (shot === 'follow' || shot === 'approach') {
       const [top, bottom] = result.board
@@ -101,8 +106,7 @@ try {
         'score', frames.filter(f => f.covered).length, 'blocked', blocked.length, JSON.stringify(blocked.map(f => f.tick)))
       assert(frames.every(f => Math.abs(f.ndc[0]) < 0.901 && Math.abs(f.ndc[1]) < 0.881))
       assert.equal(frames.filter(f => f.covered).length, 0, 'Ball under score in ' + shot)
-      if (shot !== 'contact') assert(Math.max(...fields) - Math.min(...fields) < 0.1, 'Unstable replay lens')
-      if (shot === 'contact' && !portrait) assert(Math.max(...fields) - Math.min(...fields) < 1, 'Contact zoom surge')
+      assert(Math.max(...fields) - Math.min(...fields) < 0.1, 'Unstable replay lens during ' + shot)
       assert.equal(blocked.length, 0, 'Player obstructs replay during ' + shot)
       if (shot === 'follow' && process.env.CAPTURE) {
         await page.evaluate(at => window.scrub(at), frames[0].at)

@@ -133,6 +133,7 @@ async function trace(mode) {
   let apex = 0
   let point = 0
   let finish
+  let lastStrike = 0
   for (let step = 1; step <= HZ * 6; ++step) {
     const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: step === 1 }
     strike(command, step, mode)
@@ -142,6 +143,7 @@ async function trace(mode) {
       height = state.ball.position.y
       apex = step
     }
+    if (events.some(e => e.kind === 'paddle')) lastStrike = step
     if (events.some(e => e.kind === 'point')) point = step
     if (point && state.phase === 'ready') {
       if (mode === 'routine') {
