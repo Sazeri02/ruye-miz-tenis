@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { navigation, neighbor } from '../../src/ui/navigation'
+import { menuPads, navigation, neighbor } from '../../src/ui/navigation'
 
 function sample(y = 0, down = -1) {
   return { id: 'pad', index: 0, mapping: 'standard' as const, connected: true, axes: [0, y],
@@ -51,4 +51,46 @@ test('both directional buttons and lateral stick use single edges', () => {
   step(sample())
   expect([.4, .72, .51, .77, .2, -.8].map(x => step({...sample(), axes:[x,0]})))
     .toEqual([undefined,'right',undefined,undefined,undefined,'left'])
+})
+
+test('a pressure-only standard pad uses separate press and release thresholds', () => {
+  const step = navigation()
+  const pad = sample()
+  step(pad)
+  function press(index: number, value: number) {
+    pad.buttons[index].value = value
+    return step(pad)
+  }
+  expect([.5, .7, .51, .8, .3, .84].map(value => press(0, value)))
+    .toEqual([undefined, 'select', undefined, undefined, undefined, 'select'])
+  expect(press(9, 1)).toBe('toggle')
+  expect(press(14, 1)).toBe('left')
+  expect(press(13, 1)).toBe('next')
+  expect(press(1, 1)).toBe('back')
+})
+
+test('the spanning action remembers the column used to enter it', () => {
+  expect(neighbor(6, 7, 'previous', true, 1)).toBe(5)
+  expect(neighbor(6, 7, 'next', true, 1)).toBe(1)
+  expect(neighbor(6, 7, 'previous', true, 0)).toBe(4)
+  expect(neighbor(6, 7, 'next', false, 1)).toBe(0)
+  expect(neighbor(4, 7, 'previous', true, 1)).toBe(2)
+})
+
+test('pads have independent edges, including simultaneous presses and tab switches', () => {
+  const pads = menuPads()
+  const second = (button = -1) => ({ ...sample(0, button), index: 1 })
+  expect(pads.poll([null, second(9)])).toBeUndefined()
+  expect(pads.connected).toBe(true)
+  pads.poll([sample(), second()])
+  expect(pads.poll([sample(), second(9)])).toBe('toggle')
+  expect(pads.poll([sample(0, 13), second(0)])).toBe('next')
+  expect(pads.poll([sample(), second(0)])).toBeUndefined()
+  pads.reset()
+  expect(pads.poll([sample(), second(1)])).toBeUndefined()
+  pads.poll([null, null])
+  expect(pads.connected).toBe(false)
+  expect(pads.poll([null, second(9)])).toBeUndefined()
+  pads.poll()
+  expect(pads.connected).toBe(false)
 })
