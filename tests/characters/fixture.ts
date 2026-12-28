@@ -114,6 +114,17 @@ const collar = query.has('collar') || elbow !== null
 const foot = query.has('foot')
 const face = query.has('face')
 const grip = query.has('grip')
+const gripMacro = grip && query.has('macro') && trace !== null
+if (gripMacro) {
+  // Resolve contacts at hand scale instead of using a 10 m shadow map.
+  // Moving the light and its target together preserves the key angle.
+  const shadow = key.shadow.camera
+  shadow.left = shadow.bottom = -0.45
+  shadow.right = shadow.top = 0.45
+  shadow.updateProjectionMatrix()
+  key.shadow.normalBias = 0.00035
+  scene.add(key.target)
+}
 if (grip && trace === null) {
   const blade = new Mesh(
     new CylinderGeometry(0.076, 0.076, 0.013, 48),
@@ -156,6 +167,24 @@ function trackSubject() {
     module.athletes[1 - side].root.visible = false
     const otherPaddle = scene.getObjectByName('Match paddle ' + (1 - side))
     if (otherPaddle) otherPaddle.visible = false
+    if (gripMacro) {
+      // Keep the match paddle upright through either player's stroke.
+      // 0° looks onto the red rubber, 180° onto the black rubber.
+      const paddle = scene.getObjectByName('Match paddle ' + side)!
+      const azimuth = (Number(query.get('angle')) * Math.PI) / 180
+      const distance = 0.34 / Math.min(1, camera.aspect)
+      paddle.localToWorld(controls.target.set(0, -0.116, 0))
+      key.target.position.copy(controls.target)
+      key.position.set(2, 4, 3).add(controls.target)
+      camera.up.set(0, 1, 0).transformDirection(paddle.matrixWorld)
+      camera.position
+        .set(Math.sin(azimuth), 0.08, Math.cos(azimuth))
+        .transformDirection(paddle.matrixWorld)
+        .multiplyScalar(distance)
+        .add(controls.target)
+      controls.update()
+      return
+    }
     if (elbow)
       athlete.bones[
         elbow === 'right' ? 'rightLowerArm' : 'leftLowerArm'

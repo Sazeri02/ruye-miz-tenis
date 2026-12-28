@@ -1,4 +1,23 @@
-import { Color, MeshStandardMaterial } from 'three'
+import { Color, InstancedMesh, MeshStandardMaterial, type Object3D, type Scene } from 'three'
+import { TABLE } from '../contracts'
+
+interface Materials {
+  materialsFor(scene: Scene): unknown
+  tableCoating(library: unknown): Pick<MeshStandardMaterial, 'map' | 'roughnessMap' | 'roughness' | 'bumpMap' | 'bumpScale'>
+}
+
+// The host mounts the material library before the venue, but a standalone
+// arena has no library. Pigment and all seven panels stay with the venue.
+export function applyTableCoating(scene: Scene, fields?: Object3D) {
+  if (!(fields instanceof InstancedMesh) || !(fields.material instanceof MeshStandardMaterial)) return
+  const peer = Object.values(import.meta.glob<Materials>('../materials/index.ts', { eager: true }))[0]
+  if (!peer?.materialsFor || !peer.tableCoating) return
+  try {
+    Object.assign(fields.material, peer.tableCoating(peer.materialsFor(scene)))
+  } catch (error) {
+    if (!(error instanceof Error && error.message.startsWith('Initialize the materials module'))) throw error
+  }
+}
 
 type PaintLayout = { width: number; length: number; centre: number; border: number }
 
@@ -17,9 +36,26 @@ export function inlaidPaint(field: number, line: number, layout: PaintLayout) {
     shader.vertexShader =
       panel +
       shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      vPanel = vec3((instanceMatrix * vec4(position, 1.0)).xz, normal.y);
+      // The original box UVs would compress the entire finish into a
+      // 3 mm line. Use one continuous UV island for the play surface.
+      if (normal.y > 0.5) {
+        vec3 deckUv = vec3(vPanel.xy / vec2(${TABLE.width}, -${TABLE.length}) + 0.5, 1.);
+        #ifdef USE_MAP
+          vMapUv = (mapTransform * deckUv).xy;
+        #endif
+        #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv = (roughnessMapTransform * deckUv).xy;
+        #endif
+        #ifdef USE_BUMPMAP
+          vBumpMapUv = (bumpMapTransform * deckUv).xy;
+        #endif
+      }`,
+      ).replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-      vPanel = vec3((instanceMatrix * vec4(position, 1.0)).xz, normal.y);
       // A buried side face can win individual depth samples at a seam.
       // All vertices of each internal box face have the same normal and
       // constant coordinate. Cull only those faces, leaving the rim intact.
@@ -42,7 +78,8 @@ export function inlaidPaint(field: number, line: number, layout: PaintLayout) {
     ` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
-        `#include <color_fragment>
+        `vec3 coating = diffuseColor.rgb;
+      #include <color_fragment>
       vec2 dx = dFdx(vPanel.xy);
       vec2 dy = dFdy(vPanel.xy);
       vec2 pixel = max(sqrt(dx * dx + dy * dy), vec2(0.000001));
@@ -56,7 +93,7 @@ export function inlaidPaint(field: number, line: number, layout: PaintLayout) {
         vec2 field = 0.5 + paintIntegral((toRim - paintLimits.w) / pixel);
         vec2 inside = field / max(rim, vec2(0.000001));
         float coverage = 1.0 - (1.0 - centre) * inside.x * inside.y;
-        diffuseColor.rgb = mix(fieldPaint, linePaint, coverage);
+        diffuseColor.rgb = coating * mix(fieldPaint, linePaint, coverage);
       }`,
       )
   }

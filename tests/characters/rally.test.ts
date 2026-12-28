@@ -6,6 +6,7 @@ import { createModule as animate } from '../../src/animation'
 import { createModule } from '../../src/characters'
 import { decode } from '../../src/app/engine'
 import { elbowCrossings } from './flexion'
+import { wristClearance } from './paddle-clearance'
 
 // Use the same four service inputs as the camera and grip checks. Scan
 // at presentation frequency including recovery after points.
@@ -38,6 +39,7 @@ it.runIf(process.env.QA_RELEASE === '1').each(cases)(
       const characters = createModule(ctx)
       const modules: StudioModule[] = [animate(ctx), characters]
       for (const m of modules) m.resize?.(width, 720, 1)
+      const wrists = characters.athletes.map(wristClearance)
       const checks = characters.athletes.flatMap((a) =>
         (['left', 'right'] as const).map((arm) =>
           elbowCrossings(a.meshes.skin, arm),
@@ -71,6 +73,13 @@ it.runIf(process.env.QA_RELEASE === '1').each(cases)(
           if (state.tick % stride) continue
           for (const m of modules) m.frame?.(state, stride / HZ, 0)
           scene.updateMatrixWorld(true)
+          for (const [side, check] of wrists.entries()) {
+            const issue = check()
+            if (issue)
+              throw Error(
+                `${name} ${width} tick ${state.tick} side ${side} ${issue}`,
+              )
+          }
           for (const [index, check] of checks.entries()) {
             const n = check()
             samples++

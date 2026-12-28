@@ -13,6 +13,11 @@ export function fitIdentity(node: HTMLElement, name: string, other: string) {
       return
     }
   }
+  // On a narrow score, retain a distinct surname instead of just “S.…”.
+  if (words.length === 2 && /^\p{L}\.$/u.test(words[0]) && !opponent.includes(words[1])) {
+    node.textContent = words[1]
+    return
+  }
   if (words.length > 2) {
     node.textContent = words[0] + ' ' + words[1] + '…'
     if (node.scrollWidth <= node.clientWidth) return

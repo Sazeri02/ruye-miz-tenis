@@ -1,4 +1,5 @@
 import { athleteDetail } from './skin';
+import { createImpactHistory } from './impact';
 import type { Scene } from 'three';
 import { DT, type Snapshot, type StudioContext, type StudioModule } from '../contracts';
 import { createEffects, type EffectsFrame, type Emission } from './layer';
@@ -25,25 +26,15 @@ export function createModule(ctx: StudioContext): VisualEffects {
   const athletes = [athleteDetail(ctx.scene, 0), athleteDetail(ctx.scene, 1)];
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const frame: EffectsFrame = { time: 0 };
-  // Remember individual simulation ticks, not rendered frames. A single
-  // live update can dispatch several contacts before a review starts.
-  const contactTicks = new Float64Array(64).fill(-Infinity);
-  let contactCursor = 0;
-  let lastContact = -Infinity;
+  const impacts = createImpactHistory();
   let preceding: Snapshot | undefined;
   let sourceTime: number | undefined;
   let lastTick = -Infinity;
   let disposed = false;
   ctx.scene.add(effects.root);
 
-  function clearContacts() {
-    contactTicks.fill(-Infinity);
-    contactCursor = 0;
-    lastContact = -Infinity;
-  }
-
   function reset() {
-    clearContacts();
+    impacts.reset();
     lastTick = -Infinity;
     preceding = frame.preceding = undefined;
     sourceTime = frame.playbackRate = frame.dip = undefined;
@@ -55,7 +46,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
     if (tick < lastTick) {
       // Replay controls describe the incoming shot. Only the previous
       // timeline's simulation-derived effects should disappear on a seek.
-      clearContacts();
+      impacts.reset();
       effects.reset();
       for (const athlete of athletes) athlete.reset();
     }
@@ -74,18 +65,14 @@ export function createModule(ctx: StudioContext): VisualEffects {
     // The host passes the pre-step snapshot before every native advance,
     // including the last one of a multi-tick catch-up. Observe only.
     input(_command, state) { preceding = state; },
-    event(event) {
+    event(event, state) {
       observe(event.tick);
       switch (event.kind) {
         case 'point': case 'game': case 'match':
           effects.point(event.tick * DT, event.kind === 'point' ? 0.65 : 1);
           break;
         default:
-          if (lastContact !== event.tick) {
-            contactTicks[contactCursor] = event.tick;
-            contactCursor = (contactCursor + 1) % contactTicks.length;
-            lastContact = event.tick;
-          }
+          impacts.record(event, state, preceding);
           if (event.kind === 'paddle') athletes[event.side].strike(event.tick * DT, event.speed);
       }
     },
@@ -106,8 +93,9 @@ export function createModule(ctx: StudioContext): VisualEffects {
       frame.camera = ctx.camera;
       frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;
-      // The shutter must not project the post-contact vector into a paddle or table.
-      frame.ball = state.phase === 'rally' && (reviewing ? !contactTicks.includes(state.tick) : state.tick > lastContact) ? state.ball : undefined;
+      // Keep the pose for camera and paddle tracking on sharp contact frames.
+      frame.ball = state.phase === 'rally' ? state.ball : undefined;
+      frame.shutterRelease = impacts.release(state.tick, frame.time);
       effects.update(frame);
       for (const athlete of athletes) athlete.update(frame);
     },

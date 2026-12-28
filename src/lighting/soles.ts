@@ -6,6 +6,7 @@ import { Bone, MathUtils, type Object3D, Vector3, Vector4 } from 'three'
 // Keep the root-based contact when the character department is absent.
 export function soleContacts() {
   const soles = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
+  const solePlanes = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const bodies = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const calves = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const calfAxes = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
@@ -83,6 +84,8 @@ export function soleContacts() {
       calf.set(0, 0, 0, 0)
       if (!foot || !foot.parent || !roots[i >> 1]?.visible) {
         soles[i].set(0, 0, 0, 0)
+        solePlanes[i].set(0, 0, 0, 0)
+        pivot[i] = 0
         continue
       }
       // The projected calf bridges the gap between a planted ankle
@@ -120,11 +123,15 @@ export function soleContacts() {
       const toe = Math.exp(-15 * Math.max(0, point.y + rise))
       const balance = (toe - heel) / Math.max(1e-6, toe + heel)
       pivot[i] = Math.abs(balance)
-      point.addScaledVector(forward, 0.095 * balance)
+      // Keep the actual rubber plane separate from the broad, weighted
+      // penumbra. Its local +X and +Z slopes also capture a sideways roll.
+      const shift = 0.095 * balance
+      solePlanes[i].set(point.y, foot.matrixWorld.elements[1], forward.y, shift)
+      point.addScaledVector(forward, shift)
       forward.y = 0
       forward.normalize().multiplyScalar(Math.max(heel, toe))
       soles[i].set(point.x, point.z, forward.x, forward.z)
     }
   }
-  return { soles, pivot, bodies, calves, calfAxes, palms, axes, sample }
+  return { soles, solePlanes, pivot, bodies, calves, calfAxes, palms, axes, sample }
 }

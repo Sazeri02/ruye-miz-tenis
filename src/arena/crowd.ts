@@ -1,3 +1,4 @@
+import { spectatorPose } from './spectatorPose'
 import { faceDetails } from './features'
 import type { Venue } from './venue'
 import type { Arm } from './applause'
@@ -49,7 +50,7 @@ export function head() {
       [-0.022, 0.49, 0.456, 0.029],
       [0.044, 0.491, 0.468, 0.023],
       [0.139, 0.442, 0.464, 0.011],
-      [0.35, 0.321, 0.341, -0.008],
+      [0.34, 0.306, 0.319, -0.003],
     ],
     12,
   )
@@ -99,7 +100,9 @@ export function head() {
   for (let i = 0; i < position.count; i++) {
     const row = Math.floor(i / 12),
       column = i % 12
-    if (column >= 4 && column <= 8 && (row === 2 || row === 4 || row === 5)) {
+    // Save four more vertices under the hair for the ears.
+    const underHair = row === 6 && column !== 6
+    if (column >= 4 && column <= 8 && (row === 2 || row === 4 || row === 5 || underHair)) {
       remap.push(remap[i - 12]!)
     } else {
       remap.push(xyz.length / 3)
@@ -153,7 +156,8 @@ function roundedProfile(
 }
 
 const knuckle = 0.33,
-  halfGrip = 0.027
+  halfGrip = 0.027,
+  palmRadius = 0.033
 
 // Two enclosed ends avoid a hollow tube at the elbow or the hand.
 // The palm broadens after the narrow wrist and turns towards the lap.
@@ -272,37 +276,44 @@ export function trouserLeg() {
   return leg
 }
 export function shirt() {
-  return profile([
-    [-0.5, 0.4, 0.39, 0],
-    [-0.25, 0.395, 0.42, 0],
-    [0.26, 0.5, 0.5, 0.016],
-    [0.414, 0.46, 0.418, 0],
-    [0.5, 0.15, 0.24, 0],
-  ])
+  return profile(
+    [
+      [-0.5, 0.444, 0.448, 0.045],
+      [-0.212, 0.412, 0.465, 0.022],
+      [0.223, 0.505, 0.524, 0.016],
+      [0.402, 0.472, 0.432, 0],
+      [0.5, 0.148, 0.233, 0],
+    ],
+    7,
+    0.5,
+  )
 }
-// The lower contour descends from the brow to the nape. The asymmetric
-// parting has its own station above the brow and rejoins the crown.
+// Seven stations along the hairline, six across the dome and one crown.
+// Retain the 24-triangle budget, including the underside seen from below.
 export function hair() {
-  const xyz: number[] = [],
-    indices: number[] = []
-  const contour = [
-    [0.351, 0.019, 0.401],
-    [0.521, -0.169, -0.015],
-    [0.268, -0.376, -0.42],
-    [-0.268, -0.376, -0.42],
-    [-0.521, -0.169, -0.015],
-    [-0.351, 0.032, 0.401],
-  ] as const
-  for (const [x, y, z] of contour) xyz.push(x, y, z)
-  for (const [x, y, z] of contour) xyz.push(x * 0.902, 0.335 + 0.24 * y + 0.033 * x, z * 1.037 - 0.012)
-  xyz.push(0.063, 0.448, -0.021, -0.046, 0.003, 0.506)
-  for (let i = 0; i < 6; i++) {
-    const j = (i + 1) % 6
-    if (i === 5) indices.push(5, 13, 11, 13, 6, 11, 13, 0, 6)
-    else indices.push(i, j, i + 6, j, j + 6, i + 6)
-    indices.push(i + 6, j + 6, 12)
+  // prettier-ignore
+  const xyz = [
+    0, 0.017, 0.495,
+    0.326, -0.007, 0.4,
+    0.517, -0.181, -0.016,
+    0.267, -0.371, -0.417,
+    -0.267, -0.371, -0.417,
+    -0.517, -0.181, -0.016,
+    -0.325, 0.035, 0.401,
+    0.285, 0.339, 0.364,
+    0.468, 0.224, -0.027,
+    0.235, 0.236, -0.389,
+    -0.235, 0.236, -0.389,
+    -0.468, 0.224, -0.027,
+    -0.289, 0.362, 0.365,
+    -0.042, 0.421, -0.013,
+  ]
+  const indices = [0, 1, 7, 0, 7, 12, 0, 12, 6]
+  for (let i = 1; i < 6; i++) {
+    indices.push(i, i + 1, i + 6, i + 1, i + 7, i + 6)
+    indices.push(0, i + 1, i)
   }
-  for (let i = 0; i < 5; i++) indices.push(13, i + 1, i)
+  for (let i = 7; i <= 12; i++) indices.push(i, i === 12 ? 7 : i + 1, 13)
   const cut = new BufferGeometry()
   cut.setAttribute('position', new Float32BufferAttribute(xyz, 3))
   cut.setIndex(indices)
@@ -311,25 +322,14 @@ export function hair() {
 }
 
 const skin = [0x734b39, 0x915c45, 0xbc8261, 0xb17856, 0xd89a74, 0xcf997c, 0xa67256]
-const hairColours = [0x17161a, 0x211c20, 0x382526, 0x242128, 0x5c4335, 0x8b7c68, 0x67402e]
-const clothes = [
-  0x244259, 0x232837, 0x2e2b35, 0x413647, 0x28374b, 0x674050, 0x6a717e, 0x882e44, 0x31616a, 0x34425d,
-  0x68604b, 0x28323f,
+const hairColours = [
+  0x17161a, 0x211c20, 0x382526, 0x242128, 0x5c4335, 0x8b7c68, 0x67402e, 0x8c8c89, 0x443532,
 ]
-
-// The closed pose must be reachable from both cuffs at once. Project the
-// desired contact onto the perpendicular bisector of the elbows, then use
-// the common in-plane distance to enforce the forearm length limits.
-function clapCentre(left: Vector3, right: Vector3, target: Vector3) {
-  const mid = left.clone().lerp(right, 0.5)
-  const axis = right.clone().sub(left)
-  const span = axis.length() * 0.5 - halfGrip
-  axis.normalize()
-  const radial = target.sub(mid).projectOnPlane(axis)
-  const distance = (length: number) => Math.sqrt(Math.max(0, length * length - span * span))
-  radial.clampLength(distance(0.226), distance(0.334))
-  return { centre: mid.add(radial), axis }
-}
+const trousers = [0x202531, 0x353c47, 0x29334a, 0x423f41, 0x20252e]
+const clothes = [
+  0x244259, 0x232837, 0x2e2b35, 0x413647, 0x28374b, 0x674050, 0x6a717e, 0x882e44, 0x31616a,
+  0x34425d, 0x68604b, 0x28323f,
+]
 
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
@@ -357,9 +357,10 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
   // while the seats and upper canopy stay on the house colour.
   const fill = new Color(0.67, 0.84, 1)
   function pick(palette: number[], row: number) {
-    // The upper banks sit under the gallery canopy.
+    // The blue stand has a strong gallery wash. Keep spectators below
+    // player skin exposure and retain the softer return in the back rows.
     const face = !warm && palette === skin
-    const exposure = warm ? 0.96 - row * 0.093 : face ? 0.88 - row * 0.117 : 0.73 - row * 0.092
+    const exposure = warm ? 0.96 - row * 0.093 : face ? 0.337 - row * 0.042 : 0.73 - row * 0.092
     return tint
       .setHex(palette[Math.floor(random() * palette.length)]!)
       .multiply(face ? fill : house)
@@ -367,89 +368,87 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       .getHex()
   }
   boundaries(p, (span, side) => {
-    forEachSeat(span, side, ([x, y, z], row) => {
+    forEachSeat(span, side, ([x, y, z], row, column) => {
       if (random() > 0.84) return
       const face = pick(skin, row),
         cut = pick(hairColours, row),
         tee = pick(wardrobe, row)
-      const pants = random() < 0.62 ? 0x202531 : 0x31333d
+      const pants = pick(trousers, row)
       const detailed = !compact && row < 3
-      const height = 0.49 + random() * 0.082
-      const width = 0.314 + random() * 0.092
-      const lean = random() * 0.32 - 0.054
+      const height = 0.456 + random() * 0.135
+      const width = 0.299 + random() * 0.107
+      const lean = random() * 0.426 - 0.082
       const yaw = Math.atan2(-x, (side % 2 ? 4.2 : 7.7) - z) + 0.3 * (random() - 0.5)
-      const shoulder = y + 0.46 + height
       const tilt = Math.min(0.34, 0.029 * (row + 1) + 0.13 * random())
-      const chinX = x + 0.044 * Math.sin(yaw),
-        chinZ = z + lean * 0.46
       const long = random() < 0.27
       const together = random() < 0.34
-      const crest = shoulder + 0.142
-      // Derive the cut from the seat, keeping the occupancy seed unchanged.
+      const pose = spectatorPose([x, y, z], {
+        height,
+        width,
+        lean,
+        yaw,
+        tilt,
+        seed,
+        together,
+        phase: column * 7.83 + row * 3.45 + side * 5.91,
+      })
+      const { centre, trunk, neck, look, shift, legDepth, footTurn } = pose
+      // Build the cut in the head frame. A close crop, side part, swept
+      // fringe and fuller crown all share one lit, instanced mesh.
       const part = Math.sin(x * 12.28 + row * 4.85 + side * 2.39)
-      const crown = long ? 0.234 : 0.181 + 0.042 * Math.abs(part)
-      const fringe = 0.017 * Math.cos(x * 8.63 + row * 3.792)
-      const sweep = 0.196 * part
+      const style = (seed >>> 16) & 3
+      const crop = !long && style === 0
+      const sweep = (style === 1 ? 0.29 : 0.11) * part
+      const shape = Math.sin(x * z * 4.71)
+      const faceWidth = (detailed ? 0.165 : 0.178) + 0.012 * shape
+      const headCentre = pose.head
+      if (!detailed) headCentre.y -= 0.018
+      const atHead = (dx: number, dy: number, dz: number) =>
+        new Vector3(dx, dy, dz).applyQuaternion(look).add(headCentre).toArray()
+      const crown = long ? 0.226 : crop ? 0.153 : 0.17 + 0.057 * Math.abs(part)
+      const volume = long ? 0.032 : crop ? 0.009 : 0.019 + 0.009 * part
+      const fringe = style === 2 ? 0.087 : -0.061
+      const scalp = p.solid(
+        'hair',
+        'fabric',
+        cut,
+        atHead(-0.004 * part, crop ? 0.044 : 0.036, -0.004),
+        [faceWidth + volume, crown, crop ? 0.218 : 0.236],
+        look
+          .clone()
+          .multiply(new Quaternion().setFromEuler(new Euler(fringe, sweep * 0.46, sweep))),
+      )
       // At broadcast size rear faces occupy only a few pixels. Use a
       // continuous shoulder profile, bent lower-body mesh and overlapping
       // head and neck volumes there. Preserve the deterministic seating map.
       if (!detailed) {
-        const centre: Point = [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228]
-        const size: Point = [width + 0.094, height + 0.086, 0.31]
-        const rotation: Point = [lean, yaw * 0.34, 0]
-        p.solid('jacket', 'wardrobe', tee, centre, size, rotation)
+        // The integrated sleeves extend beyond the torso. Allow for
+        // their sweep within the 550 mm pitch, including corner seats.
+        const size: Point = [0.72 * width + 0.143, height + 0.086, 0.31]
+        p.solid('jacket', 'wardrobe', tee, centre, size, trunk)
         const actor = p.solid(
           'gallery',
           'complexion',
           face,
-          [chinX, crest - 0.018, chinZ + 0.014],
-          [0.182 + 0.014 * Math.cos(x * 5), 0.257, 0.211],
-          [tilt, yaw, 0],
+          headCentre.toArray(),
+          [faceWidth, 0.257, 0.211],
+          look,
           'gallery-heads',
-        )
-        const scalp = p.solid(
-          'hair',
-          'fabric',
-          cut,
-          [chinX, crest + 0.026 + fringe * 0.4, chinZ + 0.014],
-          [0.198 + 0.008 * part, crown, 0.227],
-          [tilt - 0.054, yaw, sweep * 0.7],
         )
         if (compact && row < 2) {
           gaze.push(actor)
           scalps[actor] = scalp
         }
-        const angle = Math.cos(2 * x + side + row)
-        const toSeat = new Euler(...rotation)
         const scale = new Vector3(...size),
           origin = new Vector3(...centre)
         const joint = (s: number) =>
-          new Vector3(...cuff(s)).multiply(scale).applyEuler(toSeat).add(origin)
+          new Vector3(...cuff(s)).multiply(scale).applyQuaternion(trunk).add(origin)
         const left = joint(-1),
           right = joint(1)
-        const meeting = together
-          ? clapCentre(
-              left,
-              right,
-              new Vector3(x, shoulder - 0.167 + 0.038 * angle, z + 0.235 + 0.028 * angle),
-            )
-          : undefined
+        const { meeting, wristAt } = pose.arms(left, right, halfGrip)
         for (const s of [-1, 1]) {
           const elbow = s < 0 ? left : right
-          // Some viewers fold their arms or rest one wrist on the other thigh.
-          // Keep both palms together for the spectators that applaud.
-          const folded = !together && actor % 5 === 1
-          const offset = !together && !folded && actor % 3 === 1 && s === (actor % 2 ? -1 : 1)
-          const wrist = meeting
-            ? meeting.centre.clone().addScaledVector(meeting.axis, s * halfGrip)
-            : folded
-              ? new Vector3(x - s * 0.062, shoulder - 0.2 + s * 0.051, z + 0.196 + lean * 0.38)
-              : new Vector3(
-                  x + s * (offset ? -0.018 : 0.097 + 0.047 * angle),
-                  y + (offset ? 0.674 : 0.57) + 0.017 * Math.sin(actor + s),
-                  z + 0.257 + 0.022 * angle,
-                )
-          const reach = wrist.sub(elbow).clampLength(0.226, 0.334).add(elbow)
+          const reach = wristAt(s)
           if (meeting) {
             // Turn the palm toward its partner around the forearm axis.
             // Compensate for the foreshortening of the transverse contact
@@ -460,12 +459,16 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
             const inward = meeting.axis.clone().multiplyScalar(-s).projectOnPlane(arm)
             const breadth = halfGrip / (knuckle * inward.length())
             inward.normalize()
-            const basis = new Matrix4().makeBasis(inward, arm, new Vector3().crossVectors(inward, arm))
+            const basis = new Matrix4().makeBasis(
+              inward,
+              arm,
+              new Vector3().crossVectors(inward, arm),
+            )
             const forearm = p.solid(
               'forearm',
               'fabric',
               face,
-              elbow.lerp(reach, 0.5).toArray(),
+              elbow.clone().lerp(reach, 0.5).toArray(),
               [breadth, length, 0.105],
               new Quaternion().setFromRotationMatrix(basis),
             )
@@ -473,7 +476,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           } else {
             p.span(
               'fabric',
-              folded ? tee : face,
+              pose.folded ? tee : face,
               elbow.toArray(),
               reach.toArray(),
               0.105,
@@ -482,114 +485,107 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
             )
           }
         }
-        p.solid('lap', 'fabric', pants, [x, y, z], [1, 1, 1])
+        p.solid(
+          'lap',
+          'fabric',
+          pants,
+          [x, y, z],
+          [0.94 + shift * 0.07, 1, legDepth],
+          [0, footTurn, 0],
+        )
         return
       }
-      p.solid(
-        'shirt',
-        'wardrobe',
-        tee,
-        [x, y + 0.46 + height / 2, z - 0.04 + lean * 0.23],
-        [width, height, 0.25],
-        [lean, yaw * 0.3, 0],
-      )
+      p.solid('shirt', 'wardrobe', tee, centre, [width, height, 0.25], trunk)
       const headIndex = p.solid(
         'head',
         'face',
         face,
-        [chinX, crest, chinZ],
-        [0.163 + 0.014 * Math.sin(x * z * 4.71), 0.226 + 0.009 * Math.cos(x * z * 2.85), 0.197],
-        [tilt, yaw, 0],
+        headCentre.toArray(),
+        [faceWidth, 0.226 + 0.009 * Math.cos(x * z * 2.85), 0.197],
+        look,
         'crowd-heads',
       )
       gaze.push(headIndex)
-      scalps.push(
-        p.solid(
-          'hair',
-          'fabric',
-          cut,
-          [chinX - 0.002 * part, crest + 0.032 + 0.34 * fringe, chinZ - 0.003],
-          [0.192 + 0.005 * Math.sin(x * z * 4.71), crown, 0.228],
-          [tilt - 0.068 + 4 * fringe, yaw + 0.48 * sweep, sweep],
-        ),
-      )
+      scalps.push(scalp)
       p.solid(
         'limb',
         'fabric',
         face,
-        [chinX, shoulder + 0.027, chinZ - 0.026],
-        [0.096, 0.135, 0.099],
-        [lean, 0, 0],
+        neck.clone().lerp(headCentre, 0.24).toArray(),
+        [0.104, 0.151, 0.105],
+        look,
       )
-      if (long)
+      if (long) {
+        // A tied bun, ponytail or loose hair travels with the same pivot.
+        const centre =
+          style === 0
+            ? atHead(0, 0.092, -0.086)
+            : atHead(0.018 * part, -0.069, style === 1 ? -0.122 : -0.087)
+        const size: Point =
+          style === 0
+            ? [0.126, 0.123, 0.118]
+            : style === 1
+              ? [0.093, 0.273, 0.107]
+              : [0.217, 0.298, 0.159]
+        locks.set(headIndex, p.solid('oval', 'fabric', cut, centre, size, look))
+      } else if (((seed >>> 19) & 7) === 1) {
+        const jaw = atHead(0, -0.085, 0.04)
+        const beard = tint.setHex(cut).lerp(new Color(face), 0.13).multiplyScalar(0.77).getHex()
         locks.set(
           headIndex,
-          p.solid(
-            'oval',
-            'fabric',
-            cut,
-            [chinX, crest - 0.068, chinZ - 0.097],
-            [0.195, 0.285, 0.128],
-            [lean, 0, 0],
-          ),
+          p.solid('oval', 'fabric', beard, jaw, [faceWidth * 0.82, 0.082, 0.145], look),
         )
+      }
+      const left = pose.elbow(-1),
+        right = pose.elbow(1)
+      const { meeting, wristAt } = pose.arms(left, right, palmRadius)
+      const longSleeves = (seed & 0x4000) !== 0
       for (const s of [-1, 1]) {
-        const shift = Math.sin(headIndex * 5.11)
-        const folded = !together && headIndex % 4 === 1
-        const elbow: Point = [
-          x + s * width * 0.543,
-          shoulder - 0.302 + shift * 0.027,
-          z + lean * 0.34 + 0.026,
-        ]
-        const wrist: Point = together
-          ? [x + s * 0.033, shoulder - 0.163 + shift * 0.056, z + 0.251]
-          : folded
-            ? [x - s * 0.109, shoulder - 0.213 + s * 0.047, z + 0.19]
-            : [
-                x + s * (0.109 + shift * 0.058),
-                y + 0.558 + 0.035 * Math.cos(headIndex + s),
-                z + 0.261 + shift * 0.038,
-              ]
+        const elbow = s < 0 ? left : right
+        const wrist = wristAt(s)
         p.span(
           'fabric',
           tee,
-          [x + s * width * 0.354, shoulder - 0.056, chinZ - 0.033],
-          elbow,
+          new Vector3(s * width * 0.354, -0.056, 0).applyQuaternion(trunk).add(neck).toArray(),
+          elbow.toArray(),
           0.139,
           0.144,
           'limb',
         )
         const forearm = p.span(
           'fabric',
-          together || folded ? tee : face,
-          elbow,
-          wrist,
-          0.093,
-          0.092,
+          longSleeves ? tee : face,
+          elbow.toArray(),
+          wrist.toArray(),
+          longSleeves ? 0.107 : 0.093,
+          longSleeves ? 0.105 : 0.092,
           'limb',
         )
         // In the near rows rotate the long hand axis out from each cuff.
         // Mated palms meet at the most lateral edge of an icosahedron.
         // Its support distance for unit diameter is cos(atan(1/phi))/2.
-        const grip = 0.066 * Math.hypot(1, 2 / (1 + Math.sqrt(5)))
-        const direction = new Vector3(...wrist).sub(new Vector3(...elbow)).normalize()
-        const pitch = 0.72 + 0.19 * shift
-        const rotation = together
-          ? new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -pitch)
-          : new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), direction)
-        const centre = new Vector3(...wrist).add(
-          new Vector3(0, 0, together ? 0.044 : 0.033).applyQuaternion(rotation),
-        )
+        const grip = palmRadius * 2 * Math.hypot(1, 2 / (1 + Math.sqrt(5)))
+        const rotation = pose.orientPalm(s, wrist, elbow, meeting?.axis)
+        const hand = wrist
+          .clone()
+          .add(new Vector3(0, 0, together ? 0.044 : 0.04).applyQuaternion(rotation))
         const palm = p.solid(
           'oval',
           'fabric',
           face,
-          centre.toArray(),
+          hand.toArray(),
           together ? [grip, 0.103, 0.186] : [0.087, 0.073, 0.161],
           rotation,
         )
         if (together) arms.push({ forearm, palm, actor: headIndex, side, sign: s })
-        p.solid('leg', 'fabric', pants, [x + s * 0.113, y, z], [1, 1, 1], [0, s * 0.067, 0])
+        p.solid(
+          'leg',
+          'fabric',
+          pants,
+          [x + s * 0.104, y, z],
+          [0.97 + 0.08 * shift, 1, legDepth + s * 0.071 * shift],
+          [0, footTurn + s * pose.spread, 0],
+        )
       }
     })
   })
