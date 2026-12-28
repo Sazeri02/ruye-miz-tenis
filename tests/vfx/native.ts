@@ -35,6 +35,7 @@ export async function nativeReview() {
   try {
     let point: StudioEvent | undefined
     for (let i = 0; i < 12 * HZ && !point; ++i) {
+      fx.input!(command, live)
       const packet = engine.step(command)
       command.serve = false
       live = packet.state

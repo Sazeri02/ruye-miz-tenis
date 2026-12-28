@@ -8,12 +8,26 @@ import { TABLE } from '../contracts'
 
 // The probe, spotlights and physical housings share the same hanging grid (metres).
 export const height = 7
-export const railX = 1.65
+// Preserve the roof pick points while spreading the rails for facial modelling.
+const suspensionX = 1.65
+export const railX = 2.25
+// The same split drives direct illumination and finite-bank contacts.
+// Moving the rails outwards preserves the old 0.495 m weighted centre.
+export const keyShare = 0.61
+// The projected ball shadow supplies the portion missing from the key map.
+export const keyShadow = 0.34
+const tilt = Math.atan2(railX, height - TABLE.height)
 const pitch = 1.9
 const stations = [-2, -1, 0, 1, 2].map(i => i * pitch)
-const bankColors = [0xe1f0ff, 0xfff3e4]
+export const keyColor = 0xfff4e6
+export const fillColor = 0xf3f8ff
+export const warmWash = 0xffefda
+const bankColors = [fillColor, keyColor]
 const width = 0.62
 const length = 1.54
+// Filter the deck shadow over one diffuser width across the rail and
+// from the midpoint to the last panel edge along the rail.
+export const bankSpread = { x: width, z: stations[stations.length - 1] + length / 2 }
 
 // Four outward-facing floods share the existing truss and diffuser batches.
 // Lens position and pitch also define the direction used on the seating.
@@ -30,7 +44,7 @@ export const washLens = {
 
 // Revolve one stepped reflector, convex lens and retaining ring. Group
 // the eight cells per flood so off-camera lamps are culled independently.
-function mountOptics(parent: Group, cells: Matrix4[]) {
+function mountOptics(parent: Group, cells: Matrix4[], color: number) {
   const curve = [
     [0.061, -0.006, 0.024], [0.061, 0.02, 0.04], [0.059, 0.022, 0.23],
     [0.057, 0.022, 0.095], [0.055, 0.02, 0.038], [0.055, 0.019, 0.48],
@@ -39,7 +53,7 @@ function mountOptics(parent: Group, cells: Matrix4[]) {
   ]
   const surface = new LatheGeometry(curve.map(([r, depth]) => new Vector2(r, depth)), 24)
   const colors: number[] = []
-  const tint = new Color(0xffefda)
+  const tint = new Color(color)
   for (let i = 0; i < surface.attributes.position.count; i++) {
     const gain = curve[i % curve.length][2]
     colors.push(tint.r * gain, tint.g * gain, tint.b * gain)
@@ -93,7 +107,7 @@ function mountFloods(hardware: Matrix4[], tints: Color[], emitters: Matrix4[]) {
   }
 }
 
-export function hangCeiling(parent: Group, gallery = false) {
+export function hangCeiling(parent: Group, gallery = false, washColor = warmWash) {
   const box = new BoxGeometry()
   const graphite = new MeshStandardMaterial({
     color: 0x8293a6, metalness: 0.42, roughness: 0.39, emissive: 0x222837,
@@ -107,38 +121,50 @@ export function hangCeiling(parent: Group, gallery = false) {
   const dark = new Color(0x475768)
   const motor = new Color(0xb8a47e)
   const tints: Color[] = []
-  const part = (instances: Matrix4[], x: number, y: number, z: number,
+  const inFrame = (frame: Matrix4) => (instances: Matrix4[], x: number, y: number, z: number,
     w: number, h: number, d: number, angle = 0, tint = metal) => {
     if (instances === hardware) tints.push(tint)
     instances.push(new Matrix4().makeRotationX(angle).scale(new Vector3(w, h, d))
-      .setPosition(x, height + y, z))
+      .setPosition(x, y, z).premultiply(frame))
   }
+  const part = inFrame(new Matrix4().makeTranslation(0, height, 0))
+  // Leave the lower chord clear of the high edge of a tilted panel.
+  const lower = 0.345
+  const upper = 0.55
   for (const x of [-railX, railX]) {
-    // Longitudinal truss with cross bracing and suspension drops.
     for (const offset of [-0.16, 0.16]) {
-      part(hardware, x + offset, 0.23, 0, 0.044, 0.044, 10)
+      part(hardware, x + offset, lower, 0, 0.044, 0.044, 10)
       for (let j = 0; j < 20; j++) {
-        part(hardware, x + offset, 0.39, -4.75 + j * 0.5, 0.025, 0.025,
-          Math.hypot(0.32, 0.5), (j % 2 ? 1 : -1) * Math.atan2(0.32, 0.5))
+        part(hardware, x + offset, (lower + upper) / 2, -4.75 + j * 0.5, 0.025, 0.025,
+          Math.hypot(upper - lower, 0.5), (j % 2 ? 1 : -1) * Math.atan2(upper - lower, 0.5))
       }
-      part(hardware, x + offset, 0.55, 0, 0.044, 0.044, 10)
+      part(hardware, x + offset, upper, 0, 0.044, 0.044, 10)
     }
     for (const z of stations) {
-      part(hardware, x, 0.09, z, width + 0.08, 0.16, length + 0.08)
+      // Aim each diffuser across the court at the centreline, at playing
+      // height. The two aggregate spots represent the middle fixtures.
+      const frame = new Matrix4().makeRotationZ(-Math.sign(x) * tilt).setPosition(x, height, z)
+      const lamp = inFrame(frame)
+      const hinge = new Vector3(0, 0.19, 0).applyMatrix4(frame)
+      const rise = height + lower - hinge.y
+      lamp(hardware, 0, 0.09, 0, width + 0.08, 0.16, length + 0.08)
       for (const sign of [-1, 1]) {
-        // Side skirts cut spill at shallow viewing angles.
-        part(hardware, x + sign * (width / 2 + 0.019), -0.025, z, 0.038, 0.08, length + 0.08)
-        part(hardware, x, -0.025, z + sign * (length / 2 + 0.019), width, 0.08, 0.038)
-        part(hardware, x, 0.205, z + sign * 0.57, 0.4, 0.08, 0.065)
-        part(hardware, x, 0.55, z + sign * 0.57, 0.36, 0.028, 0.028)
+        lamp(hardware, sign * (width / 2 + 0.019), -0.025, 0, 0.038, 0.08, length + 0.08)
+        lamp(hardware, 0, -0.025, sign * (length / 2 + 0.019), width, 0.08, 0.038)
+        // Truss cross-tie, vertical support and pivot on the inclined back.
+        const tie = z + sign * 0.57
+        part(hardware, x, lower, tie, 0.4, 0.04, 0.065)
+        part(hardware, x, upper, tie, 0.36, 0.028, 0.028)
+        part(hardware, hinge.x, lower - rise / 2, tie, 0.058, rise, 0.048, 0, dark)
+        lamp(hardware, 0, 0.19, sign * 0.57, 0.092, 0.066, 0.08)
       }
       // Recessed linear lenses, transverse louvres and the rear heat sink.
       for (let i = 0; i < 4; i++) {
-        part(emitters, x + (i - 1.5) * width / 4, 0, z, width / 4 - 0.018, 0.024, length)
+        lamp(emitters, (i - 1.5) * width / 4, 0, 0, width / 4 - 0.018, 0.024, length)
       }
       for (let i = -2; i <= 2; i++) {
-        part(hardware, x, -0.034, z + i * length / 6, width, 0.042, 0.012)
-        part(hardware, x + i * 0.115, 0.185, z, 0.016, 0.03, length)
+        lamp(hardware, 0, -0.034, i * length / 6, width, 0.042, 0.012)
+        lamp(hardware, i * 0.115, 0.185, 0, 0.016, 0.03, length)
       }
     }
   }
@@ -147,7 +173,7 @@ export function hangCeiling(parent: Group, gallery = false) {
   const chord = 9.55 - height
   for (const z of [-5, 0, 5]) {
     part(hardware, 0, 0.56, z, 2 * railX + 0.4, 0.07, 0.08)
-    for (const x of [-railX, railX]) {
+    for (const x of [-suspensionX, suspensionX]) {
       part(hardware, x, chord, z, 0.21, 0.18, 0.18)
       part(hardware, x, chord - 0.13, z, 0.075, 0.11, 0.07, 0, dark)
       part(hardware, x, chord - 0.275, z, 0.22, 0.2, 0.16, 0, motor)
@@ -161,7 +187,7 @@ export function hangCeiling(parent: Group, gallery = false) {
   }
   const cells: Matrix4[] = []
   if (gallery) mountFloods(hardware, tints, cells)
-  const releaseOptics = gallery ? mountOptics(parent, cells) : undefined
+  const releaseOptics = gallery ? mountOptics(parent, cells, washColor) : undefined
   const batches = [hardware, emitters].map((parts, i) => {
     const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
@@ -193,6 +219,8 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
   const pixels = new Uint16Array(2 * size * size * 4)
   const lenses = bankColors.map(value => new Color(value).multiplyScalar(6.2))
   const sampleHeight = TABLE.height + 0.32
+  const slope = Math.tan(tilt)
+  const cosTilt = Math.cos(tilt)
   const dimRoof = new Color(0x3a4350)
   const litRoof = new Color(0x59616c)
   const stands = new Color(0x262939)
@@ -239,9 +267,18 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
       color.copy(base)
       if (latitude > 0) {
         if (radius < 6) {
-          const station = Math.min(2, Math.round(Math.abs(z) / pitch))
-          const along = coverage(length / 2 - Math.abs(Math.abs(z) - station * pitch), footprintZ)
-          const across = coverage(width / 2 - Math.abs(Math.abs(x) - railX), footprintX)
+          // Intersect the ray through (x, height, z) with the inclined
+          // lens plane. Transform the texel footprint by the same projection
+          // so shallow rays still filter both the end and side edges.
+          const depth = rise + Math.abs(x) * slope
+          const scale = (rise + railX * slope) / depth
+          const u = (Math.abs(x) * scale - railX) / cosTilt
+          const v = Math.abs(z) * scale
+          const du = footprintX * scale * rise / (cosTilt * depth)
+          const dv = footprintZ * scale + footprintX * v * slope / depth
+          const station = Math.min(2, Math.round(v / pitch))
+          const along = coverage(length / 2 - Math.abs(v - station * pitch), dv)
+          const across = coverage(width / 2 - Math.abs(u), du)
           color.lerp(lenses[x < 0 ? 0 : 1], along * across)
         }
       } else {

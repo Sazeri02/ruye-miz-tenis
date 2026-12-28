@@ -1,15 +1,15 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three'
 
 // Cross-section of a single injection-moulded bucket seat, in metres.
 // Each station holds height, depth, half-width and local light retention.
 export function bucketSeat() {
   const stations = [
-    [0.436, 0.207, 0.203, 1.16],
-    [0.448, -0.178, 0.227, 0.54],
-    [0.887, -0.249, 0.189, 1.3],
-    [0.883, -0.299, 0.189, 0.92],
-    [0.364, -0.244, 0.222, 0.31],
-    [0.372, 0.183, 0.2, 0.66],
+    [0.434, 0.223, 0.201, 1.12],
+    [0.448, -0.178, 0.227, 0.43],
+    [0.84, -0.232, 0.209, 1.06],
+    [0.887, -0.281, 0.158, 1.38],
+    [0.364, -0.247, 0.219, 0.29],
+    [0.379, 0.188, 0.187, 0.54],
   ] as const
   const xyz: number[] = [],
     rgb: number[] = [],
@@ -22,13 +22,14 @@ export function bucketSeat() {
     const j = (i + 2) % 12
     triangles.push(i, i + 1, j + 1, i, j + 1, j)
   }
+  const stripVertices = triangles.length
   for (const [a, b, c] of [
     [0, 1, 4],
     [0, 4, 5],
     [1, 2, 4],
     [2, 3, 4],
   ]) {
-    triangles.push(a * 2, c * 2, b * 2, a * 2 + 1, b * 2 + 1, c * 2 + 1)
+    triangles.push(a * 2, b * 2, c * 2, a * 2 + 1, c * 2 + 1, b * 2 + 1)
   }
   // The tapered mounting post penetrates both solid ends. Its buried caps
   // would be invisible. Use a triangular folded-steel post with a broad rear face.
@@ -50,5 +51,22 @@ export function bucketSeat() {
   source.setIndex(triangles)
   const shape = source.toNonIndexed()
   shape.computeVertexNormals()
+  // Roll the shoulders into the narrowed crest. Give the broad front
+  // surfaces a shallow transverse cup while keeping a hard side seam.
+  const p = shape.getAttribute('position')
+  const n = shape.getAttribute('normal')
+  const normal = new Vector3()
+  for (let i = 0; i < stripVertices; i++) {
+    normal.fromBufferAttribute(n, i)
+    const x = p.getX(i)
+    const y = p.getY(i)
+    if (y > 0.8 && normal.z > 0) {
+      normal.set(-x, y > 0.86 ? 1.06 : 0.29, 1)
+    } else if (normal.y > 0.9) {
+      normal.set(-x * 0.65, 1, p.getZ(i) > 0 ? 0.29 : -0.04)
+    } else continue
+    normal.normalize()
+    n.setXYZ(i, normal.x, normal.y, normal.z)
+  }
   return shape
 }
