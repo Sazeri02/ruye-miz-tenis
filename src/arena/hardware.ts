@@ -15,7 +15,6 @@ export function rubberPad() {
     [
       new Vector2(0.046, 0),
       new Vector2(0.046, 0.009),
-      new Vector2(0.041, 0.015),
       new Vector2(0.012, 0.019),
     ],
     8,

@@ -10,8 +10,8 @@ import { bucketSeat } from './seat'
 import { glazing, grabRail, terraceSection } from './terrace'
 import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
-import { sportsFloor } from './floor'
-import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg } from './crowd'
+import { sportsFloor, weldedMat } from './floor'
+import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -54,6 +54,7 @@ export type Finish =
   | 'hand'
 
 type Shape =
+  | 'rolls'
   | 'blazer'
   | 'RUYE MIZ'
   | 'MIZ'
@@ -87,6 +88,8 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'rolls':
+      return weldedMat()
     case 'blazer':
       return blazer()
     case 'RUYE MIZ':
