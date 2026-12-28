@@ -213,7 +213,7 @@ void Opponent::planCounter(const detail::Intercept& hit, float gap, float rivalX
     }
     const float depth = .79f + .035f * initiative - .10f * caution + .09f * touch + .06f * hit.spinCue;
     output.aimZ = (side ? 1.f : -1.f) * (shortBall ? .32f : depth);
-    const float width = .49f + .05f * initiative - .12f * caution + .045f * touch;
+    const float width = .55f + .05f * initiative - .12f * caution + .045f * touch;
     const float bodyChance = .22f - .10f * initiative + .15f * caution;
     placeCounter(hit, rivalX, width, bodyChance, stretched);
 }
