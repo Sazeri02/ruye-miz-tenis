@@ -10,6 +10,7 @@ import { rally } from './fixture'
 import { auditSurface } from './surface'
 import { sampleTime, mixedRate } from './cadence'
 import { waistband } from './band'
+import { legClearance } from './leg'
 import { neckline } from './neckline'
 
 // Vite resolves only the optional departments present in the checkout.
@@ -40,6 +41,7 @@ scene.add(key, rim, new HemisphereLight(0xffffff, 0x8390ab, 1.55))
 let state = inspectionPose()
 const characters = !args.has('fixture') && peers['../../src/characters/index.ts']
 const close = args.has('knit')
+const sequence = args.has('sequence') && args.has('native')
 const materials = characters && close ? peers['../../src/materials/index.ts']?.createModule(ctx) : undefined
 const animation = characters ? peers['../../src/animation/index.ts']?.createModule(ctx) : undefined
 const athletes = characters ? characters.createModule(ctx) : undefined
@@ -59,6 +61,9 @@ const shorts = actor?.getObjectByName('shorts')
 const belt = args.has('belt') && shirt instanceof SkinnedMesh && shorts instanceof SkinnedMesh
   ? waistband(shirt, shorts) : undefined
 const skin = actor?.getObjectByName('skin')
+const legs = args.has('legs') && shorts instanceof SkinnedMesh && skin instanceof SkinnedMesh
+  ? (['left','right'] as const).map(leg => legClearance(skin, shorts, leg))
+  : []
 const neck = args.has('collar') && shirt instanceof SkinnedMesh && skin instanceof SkinnedMesh
   ? neckline(shirt, skin) : undefined
 const audits = args.has('audit') && athletes
@@ -99,6 +104,7 @@ function advance() {
     cloth.frame!(state, dt, 0)
   }
   neck?.sample()
+  for (const leg of legs) leg.sample()
   belt?.sample()
   for (const { audit } of audits) audit.sample()
   const v = (shirt as Mesh).geometry.getAttribute('position').array
@@ -110,9 +116,10 @@ function advance() {
 }
 function draw() {
   const z = native ? state.players[side].position.z : athletes ? (side ? -1.93 : 1.93) : 0
-  const y = athletes ? (close ? 1.10 : 1.05) : 1.25
+  const y = sequence ? 0.873 : athletes ? (close ? 1.10 : 1.05) : 1.25
   const x = standIn?.root.position.x ?? state.players[side].position.x
-  const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
+  const distance = sequence ? 1.29 : athletes ? (close ? 1.13 : 1.95) : 1.46
+  const radius = distance / Math.min(1, camera.aspect*1.25)
   camera.position.set(x + radius*Math.sin(angle), y+0.1, z - radius*Math.cos(angle))
   camera.lookAt(x, y, z)
   if (belt && step) {
@@ -138,6 +145,7 @@ function draw() {
     canvas.dataset.audit = JSON.stringify(reports)
     output.textContent += ' · reversed ' + reports.reduce((n,r) => n+r.reversed, 0)
   }
+  if (legs.length) canvas.dataset.legs = JSON.stringify(legs.map(leg => leg.report))
   if (belt) canvas.dataset.belt = JSON.stringify(belt.report())
   canvas.dataset.tick = String(state.tick)
   canvas.dataset.frame = String(step-1)
@@ -155,6 +163,12 @@ window.addEventListener('resize', resize)
 if (fixed) {
   while (step <= stop) advance()
   draw()
+  // Capture consecutive native frames with the same camera and simulation
+  // history, independently of the host browser's rendering speed.
+  if (sequence) canvas.addEventListener('cloth:step', () => {
+    advance()
+    draw()
+  })
 } else {
   let then = performance.now()
   renderer.setAnimationLoop(now => {
