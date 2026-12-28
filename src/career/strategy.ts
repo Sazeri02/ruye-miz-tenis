@@ -15,6 +15,8 @@ export function rankPreview(state: Career) {
   const preview = node('div')
   preview.hidden = true
   const table = node('table')
+  // A gamepad can scroll the forecast into view before moving to the event list.
+  table.tabIndex = 0
   table.setAttribute('aria-label', 'Projected standings by event finish')
   const heading = table.createTHead().insertRow()
   const headings = expiring ? ['Finish', 'Award', 'Net', 'Total', 'Rank'] : ['Finish', 'Award', 'Total', 'Rank']

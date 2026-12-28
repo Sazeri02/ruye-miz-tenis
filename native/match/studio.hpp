@@ -55,9 +55,9 @@ struct TickResult {
 TickResult interruptPlay(Match&, Snapshot&, Events&,
                          Player unready = Player::None) noexcept;
 
-// A pre-bounce contact outside the footprint but short of the end line
-// needs incoming motion to tell obstruction from an already missed return.
-enum class Flight { Unknown, TowardsSurface, AwayFromSurface };
+// A pre-bounce contact near a boundary needs incoming motion or a
+// measured centre above the surface to distinguish obstruction from out.
+enum class Flight { Unknown, TowardsSurface, AwayFromSurface, AboveSurface };
 
 // Translate a complete, ordered raw contact buffer into umpire events.
 // Transactional: on error rules, snapshot and event buffer are all unchanged.

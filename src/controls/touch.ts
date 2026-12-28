@@ -1,11 +1,13 @@
 import { eventTime } from './eventTime';
 import styles from './touch.css?inline';
 import { shapeAim, type PlayerInput, type Shot, type Stick } from './input';
+import { movement, placement, shotAxis } from './touchAxes';
 
 /** First thumb positions the player. Drag a shot with the second to place it, then lift. */
 export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = false) {
   const doc = host.ownerDocument;
-  const clock = doc.defaultView!.performance;
+  const win = doc.defaultView!;
+  const clock = win.performance;
   const timestamp = (e: Event) => eventTime(e.timeStamp, clock);
   // Capture before hit testing or DOM writes so gesture work cannot
   // expand the stationary service allowance.
@@ -45,7 +47,9 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   host.append(panel);
   const neutral = () => ({ x: 0, y: 0 });
   let move = neutral(), aim = neutral();
-  let moving: number | null = null;
+  type Contact = { id: number; rect: DOMRect };
+  let moving: Contact | null = null;
+  let placing: (Contact & { previous: Stick }) | null = null;
   let pressing: number | null = null;
   let held: HTMLElement | null = null;
   let activationKey: string | null = null;
@@ -55,8 +59,19 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   let trim = 0;
   const spinButtons: HTMLButtonElement[] = [];
   const tap = input.tuning.trigger === 'press';
+  if (!tap) shots.style.setProperty('--tt-charge', input.tuning.chargeMs + 'ms');
   const aimPad = doc.createElement('button');
-  let renderedAim: Stick | undefined;
+  let renderedMove: Stick | undefined, renderedAim: Stick | undefined;
+  let renderedTrim: number | undefined;
+  // A previous Tab stop would otherwise consume Space and movement keys
+  // after a pointer takes over. Keep focus for a live Enter/Space hold.
+  function claimPointer(e: PointerEvent) {
+    e.preventDefault();
+    const focused = doc.activeElement;
+    if (!activationKey && focused instanceof win.HTMLButtonElement && panel.contains(focused)) {
+      focused.blur();
+    }
+  }
   if (tap) {
     aimPad.className = 'tt-touch-place';
     aimPad.textContent = 'Place';
@@ -84,12 +99,18 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       sync();
     };
     aimPad.onpointerdown = e => {
-      if (e.button !== 0 || !input.accepts(timestamp(e))) return;
-      e.preventDefault();
-      const rect = aimPad.getBoundingClientRect();
-      aim = { x: 2 * (e.clientX - rect.left) / rect.width - 1,
-        y: 1 - 2 * (e.clientY - rect.top) / rect.height };
-      sync();
+      checkLayout();
+      if (placing || e.button !== 0 || !input.accepts(timestamp(e))) return;
+      claimPointer(e);
+      aimPad.setPointerCapture(e.pointerId);
+      placing = { id: e.pointerId, rect: aimPad.getBoundingClientRect(), previous: aim };
+      position(e);
+    };
+    aimPad.onpointerup = e => {
+      checkLayout();
+      if (e.pointerId !== placing?.id) return;
+      position(e);
+      placing = null;
     };
     auxiliary.prepend(aimPad);
   }
@@ -108,51 +129,58 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       : 'M6 12A7 7 0 1 1 18 12M18 8V12H22');
     icon.append(glyph);
     button.prepend(icon);
-    // Pointer selection must leave keyboard gameplay active. Preserve focus for
-    // Tab, Enter and assistive technology which activate without a pointer.
-    button.onpointerdown = e => { if (e.button === 0) e.preventDefault(); };
-    button.onclick = e => {
+    function select(e: Event) {
       if (!input.accepts(timestamp(e))) return;
-      if (e.detail && doc.activeElement === button) button.blur();
       trim = value;
       sync();
+    }
+    // A second finger need not generate a click. Apply trim on contact so
+    // a shot on another finger can use it before either pointer lifts.
+    button.onpointerdown = e => {
+      if (e.button !== 0) return;
+      claimPointer(e);
+      select(e);
+    };
+    button.onclick = e => {
+      // Only keyboard and assistive activations lack a pointer edge.
+      if (!e.detail) select(e);
     };
     spinButtons.push(button);
     spin.append(button);
   }
-  function travel(delta: number, start: number, size: number) {
-    // Reserve a few pixels for the system gesture area on a narrow screen.
-    const space = (delta < 0 ? start : size - start) - 6;
-    return Math.max(-1, Math.min(1, delta / Math.max(12, Math.min(radius, space))));
-  }
 
-  function sync() {
-    movePad.classList.toggle('tt-touch-moving', moving !== null);
-    marker.style.transform = 'translate(' + move.x * 110 + '%, ' + -move.y * 110 + '%)';
-    if (held && !tap) {
-      held.style.setProperty('--aim-x', 50 + 36 * aim.x + '%');
-      held.style.setProperty('--aim-y', 50 - 33 * aim.y + '%');
-    }
-    if (tap && renderedAim !== aim) {
-      renderedAim = aim;
-      // Display this surface's selected target after dead zone, response
-      // curve and margin. Keep the neutral label clear of the marker.
-      const shaped = shapeAim(aim.x, aim.y, input.tuning);
-      const scale = 1 - input.tuning.margin;
-      const x = shaped.x * scale, y = shaped.y * scale;
+  function showTarget(target: HTMLElement) {
+    // Both modes show the touch command after the dead zone, response
+    // curve and margin. The dot is not a predicted landing position.
+    const shaped = shapeAim(aim.x, aim.y, input.tuning);
+    const scale = 1 - input.tuning.margin;
+    const x = shaped.x * scale, y = shaped.y * scale;
+    target.style.setProperty('--aim-x', 50 + x * 40 + '%');
+    target.style.setProperty('--aim-y', 50 - y * 38 + '%');
+    if (tap) {
       aimPad.classList.toggle('tt-touch-target', !!(x || y));
-      aimPad.style.setProperty('--aim-x', 50 + x * 40 + '%');
-      aimPad.style.setProperty('--aim-y', 50 - y * 38 + '%');
       const width = x < -0.1 ? 'Left' : x > 0.1 ? 'Right' : 'Centre';
       const depth = y < -0.1 ? 'short' : y > 0.1 ? 'deep' : 'middle distance';
       aimPad.setAttribute('aria-description', width + ', ' + depth);
     }
-    spinButtons.forEach((button, i) => {
-      const selected = trim === i - 1;
-      if (button.getAttribute('aria-pressed') === String(selected)) return;
-      button.setAttribute('aria-pressed', String(selected));
-    });
+  }
+
+  function sync() {
     input.analog('touch', move, aim, trim);
+    if (renderedMove !== move) {
+      renderedMove = move;
+      movePad.classList.toggle('tt-touch-moving', moving !== null);
+      marker.style.transform = 'translate(' + move.x * 110 + '%, ' + -move.y * 110 + '%)';
+    }
+    const target = tap ? aimPad : held;
+    if (target && renderedAim !== aim) {
+      renderedAim = aim;
+      showTarget(target);
+    }
+    if (renderedTrim !== trim) {
+      renderedTrim = trim;
+      spinButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(trim === i - 1)));
+    }
   }
   function resetShot() {
     held?.classList.remove('tt-touch-held', 'tt-touch-placing', 'tt-touch-abort');
@@ -166,20 +194,24 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   function cancel() {
     input.cancel('touch');
     moving = null;
+    placing = null;
     trim = 0;
     aim = neutral();
     move = neutral();
     resetShot();
   }
-  // Rotation or a height breakpoint moves the grid. Reject the old
-  // gesture without discarding the selected spin or tap-mode placement.
-  const landscape = doc.defaultView!.matchMedia('(orientation: landscape)');
-  const side = doc.defaultView!.matchMedia(
+  // Even a resize within a breakpoint can move the controls under a
+  // captured finger. Keep the selected spin and completed tap placement.
+  const landscape = win.matchMedia('(orientation: landscape)');
+  const side = win.matchMedia(
     '(orientation: portrait) and (min-height: 440px) and (max-height: 740px)');
-  const compact = doc.defaultView!.matchMedia('(orientation: portrait) and (max-height: 439px)');
-  const layout = () => landscape.matches ? 'landscape' :
-    side.matches ? 'side' : compact.matches ? 'compact' : 'portrait';
+  // In a very short landscape window the normal spin row sits behind
+  // the scoreboard. Use the same three-row layout as a square window.
+  const compact = win.matchMedia('(max-height: 279px), (max-width: 439px) and (max-height: 439px)');
+  const layout = () => compact.matches ? 'compact' : landscape.matches ? 'landscape' :
+    side.matches ? 'side' : 'portrait';
   let current = layout();
+  let width = win.innerWidth, height = win.innerHeight;
   function applyLayout() {
     panel.classList.toggle('tt-touch-side', current === 'side');
     panel.classList.toggle('tt-touch-compact', current === 'compact');
@@ -187,11 +219,16 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   applyLayout();
   function checkLayout() {
     const next = layout();
-    if (current === next) return;
+    const w = win.innerWidth, h = win.innerHeight;
+    if (current === next && width === w && height === h) return;
+    width = w;
+    height = h;
     current = next;
     applyLayout();
-    if (pressing === null && moving === null) return;
+    if (pressing === null && !moving && !placing) return;
     input.cancel('touch');
+    if (placing) aim = placing.previous;
+    placing = null;
     moving = null;
     move = neutral();
     resetShot();
@@ -199,22 +236,26 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   landscape.addEventListener('change', checkLayout);
   side.addEventListener('change', checkLayout);
   compact.addEventListener('change', checkLayout);
+  win.addEventListener('resize', checkLayout);
+  function aimShot(e: PointerEvent) {
+    const inward = (origin.x - e.clientX) * (leftHanded ? -1 : 1);
+    aborting = inward > radius * 2.5;
+    aim = {
+      x: shotAxis(e.clientX - origin.x, origin.x, width, radius),
+      y: -shotAxis(e.clientY - origin.y, origin.y, height, radius),
+    };
+  }
   function position(e: PointerEvent) {
-    if (e.pointerId === moving) {
-      const rect = movePad.getBoundingClientRect();
-      const x = (e.clientX - rect.left) * 2 / rect.width - 1;
-      const y = 1 - (e.clientY - rect.top) * 2 / rect.height;
-      const length = Math.max(1, Math.hypot(x, y));
-      move = { x: x / length, y: y / length };
+    if (e.pointerId === moving?.id) {
+      move = movement(e, moving.rect);
+    } else if (e.pointerId === placing?.id) {
+      const next = placement(e, placing.rect);
+      if (next.x === aim.x && next.y === aim.y) return;
+      aim = next;
     } else if (!tap && e.pointerId === pressing) {
       // A deliberate long slide towards the centre aborts on lift.
-      const inward = (origin.x - e.clientX) * (leftHanded ? -1 : 1);
-      aborting = inward > radius * 2.5;
+      aimShot(e);
       held?.classList.toggle('tt-touch-abort', aborting);
-      aim = {
-        x: travel(e.clientX - origin.x, origin.x, doc.documentElement.clientWidth),
-        y: -travel(e.clientY - origin.y, origin.y, doc.documentElement.clientHeight),
-      };
     } else return;
     sync();
   }
@@ -222,23 +263,32 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     if (e.pointerId === pressing) {
       input.cancel('touch');
       resetShot();
-    } else if (e.pointerId === moving) {
+    } else if (e.pointerId === moving?.id) {
       moving = null;
       move = neutral();
       sync();
+    } else if (e.pointerId === placing?.id) {
+      aim = placing.previous;
+      placing = null;
+      sync();
     }
   }
-  // A queued media query change may arrive after the next pointer event.
-  panel.addEventListener('pointerdown', checkLayout, true);
-  panel.addEventListener('pointerup', checkLayout, true);
+  // Resize notifications can trail the next pointer edge. Take the
+  // physical and receipt times before checking viewport geometry.
+  function shotEdge(e: PointerEvent) {
+    const timing = edge(e);
+    checkLayout();
+    return timing;
+  }
   panel.onpointercancel = panel.onlostpointercapture = abort;
   panel.onpointermove = position;
   panel.oncontextmenu = e => e.preventDefault();
   movePad.onpointerdown = e => {
+    checkLayout();
     if (moving !== null || e.button !== 0 || !input.accepts(timestamp(e))) return;
-    e.preventDefault();
+    claimPointer(e);
     movePad.setPointerCapture(e.pointerId);
-    moving = e.pointerId;
+    moving = { id: e.pointerId, rect: movePad.getBoundingClientRect() };
     position(e);
   };
   movePad.onpointerup = abort;
@@ -298,14 +348,17 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       resetShot();
     };
     button.onpointerdown = e => {
-      const press = edge(e);
+      const press = shotEdge(e);
       if (e.button !== 0) return;
       // Pointer focus on an unavailable shot would consume the next Space.
-      e.preventDefault();
+      claimPointer(e);
       if (permitted?.(shot) === false || held || !input.accepts(press.time)) return;
       if (!tap) {
         origin = { x: e.clientX, y: e.clientY };
         radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
+        // The visual hold timer follows the physical press, including
+        // time already spent waiting for the event to be dispatched.
+        button.style.setProperty('--tt-delay', Math.min(0, press.time - press.received) + 'ms');
       }
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
@@ -316,10 +369,15 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       stroke(press, true);
     };
     button.onpointerup = e => {
+      const release = shotEdge(e);
       if (pressing !== e.pointerId) return;
-      const release = edge(e);
-      position(e);
-      if (aborting) return abort(e);
+      if (!tap) {
+        // A quick flick can finish between move events. Sample its endpoint
+        // before committing, without repainting a marker about to disappear.
+        aimShot(e);
+        if (aborting) return abort(e);
+        input.analog('touch', move, aim, trim);
+      }
       stroke(release, false);
       resetShot();
     };
@@ -338,6 +396,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     cancel,
     restrictShots,
     dispose() {
+      win.removeEventListener('resize', checkLayout);
       landscape.removeEventListener('change', checkLayout);
       side.removeEventListener('change', checkLayout);
       compact.removeEventListener('change', checkLayout);

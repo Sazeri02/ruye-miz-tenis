@@ -1,4 +1,5 @@
 import {
+  Box3,
   type Camera,
   type Vector3,
   type Sphere,
@@ -36,6 +37,16 @@ export function allowPivot(mesh: InstancedMesh, index: number, pivot: Vector3, a
   allowMotion(mesh, index, 0.0001 + 2 * distance * Math.sin(Math.min(Math.PI, arc) * 0.5))
 }
 
+// An elongated step or door is much thinner than its longest axis.
+// Fit the transformed corners once, before clustering the static banks.
+const fitted = new Set([
+  'seating-terrace',
+  'aisle-guides',
+  'section-plates',
+  'concourse-doors',
+  'glass-block',
+])
+
 function bank(source: InstancedMesh) {
   // Animation writes to stable indices in source. Only the visible prefix
   // of the corresponding render buffer is drawn. The two share geometry
@@ -52,10 +63,14 @@ function bank(source: InstancedMesh) {
   const margins = motion.get(source)
   draw.boundingSphere.radius += margins ? Math.max(...margins) : 0.0001
   source.geometry.computeBoundingSphere()
+  const box = fitted.has(source.name) ? new Box3() : undefined
+  if (box) source.geometry.computeBoundingBox()
   const matrix = new Matrix4()
   const bounds = Array.from({ length: source.count }, (_, i) => {
     source.getMatrixAt(i, matrix)
-    const sphere = source.geometry.boundingSphere!.clone().applyMatrix4(matrix)
+    const sphere = source.geometry.boundingSphere!.clone()
+    if (box) box.copy(source.geometry.boundingBox!).applyMatrix4(matrix).getBoundingSphere(sphere)
+    else sphere.applyMatrix4(matrix)
     // Extra clearance for elbow arcs, neck pivots and hair.
     sphere.radius += margins?.[i] || 0.0001
     return sphere
@@ -137,13 +152,17 @@ function bank(source: InstancedMesh) {
 }
 
 // These batches span opposite banks or the two ends of the table.
-// Even the small batches have distant instances (e.g. a lens at each end).
-const spanningBatches = new Set([
+// Each embossed apron badge spans all seven letters in a single mesh.
+const distributed = new Set([
   'board-RUYE',
   'board-MIZ',
   'apron-badge',
   'channel-block',
   'diode-block',
+  'lacquer-block',
+  'vinyl-block',
+  'aisle-rails',
+  ...fitted,
   'surrounds',
   'board-braces',
   'camera-lenses',
@@ -168,7 +187,7 @@ export class ArenaLOD extends LOD {
       for (const child of [...this.children]) {
         if (
           !(child instanceof InstancedMesh) ||
-          (child.count < 128 && !spanningBatches.has(child.name)) ||
+          (child.count < 128 && !distributed.has(child.name)) ||
           child.castShadow ||
           child.name === 'net-threads'
         )

@@ -52,6 +52,27 @@ try {
     if (data.band) {
       console.log('reflected strip', data.band)
       assert(Number(data.band) > 75 && Number(data.band) < 155)
+      // The centre line crosses the downward pole of the polished sphere
+      // in this 1280 x 720 shot. A subpixel gap can survive the source
+      // texture tests and appear only after the GPU converts it to PMREM.
+      const minimum = await page.locator('canvas').evaluate(canvas => {
+        const gl = canvas.getContext('webgl2')
+        const pixels = new Uint8Array(70 * 152 * 4)
+        gl.readPixels(340, canvas.height - 566, 70, 152, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        let weakest = Infinity
+        for (let y = 0; y < 152; y++) {
+          const row = []
+          for (let x = 0; x < 70; x++) {
+            const i = 4 * (y * 70 + x)
+            row.push(.2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2])
+          }
+          row.sort((a, b) => a - b)
+          weakest = Math.min(weakest, row.at(-1) - row[35])
+        }
+        return weakest
+      })
+      console.log('weakest reflected line contrast', minimum)
+      assert(minimum > 2, 'dropout in the reflected centre line')
     }
     if (data.cut) {
       const cut = JSON.parse(data.cut)
@@ -77,13 +98,34 @@ try {
   const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
   const means = []
   for (const width of [640, 960, 1440]) {
-    const cards = (await sample(width, 'meter')).map(luma)
+    const rgb = await sample(width, 'meter')
+    assert(rgb.every(card => Math.max(...card) - Math.min(...card) <= 4), 'colour cast on neutral paint')
+    const cards = rgb.map(luma)
     assert.equal(cards.length, 12)
     assert(Math.min(...cards) > 115 && Math.max(...cards) < 160)
     assert(Math.max(...cards) - Math.min(...cards) < 10)
     means.push(cards.reduce((a, b) => a + b, 0) / cards.length)
   }
   assert(Math.max(...means) - Math.min(...means) < 5)
+
+  // An even tabletop can hide a steep gradient across a player's
+  // face. Match the two ends separately at each lateral position.
+  for (const surface of ['cool', 'teal']) {
+    const profiles = []
+    for (const width of [640, 960, 1440]) {
+      const rgb = await sample(width, 'vertical&court=' + surface)
+      assert.equal(rgb.length, 6)
+      const y = rgb.map(luma)
+      assert(Math.min(...y) > 77 && Math.max(...y) < 98, 'service lane exposure')
+      assert(Math.max(...y) - Math.min(...y) < 14, 'lateral falloff')
+      for (let i = 0; i < y.length; i += 2) assert(Math.abs(y[i] - y[i + 1]) < 2, 'unbalanced ends')
+      profiles.push(y)
+    }
+    for (let i = 0; i < 6; i++) {
+      const y = profiles.map(row => row[i])
+      assert(Math.max(...y) - Math.min(...y) < 6, 'service lane changed across quality tiers')
+    }
+  }
 
   const green = []
   for (const mm of [-1, 1, 12, 36]) {
@@ -112,6 +154,15 @@ try {
   }
   for (const tier of ['medium', 'high']) await sample(960, 'penumbra&court=cool&render=' + tier)
   for (const surface of ['cool', 'teal']) await sample(1280, 'probe&boards&court=' + surface)
+  await sample(1280, 'probe&boards&court=cool&render=medium')
+  const banks = await page.evaluate(async () => (await import('/tests/lighting/reflectionMeter.ts')).readBanks())
+  for (const { open, covered, blocked, error } of banks) {
+    console.log('reflected banks', { open, covered })
+    assert.equal(error, 0)
+    assert(open.every(v => v > 80), 'misplaced specular highlight')
+    assert(covered[blocked] < open[blocked] / 2, 'ceiling shines through deck')
+    assert(covered.every((v, i) => i === blocked || v > 80), 'deck blocks clear path')
+  }
   await sample(640, 'torso')
   await sample(960, 'stream')
   await sample(960, 'switch')

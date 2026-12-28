@@ -25,7 +25,7 @@ struct Bucket {
         case Opening::Returned: ++landed; break;
         case Opening::Failed:
             ++failed;
-            if (r.lastNet && *r.lastNet >= *r.lastStrike) ++net;
+            if (r.firstReturnNet) ++net;
             else if (r.lastBounce && *r.lastBounce >= *r.lastStrike) ++ownCourt;
             else ++away;
             break;
@@ -98,7 +98,7 @@ match::Replay play(unsigned seed, InputCommand serve, Evidence& total, Evidence&
                 return true;
             };
             CHECK(!match::failedReturnEvidence(r, history.oldest(), state.tick, stale));
-            CHECK(review->liveNet == bool(r.nets));
+            CHECK(review->liveNet == r.firstReturnNet);
             total.add(*review);
             if (serve.aimZ > 0 && serve.power < .2) shortTap.add(*review);
         }

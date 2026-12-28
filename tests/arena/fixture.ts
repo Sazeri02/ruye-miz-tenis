@@ -5,8 +5,10 @@ import {
   compareCuts,
   stripeCoverage,
   apronOcclusion,
+  borderCoverage,
 } from './probe'
 import { broadside } from './broadcast'
+import { floorReflection } from './floorReflection'
 import {
   DirectionalLight,
   HemisphereLight,
@@ -19,7 +21,7 @@ import { createModule } from '../../src/arena'
 
 const scene = new Scene()
 const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
-const renderer = new WebGLRenderer({ antialias: true })
+const renderer = new WebGLRenderer({ antialias: location.hash !== '#borders' })
 renderer.setSize(1280, 720, false)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = PCFSoftShadowMap
@@ -48,8 +50,15 @@ switch (location.hash) {
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
     break
+  case '#reflection':
+    canvas.dataset.reflection = JSON.stringify(floorReflection(scene, renderer))
+    broadside(camera)
+    break
   case '#apron':
     canvas.dataset.apron = JSON.stringify(apronOcclusion(scene, camera, renderer))
+    break
+  case '#borders':
+    canvas.dataset.borders = JSON.stringify(borderCoverage(scene, camera, renderer))
     break
   case '#stripe':
     canvas.dataset.stripe = JSON.stringify(stripeCoverage(scene, camera, renderer))
@@ -206,6 +215,22 @@ switch (location.hash) {
     camera.position.set(-3.235, 1.41, -0.137)
     camera.lookAt(-3.958, 1.33, 0)
     break
+  case '#frame':
+    camera.position.set(2.92, 1.02, 1.43)
+    camera.lookAt(0, 0.49, 0)
+    break
+  case '#crossing':
+    camera.position.set(0.915, 0.421, 0.135)
+    camera.lookAt(0.631, 0.376, 0)
+    break
+  case '#corner':
+    camera.position.set(1.11, 0.879, 1.836)
+    camera.lookAt(0.693, 0.712, 1.267)
+    break
+  case '#deck':
+    camera.position.set(0.68, 1.22, 1.885)
+    camera.lookAt(0.187, 0.76, 1.156)
+    break
   case '#badge':
     camera.position.set(1.065, 0.712, 0.87)
     camera.lookAt(0.715, 0.705, 0.818)
@@ -233,6 +258,14 @@ switch (location.hash) {
   case '#towels':
     camera.position.set(1.64, 1.25, -0.92)
     camera.lookAt(3.65, 0.32, 0)
+    break
+  case '#concourse':
+    camera.position.set(-7.9, 3.77, -2.25)
+    camera.lookAt(-13.2, 3.86, -4.92)
+    break
+  case '#bank':
+    camera.position.set(1.25, 2.7, -3)
+    camera.lookAt(-8.65, 2.39, -4.92)
     break
   case '#aisle':
     camera.position.set(-3.25, 1.53, -4.5)

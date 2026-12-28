@@ -108,9 +108,18 @@ with sync_playwright() as pw:
     touch("End", [])
     wait_for_power(False)
     expect(out).to_have_text("3 strokes")
+    page.locator(".tt-touch-move").evaluate("""pad => {
+      const bounds = pad.getBoundingClientRect.bind(pad)
+      window.moveReads = 0
+      pad.getBoundingClientRect = () => { window.moveReads++; return bounds() }
+    }""")
     touch("Start", [first])
     expect(page.locator(".tt-touch-move-label")).to_be_hidden()
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX < -0.5")
+    first["x"] = move["x"] + .9 * move["width"]
+    touch("Move", [first])
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX > .999")
+    assert page.evaluate("moveReads") == 1, "read the movement pad only at contact"
     touch("Start", [first, second])
     touch("Move", [first, {"x": 318, "y": 566, "id": 2}])
     page.wait_for_function("""() => {
@@ -118,6 +127,9 @@ with sync_playwright() as pw:
       return el && parseFloat(el.style.getPropertyValue('--aim-x')) > 80 &&
         parseFloat(el.style.getPropertyValue('--aim-y')) > 80
     }""", timeout=3000)
+    held = page.locator(".tt-touch-placing")
+    dot = held.evaluate("e => ['--aim-x','--aim-y'].map(k=>parseFloat(e.style.getPropertyValue(k)))")
+    assert held.evaluate("e => getComputedStyle(e, '::before').animationDuration") == '0.36s'
     touch("End", [])
     expect(page.locator(".tt-touch-placing")).to_have_count(0)
     expect(page.locator(".tt-touch-move-label")).to_be_visible()
@@ -125,6 +137,8 @@ with sync_playwright() as pw:
     last = json.loads(out.get_attribute("data-last"))
     print("Two-finger release", last)
     assert last["aimX"] > 0.87 and last["aimZ"] > 0.87 and last["spin"] > 0.47
+    assert abs(dot[0] - (50 + 40 * last["aimX"])) < 0.001
+    assert abs(dot[1] - (50 + 38 * last["aimZ"])) < 0.001
     page.goto(page.url + "?press&left")
     page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
     drive = page.get_by_role("button", name="Drive")
@@ -145,7 +159,14 @@ with sync_playwright() as pw:
     page.set_viewport_size({"width": 640, "height": 360})
     page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
     expect(page.get_by_role("button", name="Base spin")).to_have_attribute("aria-pressed", "true")
-    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX < -0.7")
+    # Both taps reach the left rail. The first tap's X is not evidence
+    # that the fixture has polled the second tap's different depth.
+    page.wait_for_function("""() => {
+      const {aimX, aimZ} = JSON.parse(document.querySelector('pre').textContent)
+      const dot = document.querySelector('.tt-touch-place').style
+      return aimX < -0.7 && aimZ < -0.7 &&
+        Math.abs(parseFloat(dot.getPropertyValue('--aim-y')) - (50 + 38 * aimZ)) < 0.001
+    }""")
     page.set_viewport_size({"width": 320, "height": 568})
     place = page.get_by_label("Tap to set placement")
     expect(place).to_have_attribute("aria-description", "Left, deep")
@@ -163,6 +184,12 @@ with sync_playwright() as pw:
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX < -0.7")
     page.keyboard.press("Home")
     expect(place).to_have_attribute("aria-description", "Centre, middle distance")
+    expect(place).to_be_focused()
+    place.tap()
+    expect(place).not_to_be_focused()
+    page.keyboard.down("d")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 1")
+    page.keyboard.up("d")
     expect(out).to_have_text("1 strokes")
     # Browser API double. Check the integrated polling path without physical hardware.
     page.evaluate("""() => {
@@ -247,6 +274,17 @@ with sync_playwright() as pw:
     wait_for_power(False)
     expect(out).to_have_text("3 strokes")
     expect(page.get_by_role("button", name="Topspin")).to_have_attribute("aria-pressed", "true")
+    # The grid can also shift while staying in the same portrait layout.
+    page.get_by_role("button", name="Drive").hover()
+    page.mouse.down()
+    wait_for_power(True)
+    page.set_viewport_size({"width": 320, "height": 568})
+    expect(page.locator(".tt-touch-side")).to_have_count(1)
+    expect(page.locator(".tt-touch-held")).to_have_count(0)
+    page.mouse.up()
+    wait_for_power(False)
+    expect(out).to_have_text("3 strokes")
+    expect(page.get_by_role("button", name="Topspin")).to_have_attribute("aria-pressed", "true")
     page.goto(fixture + "?press")
     page.get_by_role("button", name="Drive").focus()
     for i in range(7):
@@ -263,6 +301,9 @@ with sync_playwright() as pw:
         service.focus()
         page.keyboard.down(key)
         page.keyboard.down(key)
+        if n == 0:
+            page.get_by_role("button", name="Topspin").tap()
+            expect(service).to_be_focused()
         page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).power >= 0.759")
         expect(out).to_have_text(f"{n} strokes")
         page.keyboard.up(key)
@@ -290,7 +331,6 @@ with sync_playwright() as pw:
     page.goto(fixture + "?press")
     page.locator("select").select_option("ready")
     expect_available_shots("Serve")
-    page.get_by_role("button", name="Topspin").tap()
     page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
 
     def finger(control, idx):
@@ -300,6 +340,13 @@ with sync_playwright() as pw:
     moving = finger(page.get_by_label("Drag to move"), 1)
     tossing = finger(service, 2)
     returning = finger(page.get_by_role("button", name="Drive"), 3)
+    # Secondary pointers can lift without generating a click. The next
+    # shot must already see the spin while the movement thumb is down.
+    top = page.get_by_role("button", name="Topspin")
+    touch("Start", [moving])
+    touch("Start", [moving, finger(top, 2)])
+    expect(top).to_have_attribute("aria-pressed", "true")
+    touch("End", [])
     touch("Start", [moving])
     touch("Start", [moving, tossing])
     expect(out).to_have_text("1 strokes")
@@ -320,6 +367,29 @@ with sync_playwright() as pw:
     assert abs(last["spin"] - .66) < .00001, last
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 0")
     print("Three-finger tap retained spin and aim", last)
+    # Refine a tap while moving, including the part of the drag beyond
+    # the pad. A third finger must be able to shoot at the live target.
+    place_box = place.bounding_box()
+    centre = {"id": 2, "x": place_box["x"] + place_box["width"]/2,
+              "y": place_box["y"] + place_box["height"]/2}
+    corner = {"id": 2, "x": place_box["x"] + place_box["width"] + 5,
+              "y": place_box["y"] + place_box["height"] + 5}
+    touch("Start", [moving])
+    touch("Start", [moving, centre])
+    touch("Move", [moving, corner])
+    expect(place).to_have_attribute("aria-description", "Right, short")
+    touch("Start", [moving, corner, returning])
+    touch("End", [])
+    expect(out).to_have_text("3 strokes")
+    last = json.loads(out.get_attribute("data-last"))
+    assert last["swing"] and last["aimX"] > .879 and last["aimZ"] > .879, last
+    assert abs(last["spin"] - .66) < .00001, last
+    # Cancel an edit without losing that completed placement.
+    touch("Start", [centre])
+    expect(place).to_have_attribute("aria-description", "Centre, middle distance")
+    touch("Cancel", [])
+    expect(place).to_have_attribute("aria-description", "Right, short")
+    expect(out).to_have_text("3 strokes")
     page.goto(fixture + "?never")
     page.wait_for_function("document.querySelector('pre').textContent.length > 0")
     expect(panel).to_have_count(0)
