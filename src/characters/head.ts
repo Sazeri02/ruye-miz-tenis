@@ -1,5 +1,6 @@
 import { Color, MathUtils } from 'three'
 import type { Kit } from './body'
+import { hairstyle } from './hair'
 import type { NormalBlend, Point, Ring, Surface, Weight } from './surface'
 
 // Distance across the lid (m), blend into the socket, relief (m),
@@ -496,7 +497,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     },
     false,
   )
-  hairstyle(hair, k, rings)
+  hairstyle(hair, k, rings, neckWeight)
 }
 
 /** One continuous ear shell. The concha, antihelix and tragus share
@@ -581,109 +582,4 @@ function pinna(skin: Surface, s: number, tone: Color, bias: number) {
       warm.clone().lerp(tone, lobe).multiplyScalar(shade),
     ]
   })
-}
-
-/** Sample the same skull sections as skin, then add a tapered layer of hair.
- * An independently fitted ellipsoid can intersect at the occiput or temples. */
-function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
-  const swept = k.shirt !== 0x116094
-  const shade = new Color(k.hair).multiplyScalar(0.72)
-  const shine = new Color(k.hair).multiplyScalar(1.8)
-  const stubble = new Color(k.hair).lerp(new Color(k.tone), 0.28)
-  function strand(a: number, v: number): Point {
-    const front = Math.cos(a),
-      side = Math.sin(a)
-    const fade = Math.abs(side) ** 8
-    const line =
-      1.657 +
-      (front > 0 ? 0.043 : 0.083) * front -
-      0.022 * fade +
-      0.004 * Math.sin(4 * a) +
-      0.0018 * Math.sin(21 * a) +
-      Math.max(front, 0) ** 3 *
-        (swept ? -0.011 * Math.sin(2 * a + 0.47) : 0.006 * Math.sin(3 * a)) +
-      0.004 * Math.max(-front, 0) ** 2
-    // Follow the upper rim so the hairline clears the hollow of the ear.
-    const earLine = 1.656 - 0.024 * ((front + 0.085) / 0.22) ** 2
-    const base = Math.max(line, earLine)
-    const level = base + (1.766 - base) * v
-    const index = rings.findIndex(([y]) => y >= level - 1e-7)
-    const [y0, w0, d0, , z0 = 0] = rings[index - 1]
-    const [y1, w1, d1, , z1 = 0] = rings[index]
-    const t = (level - y0) / (y1 - y0)
-    const loft = swept ? 0.024 : 0.012
-    const lift =
-      0.006 +
-      v * 0.003 +
-      (swept ? 0.013 : 0.006) * Math.max(front, 0) * Math.sin(v * Math.PI)
-    const comb = Math.cos(
-      a * (hair.detail < 20 ? 13 : 23) - (swept ? 8 : -6) * v,
-    )
-    const tilt = (swept ? 0.021 : -0.008) * v * v
-    // Retain coverage on the trailing side of the part as the crown shifts.
-    const support = Math.max(0, -tilt * side - 0.01 * v * v * front)
-    const taper = MathUtils.smoothstep(v, 0, 0.18 - 0.098 * Math.max(0, front))
-    const margin =
-      (-0.0016 * (1 - taper) +
-        (lift + support * 0.56 + comb * 0.00064) * taper) *
-      (1 - v ** 10)
-    return [
-      side * (w0 + (w1 - w0) * t + margin) + tilt,
-      level + loft * v ** 2,
-      front * (d0 + (d1 - d0) * t + margin) +
-        z0 +
-        (z1 - z0) * t +
-        0.01 * v ** 2,
-    ]
-  }
-  const count = hair.detail * (hair.detail < 20 ? 2 : 3)
-  hair.grid(count, hair.detail < 20 ? 14 : 21, (u, v) => {
-    const a = 2 * Math.PI * u
-    const p = strand(a, v)
-    return [
-      p,
-      neckWeight(p[1], a),
-      v < 0.16
-        ? stubble.clone().lerp(shade, MathUtils.smoothstep(v, 0, 0.16))
-        : Math.sin((hair.detail < 20 ? 13 : 31) * a - v * 7) > 0.7
-          ? shine
-          : k.hair,
-    ]
-  })
-  hair.closeTop(count)
-  // Bow each lock over the crown and tuck both edges beneath the scalp.
-  // Vary its starting line, arc length and taper so the parting does not
-  // read as parallel round cords in replay.
-  const compact = hair.detail < 20
-  const locks = compact ? 32 : 77
-  for (let i = 0; i < locks; i++) {
-    const jitter = Math.sin(i * 71.39 + 1.7)
-    const azimuth = ((i + 0.26 * jitter) * 2 * Math.PI) / locks
-    const bias = 0.5 + 0.5 * Math.sin(i * 43)
-    const length = (compact ? 0.56 : 0.66) + 0.26 * bias
-    const root = 0.025 + 0.049 * (0.5 + 0.5 * Math.cos(i * 29))
-    const sweep = (swept ? 0.51 : -0.26) * (0.82 + 0.16 * jitter)
-    const pigment = new Color(k.hair).multiplyScalar(0.68 + 1.04 * bias)
-    hair.lock(compact ? 2 : 4, compact ? 6 : 9, (u, t) => {
-      const v = root + length * t
-      const ridge = Math.sin(t * Math.PI) ** 0.52
-      const width =
-        (0.24 + 0.76 * ridge) * (0.7 + 0.22 * bias) * ((Math.PI * 2) / locks)
-      const a =
-        azimuth +
-        sweep * v +
-        0.032 * Math.sin(i * 45 + 6 * v) +
-        (u - 0.5) * width
-      const p = strand(a, v)
-      const bump =
-        (0.0017 + 0.0018 * bias) * Math.sin(u * Math.PI) * ridge - 0.00072
-      p[0] += bump * Math.sin(a) * (1 - v * v)
-      p[1] += bump * v * v
-      p[2] += bump * Math.cos(a) * (1 - v * v)
-      const shade = pigment
-        .clone()
-        .multiplyScalar(0.76 + 0.38 * Math.sin(u * Math.PI))
-      return [p, neckWeight(p[1], a), shade]
-    })
-  }
 }

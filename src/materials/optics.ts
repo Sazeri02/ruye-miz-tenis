@@ -223,9 +223,13 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
     };
   }
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v3' : 'studio.hair.flow.v6';
+  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v4' : 'studio.hair.flow.v6';
   material.onBeforeCompile = shader => {
-    shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
+    shader.vertexShader = /* glsl */ `
+      #ifdef STUDIO_HAIR_GUIDES
+        attribute vec2 hairGuide;
+      #endif
+    ` + varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
       #ifndef USE_TANGENT
       vec3 growth = vec3(0.0, 1.0, 0.0);
@@ -235,6 +239,9 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       hairAxis = normalMatrix * growth;
       #endif
       hairBind = position;
+      #ifdef STUDIO_HAIR_GUIDES
+        hairAxis = vec3(hairGuide, 0.);
+      #endif
     `);
     shader.uniforms.studioMoisture = moisture;
     shader.uniforms.combTwist = twist;
@@ -243,13 +250,26 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
         #include <roughnessmap_fragment>
         // Follow the radial fall of the athlete groom in bind space.
         // Integer angular frequencies meet across the back of the head.
-        vec2 radial = hairBind.xz;
+        #ifdef STUDIO_HAIR_GUIDES
+          vec2 radial = hairAxis.xy;
+          const float frequency = 239.0;
+        #else
+          vec2 radial = hairBind.xz;
+          const float frequency = 173.0;
+        #endif
         float radius2 = dot(radial, radial);
         float angle = radius2 > 1e-9 ? atan(radial.x, radial.y) : 0.0;
-        float warp = -hairBind.y * (173.0 * combTwist) + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
+        // Guide angles already follow the local bend, including the part
+        // and the reversing sweep. Keep the fitted twist on older meshes.
+        float warp = 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
                    + 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
+        #ifdef STUDIO_HAIR_GUIDES
+          warp += 1.8 * sin(angle * 59.0 + 1.6 * sin(angle * 11.0 + hairBind.y * 91.0));
+        #else
+          warp -= hairBind.y * (173.0 * combTwist);
+        #endif
         // Differentiate angle analytically across the atan branch cut.
-        vec2 slope = vec2(radial.y, -radial.x) * (173.0 / max(radius2, 1e-9));
+        vec2 slope = vec2(radial.y, -radial.x) * (frequency / max(radius2, 1e-9));
         vec2 gradient = vec2(dot(slope, dFdx(radial)) + dFdx(warp),
                              dot(slope, dFdy(radial)) + dFdy(warp));
         float footprint = abs(gradient.x) + abs(gradient.y);
@@ -270,10 +290,30 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
           float stubble = smoothstep(0.075, 0.16, diffuseColor.r);
           fade *= 1.0 - 0.88 * stubble;
         #endif
-        float phase = angle * 173.0 + warp;
+        #ifdef STUDIO_HAIR_GUIDES
+          // No fibre direction on the welded tips, crown pole or brows.
+          fade *= smoothstep(0.04, 0.81, radius2);
+        #endif
+        float phase = angle * frequency + warp;
         float fine = sin(phase * 2.0 + sin(angle * 67.0 + hairBind.y * 95.0));
         float resolved = 1.0 - smoothstep(0.45, 1.35, footprint);
         float fiber = mix(sin(phase), fine, 0.29 * resolved) * fade;
+        #if defined(STUDIO_HAIR_GUIDES) && defined(USE_TANGENT) && defined(USE_COLOR)
+          // Break the regular spacing of adjacent bundles and cut a
+          // short grain into the clipped temple below the longer strands.
+          float scatter = sin(angle * 131.0 + 2.8 * sin(angle * 21.0 + hairBind.y * 33.0));
+          fiber *= 1.0 + 0.45 * scatter;
+          // Scatter short hairs in bind space. Limit the contribution
+          // to resolved cells and keep the mean reflectance at distance.
+          vec3 cell = hairBind * vec3(1120.0, 670.0, 1120.0);
+          float detail = 1.0 - smoothstep(0.55, 1.1, length(fwidth(cell)));
+          vec3 seed = fract(floor(cell) * vec3(0.217, 0.131, 0.379));
+          seed += dot(seed, seed.yzx + 15.7);
+          float grain = fract((seed.x + seed.z) * seed.y) - 0.5;
+          float shortHair = stubble * (1.0 - smoothstep(0.32, 0.56, diffuseColor.r));
+          float tips = 0.18 * sin(phase) * (1.0 - smoothstep(0.9, 2.7, footprint));
+          diffuseColor.rgb *= 1.0 + (0.68 * detail * grain + tips) * shortHair * smoothstep(0.0, 0.9, radius2);
+        #endif
         // Wet locks absorb more light and their smoother boundaries
         // concentrate the specular reflection into narrower bands.
         float damp = studioMoisture * studioMoisture;
@@ -282,15 +322,26 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
           // water. Fade to mean coverage on the crown and distant players.
           float bundle = 0.19 * sin(7.0 * angle + hairBind.y * 9.0)
                        + 0.13 * sin(19.0 * angle - hairBind.y * 27.0);
-          float visible = smoothstep(0.0001, 0.0016, radius2)
+          float visible = smoothstep(0.0001, 0.0016, dot(hairBind.xz, hairBind.xz))
                         * (1.0 - smoothstep(8.0, 25.0, footprint));
           damp *= 0.60 + visible * bundle;
+          #if defined(STUDIO_HAIR_GUIDES) && defined(USE_TANGENT) && defined(USE_COLOR)
+            damp *= 1.0 - 0.5 * stubble;
+          #endif
         }
         roughnessFactor *= (1.0 - 0.11 * fiber) * (1.0 - 0.22 * damp);
         diffuseColor.rgb *= (1.0 + 0.145 * fiber) * (1.0 - 0.29 * damp);
       `)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         #include <normal_fragment_begin>
+        #if defined(STUDIO_HAIR_GUIDES) && defined(USE_ANISOTROPY) && defined(USE_TANGENT)
+          // A small cross-fibre tilt breaks up broad reflections. Its
+          // footprint vanishes on distant players and foreshortened tips.
+          normal = normalize(normal + 0.17 * fiber * tbn[1]);
+          tbn[0] = normalize(tbn[0] - dot(tbn[0], normal) * normal);
+          tbn[1] = cross(normal, tbn[0]);
+          tbn[2] = normal;
+        #endif
         #if defined(USE_ANISOTROPY) && !defined(USE_TANGENT)
           vec3 axis = hairAxis * inversesqrt(max(dot(hairAxis, hairAxis), 1e-8));
           vec3 along = axis - normal * dot(axis, normal);

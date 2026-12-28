@@ -27,6 +27,7 @@ export interface NormalBlend {
 }
 type DirectionNormalBlend = { direction: Vector3; weight: number }
 type Sample = (u: number, v: number) => [Point, Weight, Pigment, (NormalBlend | DirectionNormalBlend)?]
+type Sector = 'scalp' | [centre: number, width: number]
 // Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
 export type Ring = [number, number, number, number?, number?]
 export const mix = (
@@ -50,7 +51,11 @@ export class Surface {
   private indices: number[] = []
   private boneIndices: Map<string, number>
   private color = new Color()
-  private flow: Array<{ ids: Uint32Array; stride: number }> = []
+  private flow: Array<{
+    ids: Uint32Array
+    stride: number
+    sector?: Sector
+  }> = []
   private normalBlends: [number, NormalBlend][] = []
 
   constructor(
@@ -144,8 +149,12 @@ export class Surface {
     return { ids: map, stride }
   }
 
-  lock(columns: number, rows: number, sample: Sample) {
-    this.flow.push(this.grid(columns, rows, sample, false))
+  /** A closed scalp or an overlying lock with centre and width in radians. */
+  lock(columns: number, rows: number, sample: Sample, sector?: Sector) {
+    this.flow.push({
+      ...this.grid(columns, rows, sample, sector === 'scalp'),
+      sector,
+    })
   }
 
   /** Project strand derivatives into the local tangent plane. Retain
@@ -156,9 +165,26 @@ export class Surface {
     const n = new Vector3(),
       p = new Vector3(),
       t = new Vector3()
-    for (const { ids, stride } of this.flow) {
+    const guide = new Float32BufferAttribute(2 * position.count, 2)
+    for (const { ids, stride, sector } of this.flow) {
       for (let k = 0; k < ids.length; k++) {
         const i = ids[k]
+        // Carry the strand's root angle along the whole curve. Interpolate
+        // on the unit circle across the welded seam, fading out at the pole.
+        const column = k % stride
+        const first = k - column
+        const tip = ids[first] === ids[first + stride - 1]
+        // The apex retains the library fallback. At a welded lock tip
+        // only its centre column supplies a tangent.
+        if (tip && (sector === 'scalp' || column !== Math.floor(stride / 2)))
+          continue
+        if (!tip && sector) {
+          const angle =
+            sector === 'scalp'
+              ? (2 * Math.PI * column) / stride
+              : sector[0] + sector[1] * (column / (stride - 1) - 0.5)
+          guide.setXY(i, Math.sin(angle), Math.cos(angle))
+        }
         const before = ids[k - stride] ?? i,
           after = ids[k + stride] ?? i
         n.fromBufferAttribute(normal, i).normalize()
@@ -172,6 +198,7 @@ export class Surface {
       }
     }
     geometry.setAttribute('tangent', tangents)
+    geometry.setAttribute('hairGuide', guide)
   }
 
   /** Close a planar ring. Use a distinct centre UV in each wedge to
