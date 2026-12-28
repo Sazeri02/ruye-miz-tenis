@@ -1,4 +1,4 @@
-import { audience, finish, noise, renderCue } from './synthesis'
+import { audience, finish, noise, renderCue, spliceLoop } from './synthesis'
 
 export type Stereo = [Float32Array, Float32Array]
 export interface Space {
@@ -21,18 +21,25 @@ function* reflection(rate: number, seed: number): Generator<void, Float32Array> 
   let body = 0
   let clarity = 1
   const first = Math.round(0.033 * rate)
+  // Let the first two banks arrive before building up diffuse density.
+  const build = Math.round(0.012 * rate)
   let amplitude = 0.027 * Math.exp(-8 * first / rate) * Math.sqrt(48000 / rate)
   for (let i = first; i < data.length; i++) {
     if ((i & 4095) === 4095) yield
     low += (random() - low) * tone
     body += (low - body) * shade
-    data[i] = (body + (low - body) * clarity) * amplitude
+    data[i] = (body + (low - body) * clarity) * amplitude * Math.min(1, (i - first) / build)
     clarity *= damping
     amplitude *= pole
   }
-  for (const t of [0.014, 0.022, 0.035, 0.051]) {
-    const i = Math.round((t + random() * 0.002) * rate)
-    data[i] += 0.29 * Math.exp(-28 * t)
+  // Keep early arrival times independent of the number of random
+  // samples needed to generate the tail at each device sample rate.
+  const scatter = noise(seed * 23141)
+  for (const t of [0.014, 0.022, 0.042, 0.059]) {
+    const i = Math.round((t + scatter() * 0.0006) * rate)
+    // Leave space for the directional court returns before the diffuse
+    // field takes over. The higher, later reflections remain independent.
+    data[i] += (t < 0.033 ? 0.105 : 0.29) * Math.exp(-28 * t)
   }
   return data
 }
@@ -98,8 +105,7 @@ export function onsetWash(seed: number) {
     data[i] = (seats - bass) * 0.62
   }
   // Crossfade 125 ms of history across the loop seam.
-  for (let i = 0; i < 1000; ++i) data[i] += (1 - i / 1000) * (data[i + data.length - 1000] - data[i])
-  return data.subarray(0, data.length - 1000)
+  return spliceLoop(data, 1000)
 }
 
 // A point can arrive before the full reactions. Model a smaller cluster

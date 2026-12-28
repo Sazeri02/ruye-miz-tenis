@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three'
 import { CourtView } from './view'
+import { sideReturns, type SideReturns } from './reflections'
 import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
 import type { Cue } from './synthesis'
@@ -12,6 +13,7 @@ export interface Sound {
   pan: number
   hard: boolean
   room?: number
+  returns?: SideReturns
   trebleDb?: number
   hardness?: number
   edge?: number
@@ -27,6 +29,7 @@ export function location(p: Vec3, view?: CourtView) {
   const fallback = clamp(p.x / (0.85 + 0.24 * distance), -0.86, 0.86)
   return {
     pan: view?.pan(p, fallback) ?? fallback,
+    returns: sideReturns(p, distance, view?.mic),
     // The diffuse hall return falls off more slowly than the direct path.
     room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
     // A mild off-axis shelf keeps the nearest transients most present.
@@ -145,12 +148,12 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
       if (approach > 0) speed = Math.min(speed, Math.hypot(approach, 0.14 * speed))
     }
   }
-  const { pan, level, room, trebleDb } = location(position, view)
+  const { pan, level, room, returns, trebleDb } = location(position, view)
   const force = Math.sqrt(kind === 'paddle' ? softLimit(speed / 22) : clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
   const x = clamp((speed - 2) / 16, 0, 1)
   const hardness = x * x * (3 - 2 * x)
-  const base = { tick, pan, room, trebleDb, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  const base = { tick, pan, room, returns, trebleDb, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
@@ -298,14 +301,14 @@ export class Court {
       if (!landing) continue
       const { speed, loaded, slip } = landing
       const foot = { x: p.x + landing.lateral, y: 0, z: p.z }
-      const { level, pan, room, trebleDb } = location(foot, this.view)
+      const { level, pan, room, returns, trebleDb } = location(foot, this.view)
       // Keep one logical landing and one scheduling timestamp for a
       // simultaneous plant. Both feet can still occupy different angles.
       const feet: Sound['feet'] = landing.plant ? [
         location({ ...foot, x: p.x - landing.halfWidth }, this.view).pan,
         location({ ...foot, x: p.x + landing.halfWidth }, this.view).pan,
       ] : undefined
-      play({ cue: 'shoe', tick, room, trebleDb, feet, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
+      play({ cue: 'shoe', tick, room, returns, trebleDb, feet, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
         hardness: slip, gain: level * Math.min(0.176, speed * (0.03 + 0.013 * slip)) })
     }
   }
