@@ -39,7 +39,15 @@ export function faceDetails(mesh: BufferGeometry) {
     paint.push(tone * red, tone, tone)
     return base.push(x, y, surface(x, y) + lift) / 3 - 1
   }
-  function ridge(cx: number, cy: number, w: number, h: number, angle: number, tone: number, red = 1) {
+  function ridge(
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    angle: number,
+    tone: number,
+    red = 1,
+  ) {
     const l = vertex(cx - w, cy - angle, 0.013, tone, red)
     const b = vertex(cx, cy - h, 0.015, tone, red)
     const r = vertex(cx + w, cy + angle, 0.013, tone, red)
@@ -53,22 +61,22 @@ export function faceDetails(mesh: BufferGeometry) {
     const cx = sign * 0.19,
       cy = -0.026
     const l = vertex(cx - 0.084, cy, 0.013, 0.73)
-    const bl = vertex(cx - 0.035, cy - 0.017, 0.018, 1.38)
-    const br = vertex(cx + 0.035, cy - 0.017, 0.018, 1.38)
+    const bl = vertex(cx - 0.035, cy - 0.017, 0.018, 1.94)
+    const br = vertex(cx + 0.035, cy - 0.017, 0.018, 1.94)
     const r = vertex(cx + 0.084, cy, 0.013, 0.73)
-    const tr = vertex(cx + 0.033, cy + 0.02, 0.018, 1.16)
-    const tl = vertex(cx - 0.033, cy + 0.02, 0.018, 1.16)
+    const tr = vertex(cx + 0.033, cy + 0.02, 0.018, 1.53)
+    const tl = vertex(cx - 0.033, cy + 0.02, 0.018, 1.53)
     indices.push(l, bl, tl, bl, br, tl, br, tr, tl, br, r, tr)
     const start = base.length / 3
-    for (let i = 0; i < 8; i++) {
-      const angle = ((i + 0.5) * Math.PI) / 4
+    for (let i = 0; i < 6; i++) {
+      const angle = ((i + 0.5) * Math.PI) / 3
       vertex(cx + 0.028 * Math.cos(angle), cy + 0.002 + 0.019 * Math.sin(angle), 0.025, 0.088)
     }
-    for (let i = 1; i < 7; i++) indices.push(start, start + i, start + i + 1)
+    for (let i = 1; i < 5; i++) indices.push(start, start + i, start + i + 1)
   }
   for (const sign of [-1, 1]) {
     eye(sign)
-    ridge(sign * 0.195, 0.045, 0.104, 0.012, sign * 0.006, 0.24)
+    ridge(sign * 0.195, 0.039, 0.098, 0.009, -sign * 0.004, 0.36)
     const x = sign * 0.035
     indices.push(
       vertex(x - 0.017, -0.15, 0.011, 0.46),
@@ -77,6 +85,34 @@ export function faceDetails(mesh: BufferGeometry) {
     )
   }
   ridge(0, -0.269, 0.119, 0.012, 0, 0.34, 1.45)
+  const reliefEnd = base.length / 3
+  // Each ear is a tapered shell. Bury the rim inside the temple and
+  // keep its own lighting normals instead of the cheek approximation.
+  for (const sign of [-1, 1]) {
+    const start = base.length / 3
+    for (const [x, y, z, shade] of [
+      [0.423, 0.037, -0.011, 0.96],
+      [0.425, -0.078, 0.109, 0.79],
+      [0.343, -0.221, 0.034, 0.86],
+      [0.405, -0.097, -0.079, 0.76],
+      [0.535, -0.02, -0.008, 1],
+      [0.516, -0.114, 0.013, 0.9],
+    ]) {
+      base.push(sign * x, y, z)
+      paint.push(shade * 1.05, shade * 0.9, shade * 0.89)
+    }
+    for (const [a, b, c] of [
+      [0, 1, 4],
+      [1, 5, 4],
+      [1, 2, 5],
+      [2, 3, 5],
+      [3, 4, 5],
+      [3, 0, 4],
+    ]) {
+      if (sign > 0) indices.push(start + a, start + b, start + c)
+      else indices.push(start + b, start + a, start + c)
+    }
+  }
   mesh.setIndex(indices)
   mesh.setAttribute('position', new Float32BufferAttribute(base, 3))
   mesh.setAttribute('color', new Float32BufferAttribute(paint, 3))
@@ -86,7 +122,7 @@ export function faceDetails(mesh: BufferGeometry) {
   // Thin relief must inherit the broad skin normal, otherwise its own
   // triangle normals cast a black wedge in the sidelight.
   const normals = mesh.getAttribute('normal')
-  for (let i = position.count; i < base.length / 3; i++) {
+  for (let i = position.count; i < reliefEnd; i++) {
     const x = base[i * 3]!,
       y = base[i * 3 + 1]!
     const dx = 1.25 * x,

@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, type Color, DynamicDrawUsage, Group, MathUtils, Mesh,
   type Object3D, ShaderMaterial, SRGBColorSpace,
 } from 'three'
-import { height, railX } from './ceiling'
+import { bankSpread, height, keyShare, railX } from './ceiling'
 import { bladeContacts } from './blades'
 import { soleContacts } from './soles'
 import { tablePads } from './tablePads'
@@ -23,6 +23,7 @@ export function contactShadows(parent: Group, scene: Object3D = parent, floor?: 
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
   geometry.setIndex(indices)
+  const throwRatio = TABLE.height / (height - TABLE.height)
   const material = new ShaderMaterial({
     uniforms: {
       linearTarget: { value: false },
@@ -30,8 +31,10 @@ export function contactShadows(parent: Group, scene: Object3D = parent, floor?: 
       // dark mats. Estimate that range once from the mounted linear tint.
       floorTransfer: { value: floor ? MathUtils.smoothstep(Math.max(floor.r, floor.g, floor.b), 0.07, 0.20) : 1 },
       halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
-      projection: { value: [height / (height - TABLE.height), railX * TABLE.height / (height - TABLE.height)] },
-      keyShare: { value: 0.65 },
+      projection: { value: [
+        1 + throwRatio, railX * throwRatio, bankSpread.x * throwRatio, bankSpread.z * throwRatio,
+      ] },
+      keyShare: { value: keyShare },
       pads: { value: tablePads(scene) },
       soles: { value: feet.soles },
       solePlanes: { value: feet.solePlanes },
@@ -107,7 +110,7 @@ export function contactShadows(parent: Group, scene: Object3D = parent, floor?: 
         gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
       }`,
     fragmentShader: `
-      uniform vec2 projection;
+      uniform vec4 projection;
       uniform float keyShare;
       uniform vec3 pads;
       uniform vec2 halfTable;
@@ -143,8 +146,8 @@ export function contactShadows(parent: Group, scene: Object3D = parent, floor?: 
           // axes independently, preserving a broad ambient component.
           vec2 slab = halfTable * projection.x;
           vec2 dx = abs(vSurface.x + vec2(projection.y, -projection.y)) - slab.x;
-          vec2 across = 1. - smoothstep(vec2(-.17), vec2(.17), dx);
-          float along = 1. - smoothstep(-.56, .56, abs(vSurface.z) - slab.y);
+          vec2 across = 1. - smoothstep(vec2(-projection.z), vec2(projection.z), dx);
+          float along = 1. - smoothstep(-projection.w, projection.w, abs(vSurface.z) - slab.y);
           float banks = mix(across.y, across.x, keyShare) * along;
           float shade = -vProfile.z * mix(edge, banks, .42);
           // The grain texture darkens the diffuse floor. Block the
@@ -250,7 +253,7 @@ export function contactShadows(parent: Group, scene: Object3D = parent, floor?: 
       hasMap = mapped
       previous[0] = NaN
       // A real depth pass already accounts for the shadow of the key.
-      material.uniforms.keyShare.value = mapped ? 0.38 : 0.65
+      material.uniforms.keyShare.value = mapped ? 0.38 : keyShare
       geometry.setDrawRange(0, indices.length)
       quad(12, 0, 0, TABLE.width / 2 + 0.49, TABLE.length / 2 + 0.75, mapped ? -0.236 : -0.29)
       upload(profile)
