@@ -3,7 +3,9 @@ import { HZ, type Snapshot, type InputCommand, type PlayerState, type Side } fro
 export type Stroke = 'forehand' | 'backhand' | 'serve' | 'chop' | 'block' | 'smash'
 export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow-through' | 'recovery'
 
-// Native returns() retains the first command through 33 simulation steps.
+// Native service_pose() aims at release + 95. The actual collision can
+// fall on a neighbouring tick. returns() retains a command for 33 steps.
+export const tossToStrike = 95
 export const returnSteps = 33
 const receiveHold = 0.022
 
@@ -145,7 +147,12 @@ export class Motion {
   confirm(stroke: Stroke, tick: number) {
     // A service hit on the predicted tick already has the correct clock.
     // A new cue would hold the previous sample and restart the shoulders.
-    if (stroke === 'serve' && this.stroke === stroke && this.impact === tick) return
+    if (stroke === 'serve' && this.stroke === stroke && Math.abs(tick - this.impact) < 0.04 * HZ) {
+      this.#swingImpact = this.impact
+      this.impact = tick
+      this.#confirmed = true
+      return
+    }
     const inSwing = Number.isFinite(this.#swingImpact)
     const committed = inSwing && tick <= this.#transition + returnSteps
     const forecast = stroke === 'forehand' && !inSwing && Math.abs(this.impact - tick) <= HZ * 0.09
@@ -186,7 +193,7 @@ export class Motion {
     if (Number.isFinite(this.#swingImpact)) {
       const ticks = tick - this.#swingImpact
       const age = tick - this.#transition
-      const delayed = (ticks - 12 * ease(age / returnSteps)) / HZ
+      const delayed = (ticks - (this.stroke === 'serve' ? 0 : 12 * ease(age / returnSteps))) / HZ
       const clock = forehand || backhand ? ticks / HZ : delayed
       if (!this.#confirmed) phase = backhand && age > returnSteps ? clock : delayed
       const correction = this.#confirmed ? ease(elapsed / (forehand ? 0.33 : backhand ? 0.19 : 0.075)) : 0
