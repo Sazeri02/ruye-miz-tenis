@@ -24,6 +24,8 @@ export interface UIOptions {
   /** Explicit broadcast labels. Full names remain in the menu and live region. */
   shortNames?: Pair<string>
   bestOf?: number
+  /** Native exhibition pressure calls. Only explicit fixtures show the format badge. */
+  exhibitionBestOf?: number
   target?: number
 }
 
@@ -61,9 +63,10 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const hostAdapter = import.meta.glob('../app/tournamentHost.ts')
   const enabled = options.competition ?? !Object.keys(hostAdapter).length
   const careerDesk = !!ctx.root.querySelector('dialog.tt-career')
+  const originalBestOf = options.bestOf ?? options.exhibitionBestOf
   const score: Score = {
     points: [0, 0], games: [0, 0], server: 0,
-    bestOf: options.bestOf, target: options.target,
+    bestOf: originalBestOf, target: options.target,
   }
   let title = options.eventTitle?.trim()
   function apply(match: Appearance | null) {
@@ -72,7 +75,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       names.splice(0, 2, ...original)
       labels.splice(0, 2, ...(options.shortNames ?? original))
       board.rename()
-      score.bestOf = options.bestOf
+      score.bestOf = originalBestOf
       score.target = options.target
       eventBug.removeAttribute('title')
       eventBug.removeAttribute('aria-label')

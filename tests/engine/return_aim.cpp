@@ -92,7 +92,16 @@ Shot block(int side, double x, double vx, double aim) {
                     assert(std::abs(e.position.z - forecast.centre.z) < 1e-8);
                 } else {
                     assert(forecast.first == paddle::Landing::BelowTable);
-                    assert(e.kind == Kind::floor && std::abs(e.position.x) > ball::halfWidth);
+                    if (e.kind == Kind::floor) {
+                        assert(std::abs(e.position.x) > ball::halfWidth);
+                    } else {
+                        // The umpire now awards a long ball once the entire
+                        // sphere clears the receiving end. The independently
+                        // forecast floor landing must still miss the side.
+                        assert(e.kind == Kind::point && e.side == 1-side);
+                        assert(-feed.sign*feed.state.ball.position.z > ball::halfLength+ball::radius);
+                        assert(std::abs(forecast.centre.x) > ball::halfWidth);
+                    }
                 }
                 shot.x = feed.sign*e.position.x;
                 shot.depth = -feed.sign*e.position.z;

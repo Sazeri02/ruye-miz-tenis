@@ -63,6 +63,7 @@ export async function loadEngine(retry?: number) {
   const load = (ptr: number) => decode(wasm.HEAPF64, ptr)
   return {
     competition: supportsCompetition(features),
+    exhibitionBestOf: wasm._tt_engine_best_of?.(),
     reset(seed: number) {
       try {
         return load(wasm._tt_reset(seed)).state

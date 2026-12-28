@@ -29,6 +29,7 @@ try {
   const display = existsSync('src/ui/score.ts')
     ? await server.ssrLoadModule('/src/ui/score.ts') : null
   const wasm = await init()
+  const exhibitionBestOf = wasm._tt_engine_best_of()
   const history = process.argv.includes('--history') ? scoreHistory(wasm) : null
   let games = 0, points = 0, ticks = 0, extendedGames = 0, decidingGames = 0
   let longest = { seed: -1, ticks: 0 }
@@ -95,6 +96,7 @@ try {
           const { score, games, server, phase } = frame.state
           assert.equal(source, seed)
           assert.equal(time, event.tick)
+          assert.equal(exhibitionBestOf, format)
           assert.equal(game, games[0] + games[1] + 1 - over)
           assert.equal(next, server)
           assert.equal(hand, +(event.kind === 'let'))
@@ -111,7 +113,7 @@ try {
           assert.equal(gamePoint, chance ? leader : 2)
           assert.equal(matchPoint, chance && games[leader] * 2 + 1 === format ? leader : 2)
           if (display) {
-            const state = { points: score, games, server, bestOf: format,
+            const state = { points: score, games, server, bestOf: exhibitionBestOf,
               betweenGames: phase === 'game', winner: final ? event.side : undefined }
             const expected = final ? 'Final' : over ? 'Game over' : tied ? 'Deuce'
               : matchPoint !== 2 ? 'Match point' : gamePoint !== 2 ? 'Game point' : ''

@@ -4,6 +4,7 @@ interface Wasm {
   HEAPF64: Float64Array
   _tt_hz(): number
   _tt_engine_features?(): number
+  _tt_engine_best_of?(): number
   _tt_reset(seed: number): number
   _tt_step(...input: number[]): number
 }
