@@ -34,10 +34,23 @@ export const portraitVertex = /* glsl */ `
       vec2 forehead = (local.xy - vec2(0.0, 0.099)) / vec2(0.055, 0.030);
       vec2 nose = (local.xy - vec2(0.0, 0.043)) / vec2(0.020, 0.044);
       float oil = 1.0 - min(dot(forehead, forehead), dot(nose, nose));
-      vec2 cheek = (vec2(abs(local.x), local.y) - vec2(0.045, 0.036)) / vec2(0.035, 0.024);
+      vec2 profile = vec2(abs(local.x), local.y);
+      vec2 cheek = (profile - vec2(0.045, 0.036)) / vec2(0.035, 0.024);
       float flush = 1.0 - dot(cheek, cheek);
-      faceZones.xy = smoothstep(vec2(0.0), vec2(1.0), vec2(oil, flush))
-                  * smoothstep(0.030, 0.065, local.z);
+      float facing = smoothstep(0.030, 0.065, local.z);
+      faceZones.xy = smoothstep(vec2(0.0), vec2(1.0), vec2(oil, flush)) * facing;
+      #ifdef STUDIO_PROJECTED
+        // Recessed surfaces see less of the gallery. Match the socket,
+        // alar crease and groove under the lower lip on the bind mesh.
+        // They do not overlap the ear, so share its negative cavity mask.
+        if (facing > 0.0) {
+          vec2 orbit = (profile - vec2(0.032, 0.067)) / vec2(0.027, 0.016);
+          vec2 alar = (profile - vec2(0.013, 0.021)) / vec2(0.011, 0.008);
+          vec2 chin = (profile - vec2(0.0, -0.016)) / vec2(0.023, 0.007);
+          vec3 radius = vec3(dot(orbit, orbit), dot(alar, alar), dot(chin, chin));
+          faceZones.z = -facing * dot(vec3(0.53, 0.30, 0.48), 1.0 - smoothstep(0.0, 1.0, radius));
+        }
+      #endif
       // Follow the slanted ear bowl and lobe of the current head.
       // The concha is backed by the skull. Only the projecting rim
       // redistributes the key through the reverse side.

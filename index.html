@@ -1,4 +1,25 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Ruye Miz Tenis</title></head>
-<body style="margin:0;background:#101820;color:white"><main id="app"></main><script type="module" src="/src/app/main.ts"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <link rel="preload" as="script" href="/wasm/studio.mjs" crossorigin>
+  <link rel="preload" as="fetch" href="/wasm/studio.wasm" crossorigin>
+  <link rel="stylesheet" href="/src/app/startup.css">
+  <title>Ruye Miz Tenis</title>
+</head>
+<body style="margin:0;background:#101820;color:white">
+  <main id="app">
+    <section class="tt-startup">
+      <div>
+        <b>Ruye Miz Tenis</b>
+        <h1 aria-live="polite">Loading match…</h1>
+        <noscript>Enable JavaScript to play.</noscript>
+        <a href="">Reload page</a>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src/app/main.ts"></script>
+</body>
+</html>

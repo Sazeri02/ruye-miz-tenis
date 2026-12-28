@@ -150,9 +150,9 @@ describe('time-shifted coverage', () => {
   })
 
   it.each([24, 25, 30, 60, 120])('shows the exact landing before returning to live at %i Hz', fps => {
-    const point = planReplay(0, 561 / HZ, 898 / HZ, 10, 'point')
+    const point = planReplay(0, 561 / HZ, 898 / HZ, 10, 'point', true)
     const last = (Math.ceil(point.duration * fps) - 1) / fps
-    expect(point.at(last)).toEqual({ sourceTime: point.end, shot: 'follow', done: false })
+    expect(point.at(last)).toEqual({ sourceTime: point.end, shot: 'follow', rate: 0, done: false })
     expect(point.at(last - 1 / fps).sourceTime).toBe(point.end)
     expect(point.at(point.duration).done).toBe(true)
     const stroke = planReplay(0, 561 / HZ, 898 / HZ, 10)

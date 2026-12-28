@@ -1,15 +1,16 @@
 import { blazer } from './blazer'
 import { channelLetters, channelLens } from './lettering'
 import { digit, handSkin } from './digit'
-import { galleryHead, gallerySkin } from './gallery'
+import { galleryHead, galleryLegs, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
+import { glazing, grabRail, terraceSection } from './terrace'
 import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
-import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
+import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg } from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -55,6 +56,10 @@ type Shape =
   | 'MIZ'
   | 'RUYE'
   | 'digit'
+  | 'pane'
+  | 'grab'
+  | 'terrace'
+  | 'nosing'
   | 'seat'
   | 'tape'
   | 'screw'
@@ -83,6 +88,13 @@ function makeGeometry(shape: Shape): BufferGeometry {
       return channelLetters(shape)
     case 'digit':
       return digit()
+    case 'pane':
+      return glazing()
+    case 'grab':
+      return grabRail()
+    case 'terrace':
+    case 'nosing':
+      return terraceSection(shape)
     case 'seat':
       return bucketSeat()
     case 'tape':
@@ -108,15 +120,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
     case 'jacket':
       return galleryJacket()
     case 'lap':
-      return profile(
-        [
-          [0.01, 0.21, 0.14, 0.345],
-          [0.398, 0.24, 0.097, 0.32],
-          [0.438, 0.24, 0.297, 0.14],
-          [0.534, 0.204, 0.292, 0.128],
-        ],
-        4,
-      )
+      return galleryLegs()
     case 'block':
       return new BoxGeometry()
     case 'limb':

@@ -2,6 +2,7 @@ import { Box3, Vector3, type Object3D } from 'three'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
+import { highlights } from './highlight'
 import { observeScore } from './score'
 import { adjacentPoses, replayPose } from './pose'
 
@@ -35,13 +36,13 @@ function shotCoverage(clip: ReturnType<ReplayBuffer<Snapshot>['pin']>, first: nu
 }
 
 /** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
-export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, extent: 'stroke' | 'point' = 'stroke') {
+export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, extent: 'stroke' | 'point' = 'stroke', holdLanding = false) {
   if (hit.kind !== 'paddle') return
   const segment = history.segmentAt(hit.tick / HZ, adjacentPoses)
   if (!segment || segment.first >= segment.last || segment.frame.phase !== 'rally' ||
       segment.frame.tick !== hit.tick) return
   const impact = segment.recorded
-  const { closeIn, closeOut, ...plan } = planReplay(segment.first, impact, segment.last, hit.speed, extent)
+  const { closeIn, closeOut, ...plan } = planReplay(segment.first, impact, segment.last, hit.speed, extent, holdLanding)
   const clip = history.pin(plan.start, plan.end)
   const approach = shotCoverage(clip, plan.start, closeIn)
   const follow = shotCoverage(clip, closeOut, plan.end)
@@ -63,7 +64,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
         coverage: edit.shot === 'approach' ? approach : edit.shot === 'follow' ? follow : undefined,
         impact: centre, ball, finish, relativeTime: edit.sourceTime - impact,
       }
-      return { ...sample, state, cue, done: edit.done, ball }
+      return { ...sample, state, cue, rate: edit.rate, done: edit.done, ball }
     },
   }
 }
@@ -71,7 +72,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
 /** Cut to the last recorded blade contact of the completed rally. The
  * outcome remains an authoritative engine event, even for a missed return.
  * Pass the complete event list for the recorded interval. */
-export function createPointReplay(history: ReplayBuffer<Snapshot>, events: readonly StudioEvent[], point: StudioEvent) {
+export function createPointReplay(history: ReplayBuffer<Snapshot>, events: readonly StudioEvent[], point: StudioEvent, holdLanding = true) {
   if (point.kind !== 'point') return
   const decision = history.segmentAt(point.tick / HZ, () => false)?.frame
   if (!decision || decision.tick !== point.tick || decision.phase === 'ready' || decision.phase === 'rally') return
@@ -82,7 +83,7 @@ export function createPointReplay(history: ReplayBuffer<Snapshot>, events: reado
     if (event.kind === 'paddle' && event.tick < point.tick && (!hit || event.tick > hit.tick)) hit = event
   }
   if (!hit || hit.tick / HZ < rally.first - 1e-8) return
-  const clip = createReplay(history, hit, 'point')
+  const clip = createReplay(history, hit, 'point', holdLanding)
   if (clip) return { ...clip, impactTick: hit.tick }
 }
 
@@ -112,6 +113,10 @@ export function createReviewReplay(read: ReadReplay, oldest: number, point: Stud
   }
   if (!events.some(e => e.kind === 'point' && e.tick === point.tick && e.side === point.side)) return
   return createPointReplay(history, events, point)
+}
+
+export function createHighlights(ctx: StudioContext, animation?: CreateModule) {
+  return highlights(ctx, (history, events, point) => createPointReplay(history, events, point, false), animation)
 }
 
 export type ReplayClip = NonNullable<ReturnType<typeof createReplay>>

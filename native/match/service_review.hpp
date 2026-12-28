@@ -3,7 +3,6 @@
 #include "match/review.hpp"
 #include "match/studio.hpp"
 #include <cmath>
-#include <iterator>
 
 namespace tt::match {
 
@@ -36,20 +35,22 @@ std::optional<ServiceEvidence> serviceEvidence(const Replay& r, Tick oldest, Tic
     for (Tick tick = r.begin; tick <= result.contact; ++tick) {
         Snapshot frame{};
         Events contacts{};
-        if (!read(tick, frame, contacts) || frame.tick != tick || contacts.count < 0 ||
-            contacts.count > static_cast<int>(std::size(contacts.items))) return std::nullopt;
-        bool release = false, strike = false;
-        for (int i = 0; i < contacts.count; ++i) {
-            const auto& e = contacts.items[i];
-            if (e.tick != tick) return std::nullopt;
-            if (e.side != server) continue;
-            release |= e.kind == Kind::serve;
-            strike |= e.kind == Kind::paddle;
-        }
-        if (release != (tick == r.begin) || strike != (tick == result.contact))
+        if (!read(tick, frame, contacts) || frame.tick != tick || !rallyFrameMatches(r, frame, contacts))
             return std::nullopt;
-        if (!rallyFrameMatches(r, frame, contacts)) return std::nullopt;
-        if (strike) break;
+        // The toss must be uninterrupted until the server's blade. A
+        // surface reaction after that impact can share the strike tick.
+        const bool release = tick == r.begin;
+        if (tick == result.contact) {
+            if (!contacts.count || contacts.items[0].kind != Kind::paddle ||
+                contacts.items[0].side != server) return std::nullopt;
+            for (int i = 1; i < contacts.count; ++i)
+                if (contacts.items[i].kind == Kind::serve) return std::nullopt;
+            break;
+        }
+        if (release) {
+            if (contacts.count != 1 || contacts.items[0].kind != Kind::serve ||
+                contacts.items[0].side != server) return std::nullopt;
+        } else if (contacts.count) return std::nullopt;
         const auto& p = frame.ball.position;
         const double y = p.y, vy = frame.ball.velocity.y;
         const double end = 1000 * (sign * p.z - 1.39);
