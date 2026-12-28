@@ -1,3 +1,4 @@
+import { barrier, barrierBrace, cabinet, cameraLens, foldedTowel, scoreLens } from './courtside'
 import { blazer } from './blazer'
 import { channelLetters, channelLens } from './lettering'
 import { digit, handSkin } from './digit'
@@ -31,6 +32,8 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
+  | 'casing'
+  | 'terry'
   | 'channel'
   | 'wardrobe'
   | 'binding'
@@ -55,6 +58,12 @@ export type Finish =
 
 type Shape =
   | 'rolls'
+  | 'barrier'
+  | 'brace'
+  | 'cabinet'
+  | 'lens'
+  | 'towel'
+  | 'segment'
   | 'blazer'
   | 'RUYE MIZ'
   | 'MIZ'
@@ -82,6 +91,7 @@ type Shape =
   | 'shirt'
   | 'hair'
   | 'block'
+  | 'open-beam'
   | 'round'
   | 'wire'
   | 'head'
@@ -90,6 +100,18 @@ function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
     case 'rolls':
       return weldedMat()
+    case 'barrier':
+      return barrier()
+    case 'brace':
+      return barrierBrace()
+    case 'cabinet':
+      return cabinet()
+    case 'segment':
+      return scoreLens()
+    case 'towel':
+      return foldedTowel()
+    case 'lens':
+      return cameraLens()
     case 'blazer':
       return blazer()
     case 'RUYE MIZ':
@@ -143,6 +165,14 @@ function makeGeometry(shape: Shape): BufferGeometry {
       return galleryJacket()
     case 'lap':
       return galleryLegs()
+    case 'open-beam': {
+      // Ends are entirely buried in adjoining structural beams.
+      const box = new BoxGeometry()
+      const normal = box.getAttribute('normal')
+      box.clearGroups()
+      box.setIndex(Array.from(box.index!.array).filter(i => normal.getY(i) === 0))
+      return box
+    }
     case 'block':
       return new BoxGeometry()
     case 'limb':
@@ -187,6 +217,8 @@ function makeSurface(finish: Finish) {
       polygonOffsetFactor: 0.5,
       polygonOffsetUnits: 1,
     },
+    terry: { vertexColors: true, roughness: 0.96 },
+    casing: { vertexColors: true, roughness: 0.58, metalness: 0.17 },
     seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     fitting: { vertexColors: true, roughness: 0.32, metalness: 0.59 },

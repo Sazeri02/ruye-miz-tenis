@@ -63,21 +63,26 @@ export function makeCourt(p: Parts, venue: Venue) {
     const pitch = span / count
     for (let i = 0; i < count; i++) {
       const x = (i + 0.5 - count / 2) * pitch
-      p.box(
-        'lacquer',
-        graphite ? 0x161619 : 0x101928,
-        [x, board / 2, -0.058],
-        [pitch - 0.008, board, 0.11],
+      p.solid(
+        'barrier',
+        'casing',
+        graphite ? 0xffe3dc : 0xc1ddff,
+        [x, 0, 0],
+        [pitch - 0.008, board, 1],
         undefined,
         'surrounds',
       )
-      p.box('lacquer', graphite ? 0x16171b : 0x101823, [x, 0.397, -0.003], [pitch - 0.035, 0.67, 0.009])
-      p.box('alloy', 0x384252, [x, 0.737, 0], [pitch - 0.012, 0.012, 0.016])
-      p.box('alloy', 0x243143, [x, 0.078, 0.004], [pitch - 0.035, 0.023, 0.008])
+      // Low locking shoe bridges adjacent bays, behind the signage plane.
+      if (i > 0)
+        p.box('lacquer', 0x475465, [x - pitch / 2, 0.042, 0.012], [0.117, 0.036, 0.008])
       if (side === 1 && Math.abs(x) < pitch) {
         // The umpire plinth hides the inner half of these two bays.
         // Move the monogram away from the plinth and omit obscured type.
         emblem(p, x + Math.sign(x) * 0.22, 0.009, accent)
+      } else if (side === 3 && Math.abs(x) < pitch) {
+        // The reverse camera sees this pair through the gap between the
+        // towel stations. Keep whole words on either side of the joint.
+        nameplate(p, x < 0 ? 'RUYE' : 'MIZ', x < 0 ? -0.423 : 0.313, 0.387, 0.009, 0.17)
       } else if (i % 2 === 0) {
         emblem(p, x - 0.575, 0.009, accent)
         nameplate(p, 'RUYE', x + 0.289, 0.386, 0.009, 0.225)
@@ -91,10 +96,8 @@ export function makeCourt(p: Parts, venue: Venue) {
             [0.334, 0.024, 0.016],
           )
       }
-      for (const s of [-1, 1]) {
-        p.span('alloy', 0x253445, [x + s * 0.68, 0.58, -0.09], [x + s * 0.68, 0.01, -0.395], 0.035)
-        p.box('vinyl', 0x151621, [x + s * 0.68, 0.006, -0.225], [0.072, 0.035, 0.41])
-      }
+      for (const s of [-1, 1])
+        p.solid('brace', 'casing', 0xffffff, [x + s * 0.68, 0, 0], [1, 1, 1], undefined, 'board-braces')
     }
   })
 }

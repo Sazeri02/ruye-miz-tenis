@@ -30,7 +30,7 @@ export function createModule(
     Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
     venue,
   )
-  const { head, arms: signals } = makeProduction(parts)
+  const { head, arms: signals } = makeProduction(parts, venue)
   const root = parts.build()
   applyTableCoating(scene, root.getObjectByName('table-fields'))
   filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)

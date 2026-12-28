@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { type InstancedMesh, Matrix4, Vector3 } from 'three'
 import { TABLE } from '../../src/contracts'
 import type { LOD, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { Snapshot, StudioModule } from '../../src/contracts'
@@ -266,6 +266,11 @@ export function ribbonCoverage(scene: Scene, camera: PerspectiveCamera, renderer
   renderer.setSize(width, height, false)
   const data = new Uint8Array(4 * width * height)
   const rail = new Vector3()
+  const digits = scene.getObjectByName('score-digits') as InstancedMesh
+  const matrix = new Matrix4()
+  const stroke = new Vector3()
+  let strokes = 0,
+    weakestStroke = 255
   let sampled = 0,
     visible = 0,
     worst = 255
@@ -276,6 +281,25 @@ export function ribbonCoverage(scene: Scene, camera: PerspectiveCamera, renderer
     camera.updateMatrixWorld()
     renderer.render(scene, camera)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    // Also inspect the six lit segments in each zero on the physical
+    // scoreboard. A correct mask can still disappear behind its backing
+    // when the bevel projects to less than one multisample.
+    for (const first of [7, 21]) {
+      for (let j = first; j < first + 6; j++) {
+        digits.getMatrixAt(j, matrix)
+        stroke.setFromMatrixPosition(matrix).project(camera)
+        const x = Math.floor(((stroke.x + 1) * width) / 2)
+        const y = Math.floor(((stroke.y + 1) * height) / 2)
+        let peak = 0
+        for (let v = y - 1; v <= y + 1; v++)
+          for (let u = x - 1; u <= x + 1; u++) {
+            const i = 4 * (v * width + u)
+            peak = Math.max(peak, (data[i] + data[i + 1] + data[i + 2]) / 3)
+          }
+        weakestStroke = Math.min(weakestStroke, peak)
+        strokes++
+      }
+    }
     for (const sign of [-1, 1])
       for (let j = 0; j < 96; j++) {
         rail.set(-4.275, 0.781, sign * (0.72 + j * 0.05)).project(camera)
@@ -292,7 +316,7 @@ export function ribbonCoverage(scene: Scene, camera: PerspectiveCamera, renderer
         if (peak > 80) visible++
       }
   }
-  return { sampled, visible, worst }
+  return { sampled, visible, worst, strokes, weakestStroke }
 }
 
 // At compact resolution the far line is narrower than one pixel. Move the

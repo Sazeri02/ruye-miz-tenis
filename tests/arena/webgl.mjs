@@ -61,6 +61,8 @@ try {
         assert.equal(result.sampled, 576)
         assert.equal(result.visible, 576)
         assert.ok(result.worst > 80)
+        assert.equal(result.strokes, 36)
+        assert.ok(result.weakestStroke > 80)
       } else if (shot === 'thread') {
         assert.deepEqual(result, [
           [1, 1120],

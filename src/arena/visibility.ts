@@ -163,6 +163,10 @@ const distributed = new Set([
   'vinyl-block',
   'aisle-rails',
   ...fitted,
+  'surrounds',
+  'board-braces',
+  'camera-lenses',
+  'folded-towels',
 ])
 
 // Three invokes LOD.update with the actual camera before projecting children.

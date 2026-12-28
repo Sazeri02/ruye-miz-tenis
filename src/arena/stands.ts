@@ -126,7 +126,7 @@ function balustrade(p: Parts, span: number, side: number, venue: Venue) {
       const x = start + i * pitch
       // Share the mullion at each joint. Only the end banks own the corners.
       if (side % 2 === 0 || Math.abs(x) < corner - 0.001) {
-        p.box('alloy', steel, [x, rake + 0.44, front], [0.034, 1.11, 0.043])
+        p.solid('open-beam', 'alloy', steel, [x, rake + 0.44, front], [0.034, 1.11, 0.043])
         p.box('alloy', edge, [x, rake - 0.072, front - 0.021], [0.074, 0.129, 0.092])
       }
       if (i < panels)
@@ -245,7 +245,7 @@ export function makeStands(p: Parts, venue: Venue) {
     for (const height of [9.55, 10.45]) p.box('alloy', steel, [0, height, z], [28, 0.13, 0.13])
     for (let i = -10; i < 10; i++) {
       const y = i % 2 === 0 ? 9.55 : 10.45
-      p.span('alloy', steel, [i * 1.4, y, z], [(i + 1) * 1.4, 20 - y, z], 0.068)
+      p.span('alloy', steel, [i * 1.4, y, z], [(i + 1) * 1.4, 20 - y, z], 0.068, 0.068, 'open-beam')
     }
   }
 }
