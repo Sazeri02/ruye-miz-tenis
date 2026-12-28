@@ -1,12 +1,6 @@
 import { HZ, type InputCommand, type Snapshot, type StudioEvent } from '../contracts'
+import { EngineLoadError, loadEngineAssets } from './engineAssets'
 
-interface Wasm {
-  HEAPF64: Float64Array
-  _tt_hz(): number
-  _tt_engine_features?(): number
-  _tt_reset(seed: number): number
-  _tt_step(...input: number[]): number
-}
 const phases = ['ready', 'rally', 'point', 'game', 'match'] as const
 const kinds = ['paddle', 'table', 'net', 'floor', 'serve', 'point', 'let', 'game', 'match'] as const
 
@@ -64,15 +58,18 @@ export function supportsCompetition(features = 0) {
     (features & matchFeatures) === matchFeatures
 }
 
-export async function loadEngine() {
-  const url = new URL(import.meta.env.BASE_URL + 'wasm/studio.mjs', document.baseURI)
-  const { default: init } = await import(/* @vite-ignore */ url.href)
-  const wasm: Wasm = await init()
-  if (wasm._tt_hz() !== HZ) throw Error('Engine timestep mismatch')
+export async function loadEngine(retry?: number) {
+  const { wasm, features } = await loadEngineAssets(retry)
   const load = (ptr: number) => decode(wasm.HEAPF64, ptr)
   return {
-    competition: supportsCompetition(wasm._tt_engine_features?.()),
-    reset: (seed: number) => load(wasm._tt_reset(seed)).state,
+    competition: supportsCompetition(features),
+    reset(seed: number) {
+      try {
+        return load(wasm._tt_reset(seed)).state
+      } catch (cause) {
+        throw new EngineLoadError('incompatible', 'Invalid engine reset packet', cause)
+      }
+    },
     step: (c: InputCommand) => load(wasm._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ,
       c.power, c.spin, +c.swing, +c.serve))
   }
