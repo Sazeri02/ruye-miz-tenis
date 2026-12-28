@@ -54,10 +54,10 @@ private:
     detail::Flight flight{};
     InputCommand output{}, servicePlan{};
     Profile ability{};
-    std::uint32_t rng{}, lastTick{};
+    std::uint32_t rng{}, lastTick{}, coastTicks{};
     int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
     float load{}, learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
-    float laneX{}, plannedDepth{}, lastSide{}, repetition{}, spread{};
+    float laneX{}, plannedDepth{}, lastSide{}, repetition{}, spread{}, previousX{};
     Stroke shot{};
     Style gameStyle{};
     Phase phase = Phase::match;

@@ -16,11 +16,12 @@ run_case() {
         diff -u "build/ai/$name.log" "build/ai/$name.wasm.log"
     fi
 }
-for fixture in rallies bounce timing service dropouts patterns symmetry tactics; do run_case "$fixture"; done
+for fixture in rallies bounce timing service dropouts patterns symmetry tactics anticipation; do run_case "$fixture"; done
 if [[ ${INTEGRATION:-0} == 1 ]]; then
     run_case cadence "$dep/biomech/src/locomotion.cpp"
     run_case wide "$dep/biomech/src/locomotion.cpp"
     run_case footwork "$dep/biomech/src/locomotion.cpp"
+    run_case recovery "$dep/biomech/src/locomotion.cpp"
     run_case games "$dep/biomech/src/locomotion.cpp" "$dep/ball/src/ball.cpp"
 fi
 if [[ ${ENGINE:-0} == 1 ]]; then
