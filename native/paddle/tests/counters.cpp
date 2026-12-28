@@ -1,4 +1,5 @@
 #include "paddle/paddle.hpp"
+#include "centre.hpp"
 #include "ball/flight.hpp"
 #include <algorithm>
 #include <cmath>
@@ -12,12 +13,15 @@ int main() {
     using namespace tt::ball;
     int errors=0, cases=0, limited=0, reversed=0, retained=0;
     double peakSpin=0, peakImpulse=0, peakMirror=0;
+    enum class Trial { BackAnti, FrontFixed, FrontMatch };
     for (double tilt : {-.35,-.12,0.,.15,.42})
     for (double closing : {.05,.25,1.,3.,7.,12.})
     for (double cut : {-5.,-1.,0.,2.,5.})
     for (double brush : {-8.,-1.,0.,1.,8.})
     for (double top : {-650.,-180.,0.,180.,650.})
-    for (bool front : {false,true}) {
+    for (Trial profile : {Trial::BackAnti,Trial::FrontFixed,Trial::FrontMatch}) {
+        const bool front=profile!=Trial::BackAnti;
+        const bool match=profile==Trial::FrontMatch;
         double previous=0;
         for (double side : {-1.,1.}) {
             ++cases;
@@ -33,15 +37,18 @@ int main() {
             const BallState incoming{a.paddle+n*.026-relative*.002,
                                      up*cut-n*closing,{-top*side,0,0}};
             paddle::Equipment e;
+            if (profile==Trial::FrontFixed) e.front=paddle::inverted;
             e.back=paddle::antiSpin;
             const auto material=front ? e.front : e.back;
             const auto hit=paddle::sweep(incoming,a,b,Dt,e);
             const auto face=front ? paddle::Surface::Front : paddle::Surface::Back;
             if(!hit.hit || hit.surface!=face || hit.faceWeight!=1) { ++errors; continue; }
 
-            const double jn=(1+material.restitution)*mass*closing;
+            const double outgoing=match ? centre::rebound(closing) : closing*material.restitution;
+            const double jn=mass*(closing+outgoing);
             const double slip=cut-brush-radius*top;
-            const double stick=-mass*material.grip*slip/2.5;
+            const double gain=match ? centre::gain(closing,slip) : material.grip;
+            const double stick=-mass*gain*slip/2.5;
             const double limit=material.friction*jn;
             const double jt=std::clamp(stick,-limit,limit);
             const double expected=1.5*jt/(mass*radius)-top;
@@ -58,7 +65,7 @@ int main() {
             previous=result;
             const double rebound=dot(hit.outgoing.velocity-hit.surfaceVelocity,n);
             const double tangent=dot(hit.impulse,up);
-            if(std::abs(rebound-closing*material.restitution)>1e-10 ||
+            if(std::abs(rebound-outgoing)>1e-10 ||
                std::abs(tangent-jt)>1e-12 || tangent*slip>1e-12 ||
                std::abs(tangent)>limit+1e-12) ++errors;
         }

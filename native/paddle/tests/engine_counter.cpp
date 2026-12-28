@@ -1,6 +1,7 @@
 #include "engine/engine.hpp"
 #include "ball/ball.hpp"
 #include "paddle/paddle.hpp"
+#include "centre.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -42,10 +43,11 @@ int main() {
             events.items[0].side!=player || b.ball.velocity.z*s>=0) {
             ++errors; continue;
         }
-        const double expected=mass*(1+paddle::inverted.restitution)*std::abs(at.velocity.z);
+        const double closing=std::abs(at.velocity.z);
+        const double expected=mass*(closing+centre::rebound(closing));
         const double slip=at.velocity.y-s*radius*at.spin.x-brush;
-        const double limit=paddle::inverted.friction*expected;
-        const double jt=std::clamp(-mass*slip/2.5,-limit,limit);
+        const double limit=paddle::matchInverted.friction*expected;
+        const double jt=std::clamp(-mass*centre::gain(closing,slip)*slip/2.5,-limit,limit);
         BallState out=at;
         out.velocity=out.velocity+Vec3{0,jt,-s*expected}*(1/mass);
         out.spin.x-=s*1.5*jt/(mass*radius);

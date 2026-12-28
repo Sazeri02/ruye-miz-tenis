@@ -1,6 +1,129 @@
 import { it, expect } from 'vitest'
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
+import { HZ } from '../../src/contracts'
 import { fixture } from './fixture'
+import { serveVariant } from './serve'
+
+it.each([1, 4, 8])('lifts vertically, clears and recovers on both sides at a %i tick cadence', (stride) => {
+  for (const side of [0, 1] as const) {
+    const { animation, state, frame } = fixture()
+    const rig = animation.rigs[side]
+    const sign = side ? -1 : 1
+    const position = { x: -0.16 * sign, y: 1.02, z: 1.62 * sign }
+    state.server = side
+    state.phase = 'ready'
+    state.ball.position = { ...position }
+    frame(0)
+    const palm = rig.leftArm.end
+    const start = palm.getWorldPosition(new Vector3())
+    const wrist = new Vector3()
+    const previous = start.clone()
+    const velocity = new Vector3()
+    const lastVelocity = new Vector3()
+    let peak = 0
+    for (let age = 0; age <= 208; age += stride) {
+      const tick = 8 + age
+      state.tick = tick
+      state.phase = 'rally'
+      if (age === 0 || age === 96) {
+        const kind = age ? 'paddle' : 'serve'
+        animation.event!({ tick, kind, side, position, speed: age ? 6 : 2.2 }, state)
+      }
+      frame(tick)
+      palm.getWorldPosition(wrist)
+      velocity.subVectors(wrist, previous).multiplyScalar(HZ / stride)
+      peak = Math.max(peak, velocity.distanceTo(lastVelocity) * HZ / stride)
+      previous.copy(wrist)
+      lastVelocity.copy(velocity)
+      if (age === 8) {
+        const normal = new Vector3(1, 0, 0).applyQuaternion(palm.getWorldQuaternion(new Quaternion()))
+        expect(normal.y).toBeGreaterThan(0.99)
+        expect(wrist.y - start.y).toBeGreaterThan(0.015)
+        expect(Math.hypot(wrist.x - start.x, wrist.z - start.z)).toBeLessThan(0.001)
+      }
+      if (age === 48) expect(sign * (position.x - wrist.x)).toBeGreaterThan(0.24)
+      if (age === 96) {
+        expect(rig.motion.stage).toBe('contact')
+        expect(wrist.y).toBeLessThan(1.05)
+        expect(sign * (wrist.z - position.z)).toBeGreaterThan(0.12)
+        expect(rig.hips.position.y).toBeLessThan(0.71)
+      }
+      if (age === 120) {
+        expect(rig.motion.stage).toBe('follow-through')
+        expect(rig.hips.position.y).toBeLessThan(0.76)
+      }
+    }
+    expect(peak).toBeLessThan(65)
+    expect(rig.motion.stage).toBe('ready')
+    expect(rig.hips.position.y).toBeGreaterThan(0.8)
+  }
+})
+
+it('presents the ball again after a let without chasing the old trajectory', () => {
+  const { animation, state, frame } = fixture()
+  state.server = 1
+  state.phase = 'point'
+  state.ball.position = { x: 0.25, y: 0.78, z: -0.5 }
+  animation.event!({ kind: 'let', tick: 0, side: 1, position: state.ball.position, speed: 0 }, state)
+  for (let i = 0; i < HZ; i += 4) frame(i)
+  const hand = animation.rigs[1].leftArm.end
+  const before = hand.getWorldPosition(new Vector3())
+  state.phase = 'ready'
+  state.ball.position = { x: 0.16, y: 1.02, z: -1.62 }
+  frame(HZ)
+  expect(before.distanceTo(new Vector3(0.16, 0.976, -1.688))).toBeLessThan(1e-6)
+  expect(hand.getWorldPosition(new Vector3()).distanceTo(before)).toBeLessThan(1e-6)
+})
+
+it.each([0, 1] as const)('loads the server over planted feet without folding the open wrist, side %i', (side) => {
+  const { animation, state, frame } = fixture()
+  const server = animation.rigs[side]
+  const receiver = animation.rigs[1 - side]
+  const sign = side ? -1 : 1
+  state.server = side
+  state.phase = 'ready'
+  state.ball.position = { x: -0.16 * sign, y: 1.02, z: 1.62 * sign }
+  frame(0)
+  const pos = new Vector3()
+  const height = receiver.head.getWorldPosition(pos).y
+  expect(server.head.getWorldPosition(pos).y).toBeLessThan(height - 0.09)
+  expect(server.hips.position.x).toBeGreaterThan(0.03)
+  for (const leg of [server.leftLeg, server.rightLeg])
+    expect(leg.end.getWorldPosition(pos).y).toBeCloseTo(0.083, 6)
+  // Close to the end line, the native ball can be only 130 mm ahead of
+  // the feet. Keep the forearm directed along the flat fingers (-Z).
+  for (const depth of [2, 1.67]) {
+    state.players[side].position.z = sign * depth
+    state.players[side].paddle.z = sign * (depth - 0.35)
+    state.ball.position.z = sign * Math.max(1.54, depth - 0.38)
+    frame(state.tick + 120)
+    const arm = server.leftArm.solve
+    const forearm = pos.subVectors(arm.end, arm.hinge).normalize()
+    expect(-forearm.z).toBeGreaterThan(0.88)
+    expect(server.gripError).toBeLessThan(1e-6)
+  }
+})
+
+it('waits for the native release while the server is still stepping into position', () => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[0]
+  state.phase = 'ready'
+  state.ball.position = { x: -0.16, y: 1.02, z: 1.62 }
+  frame(0)
+  // A latched serve can spend longer than the entire toss in Ready.
+  for (let tick = 1; tick <= 140; tick++) {
+    animation.input!(serveVariant(40, tick), state)
+    frame(tick)
+    expect(rig.motion.stage).toBe('ready')
+    expect(rig.motion.toss).toBe(0)
+  }
+  state.phase = 'rally'
+  state.tick = 141
+  animation.event!({ tick: 141, kind: 'serve', side: 0, position: state.ball.position, speed: 2.2 }, state)
+  frame(141)
+  expect(rig.motion.stage).toBe('anticipation')
+  expect(rig.motion.impact).toBe(236)
+})
 
 it.each([0, 1] as const)(
   'clears a rising service ball without reaching above the toss, server %i',
@@ -44,6 +167,26 @@ it.each([1, 4, 8])('keeps turning through an on-time serve at %i ticks per frame
   expect(motion.stage).toBe('contact')
   expect(before - motion.yaw).toBeGreaterThan(0.019 * stride)
   expect(pelvis - motion.pelvis).toBeGreaterThan(0.005 * stride)
+})
+
+it.each([95, 97])('retimes the serve without pausing the torso on paddle tick %i', (tick) => {
+  const { animation, state, frame } = fixture()
+  const { motion } = animation.rigs[0]
+  const hit = { side: 0, position: state.ball.position, speed: 3 } as const
+  state.tick = 1
+  animation.event!({ ...hit, tick: 1, kind: 'serve' }, state)
+  for (let i = 1; i <= tick - 2; i++) frame(i)
+  const start = motion.yaw
+  frame(tick - 1)
+  const before = motion.yaw
+  state.tick = tick
+  animation.event!({ ...hit, tick, kind: 'paddle' }, state)
+  frame(tick)
+  expect(motion.stage).toBe('contact')
+  expect(motion.impact).toBe(tick)
+  expect(before - motion.yaw).toBeCloseTo(start - before, 3)
+  frame(tick + 5)
+  expect(motion.stage).toBe('follow-through')
 })
 
 it.each([0, 1] as const)('lets the guide arm fold after the service grip retracts, side %i', (side) => {

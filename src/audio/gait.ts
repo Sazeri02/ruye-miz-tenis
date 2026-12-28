@@ -33,7 +33,13 @@ export class Gait {
   // Native snapshots expose the root, but no foot transform. Follow
   // changes in the target stance rather than claiming a precise IK pose.
   private stance(vx: number, vz: number, dt: number, braking: boolean, airborne: boolean) {
-    if (braking && Math.abs(this.vx) >= 2.15 && Math.abs(vx) < 2.15) this.brace = 0.2
+    // Mirror the native shuffle-to-crossover plant using measured motion.
+    const ax = (vx - this.vx) / dt
+    if (braking && Math.abs(vx) < 2.15 && this.vx * ax < 0) {
+      const incoming = Math.min(1, Math.max(0, (Math.abs(this.vx) - 1.35) / 0.8))
+      const force = Math.min(1, Math.max(0, (Math.abs(ax) / 14 - 0.4) / 0.4))
+      this.brace = Math.max(this.brace, Math.round(48 * incoming * force) / HZ)
+    }
     if (this.tick <= this.splitUntil || (!braking && Math.abs(vx) > 0.65)) this.brace = 0
     const az = (vz - this.vz) / dt
     if (this.tick <= this.splitUntil) this.depthBrace = 0

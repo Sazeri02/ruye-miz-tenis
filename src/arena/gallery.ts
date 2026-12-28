@@ -30,11 +30,11 @@ export function galleryHead() {
       [-0.222, -0.076, 0.435],
     ],
     [
-      [0, 0.254, 0.452],
-      [0.443, 0.222, 0.133],
+      [0, 0.254, 0.397],
+      [0.388, 0.222, 0.12],
       [0.272, 0.216, -0.305],
       [-0.272, 0.216, -0.305],
-      [-0.443, 0.222, 0.133],
+      [-0.388, 0.222, 0.12],
     ],
   ] as const
   let last = 0
@@ -103,4 +103,33 @@ export function gallerySkin() {
       )
   }
   return skin
+}
+
+// Two bent legs instead of one solid lap. The ends are buried in the
+// tread and shirt. Keep the same 24 triangles and a single instance.
+export function galleryLegs() {
+  const xyz: number[] = [],
+    faces: number[] = []
+  for (const sign of [-1, 1]) {
+    // At the knee the forward face curves up into the top of the thigh.
+    const start = xyz.length / 3
+    for (const [x, width, y, z, backY, backZ] of [
+      [0.128, 0.059, -0.002, 0.467, -0.002, 0.226],
+      [0.117, 0.073, 0.525, 0.387, 0.39, 0.242],
+      [0.095, 0.079, 0.532, -0.025, 0.407, -0.045],
+    ] as const) {
+      const mid = sign * x
+      xyz.push(mid + width, y, z, mid, backY, backZ, mid - width, y, z)
+    }
+    for (let i = 0; i < 6; i++) {
+      const j = start + i,
+        k = i % 3 === 2 ? j - 2 : j + 1
+      faces.push(j, k, j + 3, k, k + 3, j + 3)
+    }
+  }
+  const mesh = new BufferGeometry()
+  mesh.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  mesh.setIndex(faces)
+  mesh.computeVertexNormals()
+  return mesh
 }

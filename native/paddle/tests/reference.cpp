@@ -81,6 +81,9 @@ Result simulate(paddle::Rubber rubber) {
 
 int main() {
     const auto original = simulate(paddle::inverted);
+    const auto match = simulate(paddle::matchInverted);
+    std::printf("match profile, assumed signs: %.3f m/s, %.1f rpm (differences %+.3f, %+.1f)\n",
+                match.speed,match.spin,match.speed-outSpeed,match.spin-outSpin/rpm);
     auto testRubber = paddle::inverted;
     testRubber.tangentialReturn = .47;
     testRubber.lossSpeed = 8.8;
@@ -91,7 +94,8 @@ int main() {
     e.front = testRubber;
     const auto halfEnergy = paddle::sweep({{0,0,.05},{0,0,-8.8}}, {}, {},Dt,e);
     const double ratio = halfEnergy.outgoing.velocity.z/(8.8*e.front.restitution);
-    return directions() || std::abs(candidate.speed-outSpeed)>.02 ||
+    return directions() || !(match.speed>0 && std::isfinite(match.spin)) ||
+           std::abs(candidate.speed-outSpeed)>.02 ||
            std::abs(candidate.spin-outSpin/rpm)>650 ||
            std::abs(ratio*ratio-.5)>1e-10;
 }

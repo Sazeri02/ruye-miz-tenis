@@ -150,9 +150,9 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
   30000,
 )
 
-it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
-  'keeps the serving arm clear and trunk speed bounded across 81 prescribed services',
-  async () => {
+it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([0, 50, 90])(
+  'keeps the serving arm clear and trunk speed bounded across 81 prescribed services after %i approach ticks',
+  async (approach) => {
     const { decode } = await bridge['../../src/app/engine.ts']()
     const url = pathToFileURL('dist/wasm/studio.mjs').href
     const { default: init } = await import(/* @vite-ignore */ url)
@@ -161,6 +161,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     const chest = new Vector3(), previous = new Vector3(), hip = new Vector3()
     const axis = new Vector3(), point = new Vector3(), elbow = new Vector3(), hand = new Vector3()
     const shoulder = new Vector3(), guide = new Vector3(), inverse = new Quaternion()
+    const wrist = new Vector3(), lastWrist = new Vector3(), lastVelocity = new Vector3()
+    let peakAcceleration = 0
     let sleeve = Infinity
     let minGap = Infinity, maxSpeed = 0, maxGrip = 0, contacts = 0
     for (let id = 0; id < 81; id++) {
@@ -168,22 +170,41 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
       const rig = animation.rigs[0]
       let { state } = packet(wasm._tt_reset(0))
       animation.frame!(state, 0, 0)
+      // At the end line the native ball is much closer to the feet.
+      // Replay the approach before applying the same 81 command trains.
+      for (let i = 0; i < approach; i++) {
+        state = packet(wasm._tt_step(0, -1, 0, 0, 0, 0, 0, 0)).state
+        animation.frame!(state, 1 / HZ, 0)
+      }
+      let release = Infinity
       rig.chest.getWorldPosition(previous)
-      for (let tick = 1; tick <= 165; tick++) {
+      // An overrun delays release. Sample through the latest contact
+      // (release + 96) and 420 ms of recovery. Bound a missing event.
+      for (let tick = 1; tick <= 330 && state.tick < release + 198; tick++) {
         const c = serveVariant(id, tick)
         animation.input!(c, state)
         const step = packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, 0, +c.serve))
         state = step.state
         for (const e of step.events) {
+          if (e.kind === 'serve') release = e.tick
           if (e.kind === 'paddle' && e.side === 0) contacts++
           animation.event!(e, state)
         }
         animation.frame!(state, 1 / HZ, 0)
+        if (state.tick < release) expect(rig.motion.stage).toBe('ready')
         rig.chest.getWorldPosition(chest)
         maxSpeed = Math.max(maxSpeed, chest.distanceTo(previous) * HZ)
         previous.copy(chest)
         rig.rightArm.end.getWorldPosition(hand)
         maxGrip = Math.max(maxGrip, hand.distanceTo(rig.gripTarget))
+        rig.leftArm.end.getWorldPosition(wrist)
+        if (state.tick > release) {
+          point.subVectors(wrist, lastWrist).multiplyScalar(HZ)
+          if (state.tick > release + 1)
+            peakAcceleration = Math.max(peakAcceleration, point.distanceTo(lastVelocity) * HZ)
+          lastVelocity.copy(point)
+        }
+        lastWrist.copy(wrist)
         const player = state.players[0]
         inverse.copy(player.rotation).invert()
         rig.leftArm.top.getWorldPosition(shoulder).sub(player.paddle).applyQuaternion(inverse)
@@ -201,9 +222,12 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
           minGap = Math.min(minGap, point.addScaledVector(axis, -axis.dot(point)).length())
         }
       }
+      expect(state.tick).toBe(release + 198)
+      expect(rig.motion.stage).toBe('ready')
       animation.dispose!()
     }
-    console.info({ minGap, maxSpeed, maxGrip, contacts, sleeve })
+    console.info({ approach, minGap, maxSpeed, maxGrip, contacts, sleeve, peakAcceleration })
+    expect(peakAcceleration).toBeLessThan(65)
     expect(sleeve).toBeGreaterThan(0.085)
     expect(contacts).toBe(81)
     expect(maxGrip).toBeLessThan(1e-5)

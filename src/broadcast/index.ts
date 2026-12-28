@@ -2,6 +2,7 @@ import { Box3, Vector3, type Object3D } from 'three'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
+import { highlights } from './highlight'
 import { observeScore } from './score'
 import { adjacentPoses, replayPose } from './pose'
 
@@ -59,7 +60,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
         coverage: edit.shot === 'approach' ? approach : edit.shot === 'follow' ? follow : undefined,
         impact: centre, ball, finish, relativeTime: edit.sourceTime - impact,
       }
-      return { ...sample, state, cue, done: edit.done, ball }
+      return { ...sample, state, cue, rate: edit.rate, done: edit.done, ball }
     },
   }
 }
@@ -108,6 +109,10 @@ export function createReviewReplay(read: ReadReplay, oldest: number, point: Stud
   }
   if (!events.some(e => e.kind === 'point' && e.tick === point.tick && e.side === point.side)) return
   return createPointReplay(history, events, point)
+}
+
+export function createHighlights(ctx: StudioContext, animation?: CreateModule) {
+  return highlights(ctx, createPointReplay, animation)
 }
 
 export type ReplayClip = NonNullable<ReturnType<typeof createReplay>>
