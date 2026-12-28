@@ -1,4 +1,4 @@
-import { height, railX } from './ceiling'
+import { height, keyShadow, keyShare, railX } from './ceiling'
 import { Group, MathUtils, Mesh, CircleGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from 'three'
 import { TABLE, type Snapshot } from '../contracts'
 
@@ -52,7 +52,7 @@ export function ballOcclusion(root: Group) {
         float cosine = inversesqrt(1. + q * pow(contactZone.z / centreHeight, 2.));
         float weight = cosine * cosine * cosine * (1. - smoothstep(.49, 1., q));
         vec3 toBall = vec3(-radius * contactZone.z, centreHeight);
-        float direct = keyGain * bank(key, toBall) + .54 * bank(fill, toBall);
+        float direct = keyGain * bank(key, toBall) + ${((1 - keyShare) / keyShare).toFixed(5)} * bank(fill, toBall);
         float depth = contactZone.w * (weight + direct * .68 * (1. - smoothstep(.64, 1., q)));
         // The optics pass blends radiance before tone mapping and output
         // transfer. Match the direct path on the red midtone of the sheet.
@@ -64,7 +64,7 @@ export function ballOcclusion(root: Group) {
   contact.name = 'Ball on rubber'
   contact.visible = false
   contact.onBeforeRender = renderer => {
-    material.uniforms.keyGain.value = renderer.shadowMap.enabled ? 0.7 : 1
+    material.uniforms.keyGain.value = renderer.shadowMap.enabled ? 1 - keyShadow : 1
     const target = renderer.getRenderTarget()
     material.uniforms.linear.value = !!target && target.texture.colorSpace !== SRGBColorSpace
   }

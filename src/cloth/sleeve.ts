@@ -1,6 +1,4 @@
-import { SkinnedMesh, type Mesh, type Vector3 } from 'three'
-
-export type Arms = { left: Vector3, right: Vector3 }
+import { SkinnedMesh, type Mesh } from 'three'
 
 /** Identify sleeve panels from the authored skin weights, independent of
  * vertex order, UV islands and the number of radial segments. */

@@ -2,6 +2,8 @@
   --ice: #e9f3fc;
   --ink: #081628;
   --signal: #c3f75a;
+  --near: #51c6ff;
+  --far: #ff8860;
   --line: #34465c;
   --inset-x: max(3.5%, 12px, env(safe-area-inset-left), env(safe-area-inset-right));
   --inset-y: max(4%, 12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
@@ -26,68 +28,133 @@
   white-space: nowrap;
 }
 .tt-board {
+  --pressure: #ffdd89;
+  --score-columns: minmax(0, 1fr) 1.45em minmax(1.95em, auto) minmax(2.65em, auto);
   position: absolute;
   left: var(--inset-x);
   bottom: var(--inset-y);
   width: min(17em, calc(100% - 2 * var(--inset-x)));
-  box-shadow: 0 .4em 1.7em #01091b55;
+  font-variant-numeric: lining-nums tabular-nums;
+  box-shadow: 0 .2em .7em #01091b55;
 }
 .tt-display {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.5em minmax(2em, auto) minmax(2.5em, auto);
+  grid-template-columns: var(--score-columns);
   overflow: hidden;
-  border-radius: .28em;
+  border-radius: .16em;
 }
 .tt-heading, .tt-row {
   display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  background: #081628f5;
+  background: #081628f7;
 }
 .tt-heading {
-  grid-column: 1 / -1;
-  grid-template-columns: auto 1fr;
-  padding: .42em 1em;
-  background: #1e354d;
+  padding-block: .42em;
+  background: #203b56;
   text-transform: uppercase;
-  letter-spacing: .12em;
+  letter-spacing: .07em;
   font-weight: 750;
   font-size: .72em;
+  /* Keep the critical serve and call in frame with wider system fonts. */
+  font-size-adjust: ch-width .56;
+  white-space: nowrap;
 }
-.tt-stakes { color: var(--signal); text-align: right; }
+.tt-context {
+  grid-column: 1 / 3;
+  container-type: inline-size;
+  display: flex;
+  justify-content: space-between;
+  gap: .45em;
+  padding-inline: 1em .8em;
+}
+.tt-column { color: #c7d9ea; text-align: center; letter-spacing: .035em; }
+.tt-stakes:empty, .tt-cue:empty { display: none; }
+.tt-cue { color: var(--signal); letter-spacing: .015em; text-transform: none; }
+.tt-stakes { color: var(--signal); }
+/* Give the stakes both numeric columns without growing into the court. */
+.tt-context:has(.tt-stakes:not(:empty)) { grid-column: 1 / -1; }
+.tt-context:has(.tt-stakes:not(:empty)) ~ .tt-column { display: none; }
+.tt-context:has(.tt-stakes:not(:empty)) .tt-cue { color: var(--ice); }
+.tt-context:has(.tt-cue:not(:empty) + .tt-stakes:not(:empty)) {
+  letter-spacing: .025em;
+  padding-inline: .65em;
+}
 .tt-row {
-  --side: #51c6ff;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
+  --side: var(--near);
+  grid-template-rows: 2.28em;
   border-left: .26em solid var(--side);
 }
-.tt-row + .tt-row { --side: #ff8860; border-top: 1px solid var(--line); }
+.tt-row + .tt-row { --side: var(--far); border-top: 1px solid var(--line); }
 .tt-name {
-  font-weight: 680;
-  padding-inline: .72em .2em;
+  font-weight: 650;
+  padding-inline: .62em .2em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tt-serve { justify-self: center; }
 .tt-serving .tt-serve {
-  width: .56em;
-  height: .56em;
-  justify-self: center;
+  width: .68em;
+  height: .68em;
   border-radius: 50%;
   background: var(--signal);
+  box-shadow: 0 0 0 .14em #c3f75a22;
   outline: 1px solid transparent;
 }
-.tt-games, .tt-points {
-  padding-inline: .28em;
-  text-align: center;
-  line-height: 2.28em;
-  background: #1e354d;
-  font-weight: 680;
+.tt-winner .tt-serve {
+  width: .45em;
+  height: .85em;
+  border: solid var(--signal);
+  border-width: 0 .18em .18em 0;
+  transform: translateY(-.08em) rotate(45deg);
 }
-.tt-points { font-size: 1.2em; line-height: 1.9em; color: var(--ink); background: var(--ice); }
+.tt-games, .tt-points {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  padding-inline: .18em;
+  line-height: 1;
+  background: #193149;
+  font-weight: 700;
+}
+.tt-points {
+  font-size: 1.42em;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  color: var(--ink);
+  background: var(--ice);
+}
+.tt-at-point .tt-points { position: relative; background: var(--pressure); }
+/* A notch identifies the player with the opportunity independently of hue. */
+.tt-at-point .tt-points::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  width: .28em;
+  height: .56em;
+  background: var(--pressure);
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+.tt-display:has(.tt-at-point) .tt-stakes { color: var(--pressure); }
 .tt-winner .tt-points { background: var(--signal); }
+@media (forced-colors: active) {
+  .tt-serving .tt-serve, .tt-at-point .tt-points::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .tt-display { outline: 1px solid CanvasText; }
+}
 @media (max-width: 640px), (max-height: 480px) {
   .tt-board { font-size: 13px; width: min(15em, calc(100% - 2 * var(--inset-x))); }
   .tt-heading { font-size: 10px; letter-spacing: .06em; }
+  .tt-context:has(.tt-cue:not(:empty)) .tt-game-long { display: none; }
+}
+/* Spell out the game when the prompt leaves space beside the score columns. */
+@container (min-width: 21.5ch) {
+  .tt-context:has(.tt-cue:not(:empty) + .tt-stakes:empty) .tt-game-long { display: inline; }
 }
 .tt-flash {
   position: absolute;
@@ -96,14 +163,33 @@
   transform: translateX(-50%);
   max-width: calc(100% - 2 * var(--inset-x));
   width: max-content;
-  padding: .6em 1.25em;
+  padding: .42em .95em;
   background: var(--ink);
   color: var(--ice);
-  border-bottom: .16em solid var(--signal);
-  box-shadow: 0 .4em 1em #0003;
-  text-align: center;
+  border-left: .25em solid var(--signal);
+  border-radius: .18em;
+  box-shadow: 0 .25em .9em #01091b44;
   font-weight: 700;
-  overflow-wrap: anywhere;
+}
+.tt-flash.tt-near { border-color: var(--near); }
+.tt-flash.tt-far { border-color: var(--far); }
+.tt-call { display: flex; white-space: pre; }
+.tt-call bdi, .tt-shots {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tt-shots {
+  font-size: .84em;
+  font-weight: 550;
+  color: #c7daea;
+  margin-top: .1em;
+}
+.tt-shots:empty { display: none; }
+.tt-contrast .tt-shots { color: var(--ice); }
+.tt-contrast .tt-flash { outline: 2px solid var(--ice); }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .tt-hud:not(.tt-contrast) .tt-flash { opacity: var(--tt-fade, 1); }
 }
 /* Leave both the net and the near edge clear on shallow landscape displays. */
 @media (max-height: 430px) and (orientation: landscape) {
@@ -111,7 +197,9 @@
   .tt-flash { top: auto; bottom: var(--inset-y); padding-block: .4em; }
 }
 @supports not (grid-template-columns: subgrid) {
-  .tt-row { grid-template-columns: minmax(0, 1fr) 1.5em 2em 2.5em; }
+  .tt-row { grid-template-columns: var(--score-columns); }
+  .tt-context { grid-column: 1 / -1; }
+  .tt-column { display: none; }
 }
 .tt-hud button, .tt-menu {
   pointer-events: auto;
@@ -146,6 +234,16 @@
   border: 0;
   border-block: 2px solid currentColor;
   background: linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;
+}
+/* Soften only the event label and idle menu during a rally. Scores, service,
+   keyboard focus and game or match point stay at full contrast. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .tt-hud:not(.tt-contrast) :is(.tt-event, .tt-open) { transition: opacity .2s ease-out; }
+  .tt-rally:not(.tt-contrast) :is(.tt-event, .tt-open:not(:hover, :focus-visible)) { opacity: .84; }
+}
+@media (forced-colors: active) {
+  .tt-serving .tt-serve { outline: 2px solid CanvasText; }
+  .tt-points { outline: 1px solid CanvasText; outline-offset: -1px; }
 }
 .tt-menu {
   background: linear-gradient(155deg, #294b7159, transparent 48%), var(--ink);
@@ -289,19 +387,19 @@
   text-align: left;
 }
 .tt-switch[aria-checked=true] > :last-child { color: var(--signal); }
-.tt-quiet .tt-point { display: none; }
+.tt-quiet .tt-point, .tt-quiet .tt-shots { display: none; }
 .tt-contrast { --ink: #000; --ice: #fff; --signal: #fff358; --line: #95a8b9; }
 .tt-contrast :is(.tt-heading, .tt-games, .tt-row, .tt-open) { background: #000; }
 .tt-contrast :is(.tt-display, .tt-open, .tt-menu) { outline: 2px solid white; }
 .tt-contrast .tt-serving .tt-serve { width: .78em; height: .78em; }
 .tt-large .tt-board { font-size: 1.25em; }
-@media (orientation: portrait) {
-  .tt-board { top: var(--inset-y); bottom: auto; width: min(16em, calc(100% - 2 * var(--inset-x) - 56px)); }
-  .tt-flash { top: calc(var(--inset-y) + 7.25em); }
-}
 @media (max-width: 640px), (max-height: 480px) {
   .tt-large .tt-board { font-size: 17px; }
   .tt-large .tt-heading { font-size: 12px; }
+}
+/* Keep both the keyboard prompt and the full call on narrow portrait screens. */
+@media (max-width: 300px) and (orientation: portrait) {
+  .tt-large .tt-heading { font-size: 11px; }
 }
 @media (max-height: 350px) and (orientation: landscape) {
   .tt-large .tt-board { font-size: 15px; }
@@ -327,10 +425,17 @@
     padding-inline: .75em;
   }
 }
-.tt-stakes:empty, .tt-cue:empty { display: none; }
-.tt-cue { color: var(--signal); text-align: right; letter-spacing: .04em; }
+.tt-hint:empty { display: none; }
+.tt-hint { color: var(--signal); text-align: right; letter-spacing: .025em; }
+.tt-context:has(.tt-hint:not(:empty)) { grid-column: 1 / -1; }
+.tt-context:has(.tt-hint:not(:empty)) ~ .tt-column { display: none; }
+/* Keep the event heading available to assistive technology on compact courts. */
 .tt-event {
-  display: none;
+  display: flex;
+  margin: 0;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
   position: absolute;
   left: var(--inset-x);
   top: var(--inset-y);
@@ -357,20 +462,70 @@
   letter-spacing: -.035em;
 }
 @media (min-width: 620px) and (min-height: 360px) and (orientation: landscape) and (not (any-pointer: coarse)) {
-  .tt-event { display: flex; }
+  .tt-event { width: auto; height: auto; clip-path: none; }
   .tt-board { top: auto; bottom: var(--inset-y); }
   .tt-flash { top: var(--inset-y); bottom: auto; max-width: 32%; left: 54%; }
 }
 @media (max-height: 430px) {
-  .tt-games { line-height: 2.1em; }
-  .tt-points { line-height: 1.75em; }
+  .tt-row { grid-template-rows: 2.1em; }
   .tt-large .tt-board { top: var(--inset-y); bottom: auto; }
-  .tt-large .tt-event { display: none; }
+  .tt-large .tt-event { width: 1px; height: 1px; clip-path: inset(50%); }
 }
 /* Keep the sideline camera's footwork visible above the score at broadcast SD. */
 @media (min-width: 620px) and (min-height: 360px) and (max-height: 430px) and (orientation: landscape) and (not (any-pointer: coarse)) {
   .tt-hud:not(.tt-large) .tt-board { font-size: 12px; bottom: max(10px, env(safe-area-inset-bottom)); }
   .tt-heading { padding-block: .32em; }
+}
+/* The large score and title cannot share the top row at broadcast SD. */
+@media (max-height: 430px) and (orientation: landscape) and (not (any-pointer: coarse)) {
+  .tt-large .tt-flash { top: auto; bottom: var(--inset-y); }
+}
+/* Use the actual score and menu widths. A fixed reservation clipped point
+   details on small touch screens and overlapped the large score on tablets. */
+@media (orientation: portrait), (any-pointer: coarse) {
+  .tt-hud {
+    display: grid;
+    padding-inline: var(--inset-x);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--inset-y) auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .tt-hud .tt-board, .tt-hud .tt-flash {
+    position: static;
+    inset: auto;
+    transform: none;
+    grid-column: 1;
+  }
+  .tt-hud .tt-board { grid-row: 2; width: min(16em, calc(100% - 56px)); }
+  .tt-hud .tt-flash { grid-row: 3; margin-top: 10px; max-width: 100%; }
+}
+/* On short, narrow courts, put the title below the table during the break. */
+@media (max-height: 510px) and (max-width: 539px) and
+       ((orientation: portrait) or (any-pointer: coarse)) {
+  .tt-hud .tt-flash {
+    position: absolute;
+    inset: auto auto var(--inset-y) 50%;
+    transform: translateX(-50%);
+    grid-area: auto;
+    max-width: calc(100% - 2 * var(--inset-x));
+    margin: 0;
+  }
+}
+@media (any-pointer: coarse) and (orientation: landscape) and (min-width: 540px) {
+  .tt-hud { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; }
+  .tt-hud .tt-board { width: 17em; }
+  .tt-hud .tt-flash {
+    grid-area: 2 / 2;
+    margin-top: 0;
+    justify-self: end;
+    font-size: .92em;
+    padding-inline: .75em;
+  }
+  .tt-hud .tt-open { position: static; grid-area: 2 / 3; }
+}
+@media (any-pointer: coarse) and (orientation: landscape) and (min-width: 540px) and
+       ((max-width: 640px) or (max-height: 480px)) {
+  .tt-hud .tt-board { width: 15em; }
 }
 .tt-gesture { grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); }
 .tt-menu .tt-longest { margin-top: .6em; color: var(--signal); font-weight: 700; }
@@ -402,9 +557,9 @@
   .tt-games-report { margin-bottom: .15em; }
   .tt-result-row { padding-block: .28em; }
 }
-/* At SD the round identifies a fixture more clearly than a clipped event name. */
+/* At SD keep the event or round legible. The format still informs match points. */
 @media (max-width: 880px) {
-  .tt-circuit .tt-format { display: none; }
+  .tt-event .tt-format { display: none; }
 }
 .tt-fixture {
   padding: .7em .9em;
@@ -443,18 +598,10 @@
 .tt-fixture .tt-sets span { color: var(--ice); font-weight: 700; }
 .tt-fixture b { color: var(--signal); }
 .tt-progress { width: 100%; accent-color: var(--signal); }
-/* On a critical serve, keep both instructions on the same baseline. */
-.tt-heading:has(.tt-stakes:not(:empty) + .tt-cue:not(:empty)) {
-  grid-template-columns: auto auto;
-  justify-content: space-between;
-  gap: .45em;
-  padding-inline: .8em;
-}
-.tt-heading:has(.tt-stakes:not(:empty) + .tt-cue:not(:empty)) .tt-game { display: none; }
-.tt-stakes:not(:empty) + .tt-cue:not(:empty) {
-  order: -1;
-  color: var(--ice);
-  text-align: left;
+/* Keep the competition, career and statistics actions in view at SD. */
+@media (max-height: 650px) {
+  .tt-menu:is([data-page=match], [data-page=careerMatch]) .tt-actions { gap: .4em; }
+  .tt-menu:is([data-page=match], [data-page=careerMatch]) .tt-body { margin-block: .65em; }
 }
 .tt-hints { display: none; }
 .tt-home .tt-hints {

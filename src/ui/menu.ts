@@ -3,6 +3,7 @@ import type { CareerFeed } from './career'
 import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
+import { replayControls, type Review } from './replay'
 import { preferences } from './preferences'
 import { menuPads, neighbor, type Direction } from './navigation'
 import { element, label } from './board'
@@ -28,7 +29,7 @@ function homeButton(icon: MenuIcon, text: string, action: () => void, primary = 
 }
 
 export function createMenu(
-  hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
+  hud: HTMLElement, names: Pair<string>, actions: MatchActions & { review?: Review }, stats: MatchStatistics,
   shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed, tap = false,
 ) {
   const prefs = preferences(hud)
@@ -91,8 +92,9 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' | 'replay' = 'match'
   let statsIndex = 0
+  let replayIndex = 0
   let lastColumn = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -112,6 +114,17 @@ export function createMenu(
     if (!stats.hasPoints) return
     statsIndex = buttons.length
     buttons.push(homeButton('stats', 'Match stats', () => review(), primary))
+    const replay = actions.review
+    const clip = replay?.prepare()
+    if (!replay || !clip || !actions.setPaused) return
+    replayIndex = buttons.length
+    buttons.push(button('Replay last point', () => {
+      page = 'replay'
+      // The result modal normally leaves the completed match clock running.
+      if (!paused) actions.setPaused?.(true)
+      const { content, buttons } = replayControls(replay, clip, shortNames, button, back)
+      screen('Point replay', content, buttons)
+    }))
   }
 
   function review(offset = 0) {
@@ -535,9 +548,15 @@ export function createMenu(
     ])
   }
 
+  function stopReplay() {
+    actions.review?.stop()
+    if (!paused) actions.setPaused?.(false)
+  }
+
   function close() {
     if (!dialog.open) return
     if (page === 'circuit') { request++; season?.cancel() }
+    if (page === 'replay') stopReplay()
     dialog.close()
     if (paused) actions.setPaused?.(false)
     paused = false
@@ -555,6 +574,7 @@ export function createMenu(
     }
     else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
+    else if (page === 'replay') { stopReplay(); home(replayIndex) }
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
@@ -569,7 +589,7 @@ export function createMenu(
   }
 
   function move(direction: Direction | 'first' | 'last', linear = false) {
-    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-actions button'))
+    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-review input, .tt-actions button'))
     const i = items.findIndex(item => item === document.activeElement)
     if (i < 0 || direction === 'first' || direction === 'last') {
       lastColumn = 0
@@ -597,6 +617,10 @@ export function createMenu(
     // A stroke must not select a result or change the next menu's input hints.
     if (!key || transition || (!dialog.open && key !== 'toggle')) return
     dialog.classList.add('tt-pad')
+    if (page === 'replay' && dialog.open) {
+      if (key === 'toggle') return back()
+      if (key === 'left' || key === 'right') return actions.review?.step(key === 'left' ? -1 : 1)
+    }
     if (key === 'toggle') return toggle()
     if (key === 'back') back()
     if (key === 'select' && document.activeElement instanceof HTMLButtonElement &&
@@ -614,7 +638,11 @@ export function createMenu(
       if (!event.repeat) dialog.open ? back() : toggle()
       return
     }
-    // A held Enter can otherwise activate the first action on the next page.
+    if (page === 'replay' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault()
+      actions.review?.step(event.key === 'ArrowLeft' ? -1 : 1)
+      return
+    }
     if (event.key === 'Enter' && event.repeat) event.preventDefault()
     if (event.target instanceof HTMLInputElement &&
         ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return

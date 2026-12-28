@@ -33,7 +33,10 @@ export function attachCareer(ctx: StudioContext, career: Career, actions: Action
       eventTitle: match.event.name + ' · ' + match.round,
       bestOf: match.bestOf, round: match.round, competition: false,
       // Never let a career result open an untracked exhibition rematch.
-      actions: { setPaused: actions.setPaused }
+      actions: {
+        setPaused: actions.setPaused,
+        ...('review' in actions ? { review: actions.review } : {}),
+      }
     })
     hud?.dispose?.()
     hud = next
