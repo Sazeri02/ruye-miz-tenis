@@ -7,8 +7,15 @@ namespace tt::match {
 
 std::optional<Placement> placementAt(Vec3 centre) noexcept {
     if (!std::isfinite(centre.x) || !std::isfinite(centre.y) || !std::isfinite(centre.z) ||
-        centre.y <= 0.76 || std::abs(centre.x) > 0.782501 || std::abs(centre.z) > 1.390001)
+        centre.y <= 0.76)
         return std::nullopt;
+    // The closest point on the top must be within one ball radius.
+    // Independent axis limits admit impossible hits outside a corner.
+    constexpr double reach = 0.02 + 1e-6; // includes solver separation
+    const auto dx = std::max(0., std::abs(centre.x) - .7625);
+    const auto dy = centre.y - .76;
+    const auto dz = std::max(0., std::abs(centre.z) - 1.37);
+    if (dx*dx + dy*dy + dz*dz > reach*reach) return std::nullopt;
     const double right = centre.z >= 0 ? -centre.x : centre.x;
     return Placement{
         static_cast<std::int16_t>(std::round(std::clamp(right, -0.7625, 0.7625) * 1000)),
@@ -116,8 +123,9 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
                 event.toss = *service;
             } else if (candidate.phase() != Phase::Playable && candidate.live()
                        && candidate.nextHitter() == event.player) {
-                // The paddle event reports a contact point, not the centre.
-                // Leave a radius of uncertainty around the table boundaries.
+                // Raw paddle events report a contact point. Leave a
+                // radius of uncertainty unless the engine supplies the
+                // measured centre and its flight classification.
                 constexpr double radius = 0.02;
                 const double endZ = event.player == candidate.score().nearEnd
                     ? position.z : -position.z;
@@ -125,7 +133,7 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
                     std::abs(position.x) <= 0.7625 - radius &&
                     std::abs(endZ) <= 1.37 - radius;
                 if (endZ > 1.37 + radius) event.action = Action::Out;
-                else if (above || preBounce == Flight::TowardsSurface)
+                else if (above || preBounce == Flight::AboveSurface || preBounce == Flight::TowardsSurface)
                     event.action = Action::Obstruction;
                 else if (preBounce == Flight::AwayFromSurface)
                     event.action = Action::Out;

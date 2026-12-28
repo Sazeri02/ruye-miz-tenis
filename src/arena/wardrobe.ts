@@ -16,7 +16,7 @@ export function spectatorCloth() {
       garment = position;
       vec3 seed = fract(instanceMatrix[3].xyz * vec3(0.137,0.183,0.199));
       seed += dot(seed,seed.yzx+17.81);
-      cut = vec2(floor(6.0*fract((seed.x+seed.y)*seed.z)),fract(seed.x*seed.y));
+      cut = vec2(floor(8.0*fract((seed.x+seed.y)*seed.z)),fract(seed.x*seed.y));
     `,
       )
     shader.fragmentShader =
@@ -32,7 +32,7 @@ export function spectatorCloth() {
       float y = garment.y;
       vec2 aa = clamp(fwidth(garment.xy),vec2(0.002),vec2(0.095));
       float front = smoothstep(0.09,0.27,garment.z);
-      float vneck = float(style == 2.0 || style == 4.0);
+      float vneck = float(style == 2.0 || style == 4.0 || style == 6.0);
       float neck = y - mix(1.94*x*x+0.37,0.81*x+0.287,vneck);
       float span = clamp(fwidth(neck)*0.63,0.002,0.09);
       float piping = 1.0-smoothstep(0.014-span,0.014+span,abs(neck+0.028));
@@ -57,6 +57,19 @@ export function spectatorCloth() {
         float edge = 1.0-smoothstep(0.029-aa.x,0.029+aa.x,abs(x-0.215));
         fabric *= 1.0-0.57*raglan;
         fabric = mix(fabric,trim,edge*front*0.54);
+      } else if(style == 6.0) {
+        // Open warm-up jacket. The inner tee and facing follow the
+        // garment through the shoulder turn, even on a camera cut.
+        float opening = x - 0.104 - 0.052*y - 0.31*max(0.0,y-0.18);
+        float inside = 1.0-smoothstep(-aa.x,aa.x,opening);
+        float facing = 1.0-smoothstep(0.027-aa.x,0.027+aa.x,abs(opening));
+        fabric = mix(fabric,trim,inside*front);
+        fabric *= 1.0-0.54*facing*front;
+      } else if(style == 7.0) {
+        // Broad ribbing survives reduction to the broadcast framing.
+        float chest = 1.0-smoothstep(0.13-aa.y,0.13+aa.y,abs(y-0.061));
+        fabric *= 1.0-0.47*chest;
+        fabric = mix(fabric,trim,band*0.38);
       }
       float seam = 1.0-smoothstep(0.012-aa.x,0.012+aa.x,abs(x+0.58*y-0.49));
       fabric *= 1.0-0.21*seam;

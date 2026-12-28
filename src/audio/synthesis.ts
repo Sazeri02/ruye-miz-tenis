@@ -69,9 +69,13 @@ function impact(out: Float32Array, random: () => number, racket: boolean, hard: 
   mode(out, shell, 0.0039, hard ? 0.52 : 0.31);
   mode(out, shell * 1.47, 0.0022, hard ? 0.33 : 0.17, 0.0002);
   mode(out, shell * 1.84, 0.0014, 0.18);
-  burst(out, random, 0, hard ? 0.0024 : 0.0019, hard ? 0.84 : 0.54, 0.28);
-  burst(out, random, 0.00091 + angle * 0.00024, 0.0022, hard ? 0.53 : 0.29, 0.32);
-  burst(out, random, 0.0028, 0.003, 0.18, 0.19);
+  // A firmer compression concentrates the shell noise nearer first touch.
+  // Give each pulse its own stream as burst consumes a variable number
+  // of samples. Sharing one would decorrelate the two velocity layers.
+  const pulse = () => noise(random() * 0x7fffffff);
+  burst(out, pulse(), 0, hard ? 0.0012 : 0.0019, hard ? 1.04 : 0.54, 0.28);
+  burst(out, pulse(), 0.00091 + angle * 0.00024, 0.0016, hard ? 0.56 : 0.29, 0.32);
+  burst(out, pulse(), 0.0028, 0.002, 0.15, 0.19);
 }
 
 // A band of noise for rubbing tread and groups of spectators. Compensate

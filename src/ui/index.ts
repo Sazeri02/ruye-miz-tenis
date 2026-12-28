@@ -1,3 +1,5 @@
+import { openingHint } from './assist'
+import { createAnnouncement } from './announcement'
 import { serveFeedback } from './serve'
 import { careerFeed } from './career'
 import { circuit, type Appearance } from './circuit'
@@ -22,6 +24,8 @@ export interface UIOptions {
   /** Explicit broadcast labels. Full names remain in the menu and live region. */
   shortNames?: Pair<string>
   bestOf?: number
+  /** Native exhibition pressure calls. Only explicit fixtures show the format badge. */
+  exhibitionBestOf?: number
   target?: number
 }
 
@@ -31,8 +35,9 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const labels: [string, string] = [...(options.shortNames ?? names)]
   const hud = element('div', 'tt-hud')
   const board = createBoard(names, labels)
-  const eventBug = element('div', 'tt-event')
+  const eventBug = element('h1', 'tt-event')
   const mark = element('span', 'tt-mark', 'RMT')
+  mark.setAttribute('role', 'img')
   mark.setAttribute('aria-label', 'Ruye Miz Tenis')
   const eventTitle = element('bdi', '', options.eventTitle?.trim() || 'Singles')
   // Some hosts send the tournament's combined event and round as a single title.
@@ -47,11 +52,9 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const format = element('span', 'tt-format', options.bestOf ? 'Best of ' + options.bestOf : '')
   format.hidden = !options.bestOf
   eventBug.append(format)
-  const flash = element('div', 'tt-flash')
-  flash.setAttribute('role', 'status')
-  flash.hidden = true
+  const announcement = createAnnouncement(names)
   board.board.hidden = true
-  hud.append(element('style', '', css), eventBug, board.board, flash)
+  hud.append(element('style', '', css), eventBug, board.board, announcement.node)
   ctx.root.append(hud)
   const stats = new MatchStatistics()
   const actions = options.actions ?? {}
@@ -60,9 +63,10 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const hostAdapter = import.meta.glob('../app/tournamentHost.ts')
   const enabled = options.competition ?? !Object.keys(hostAdapter).length
   const careerDesk = !!ctx.root.querySelector('dialog.tt-career')
+  const originalBestOf = options.bestOf ?? options.exhibitionBestOf
   const score: Score = {
     points: [0, 0], games: [0, 0], server: 0,
-    bestOf: options.bestOf, target: options.target,
+    bestOf: originalBestOf, target: options.target,
   }
   let title = options.eventTitle?.trim()
   function apply(match: Appearance | null) {
@@ -71,7 +75,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       names.splice(0, 2, ...original)
       labels.splice(0, 2, ...(options.shortNames ?? original))
       board.rename()
-      score.bestOf = options.bestOf
+      score.bestOf = originalBestOf
       score.target = options.target
       eventBug.removeAttribute('title')
       eventBug.removeAttribute('aria-label')
@@ -101,28 +105,32 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false
-  let remaining = 0
+  let triedReturn = false
+  let hint: ReturnType<typeof openingHint>
   let winner: Side | undefined
   let previousTick = -1
 
   return {
     input(command, state) {
       // Run after controls. The UI must never consume or rewrite a serve.
+      if (state.phase === 'rally' && (command.swing || command.power > 0)) triedReturn = true
       charging = state.phase === 'ready' && command.power > 0 && !command.serve
     },
     event(event, state) {
-      stats.observe(event, state.score)
+      const opening = event.kind === 'point' && !stats.hasPoints
+      const summary = stats.observe(event, state.score)
+      if (opening && summary && event.side === 1 && state.phase === 'point' && !triedReturn) {
+        hint = openingHint(ctx.root, feedback.tap, coarse.matches, menu.controller)
+      }
       if (event.kind === 'match') winner = event.side
-      if (event.kind !== 'let' && event.kind !== 'point' && event.kind !== 'game') return
-      flash.classList.toggle('tt-point', event.kind === 'point')
-      remaining = event.kind === 'game' ? 2.4 : 1.4
-      label(flash, event.kind === 'let' ? 'Let · Serve again' :
-        (event.kind === 'point' ? 'Point' : 'Game') + ' · ' + names[event.side])
-      flash.hidden = false
+      announcement.announce(event, state.phase, summary)
     },
     frame(state, dt) {
       const reset = state.tick < previousTick
-      if (reset) remaining = 0
+      if (reset) {
+        charging = false
+        triedReturn = false
+      }
       previousTick = state.tick
       stats.clock(state.tick)
       if (state.phase !== 'match') winner = undefined
@@ -141,18 +149,12 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       const serve = charging ? 'Release' : retry ? 'Serve again' :
         coarse.matches ? (feedback.tap ? 'Tap Serve' : 'Your serve') :
         menu.controller ? 'Serve · RB' : 'Serve · Space'
-      board.prompt(canServe ? serve : '')
+      announcement.update(state, winner, dt, reset)
+      if (state.phase !== 'point' || announcement.node.hidden) hint = undefined
+      board.prompt(canServe ? serve : '', hint && !hud.classList.contains('tt-quiet') ? hint : undefined)
 
       if (board.board.hidden) board.board.hidden = false
-      if (winner !== undefined) {
-        remaining = 0
-        if (flash.classList.contains('tt-point')) flash.classList.remove('tt-point')
-        label(flash, names[winner] + ' wins')
-        if (flash.hidden) flash.hidden = false
-      } else {
-        remaining = state.phase === 'rally' ? 0 : Math.max(0, remaining - dt)
-        if (!remaining && !flash.hidden) flash.hidden = true
-      }
+      hud.classList.toggle('tt-rally', state.phase === 'rally')
     },
     dispose() {
       career?.dispose()

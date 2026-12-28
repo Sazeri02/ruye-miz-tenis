@@ -164,6 +164,34 @@ void service_pose(const Components& c, Snapshot& s) {
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }
 
+constexpr int swingTicks = 33;
+
+// Lateral component of the commanded blade quaternion. Aim and intercept
+// both use world X. Keep the committed intercept even if the player moves
+// or the ball changes course. Blend distances and gains are gameplay tuning.
+double return_yaw(const Components::Stroke& stroke, double nearTable) {
+    const double x = stroke.target.x, aim = stroke.command.aimX;
+    constexpr double centre = .16; // metres, same central lane as service
+    constexpr double wide = 2*ball::halfWidth/3;
+    constexpr double turn = .11;
+    if (std::abs(x) <= centre) return turn*aim;
+
+    const auto ease = [](double u) { return u*u*(3 - 2*u); };
+    const double weight = ease(std::min(1., (std::abs(x) - centre)/(wide - centre)));
+    // Less room to turn outward, more to play across the table. Soften
+    // the transition at neutral. The slope stays at least .2 even at
+    // full deflection. Shorten the cross-court turn on an extended reach.
+    const double crossGain = .50 - .08*nearTable;
+    const double bias = .16 + crossGain*std::sqrt(aim*aim + .20*.20);
+    const double wideAim = (.20 + crossGain)*aim - std::copysign(bias, x);
+    const double yaw = turn*(aim + weight*(wideAim - aim));
+
+    // Ease the wider wrist movement over six ticks in and ten out.
+    // Hold through tick 18. The normal pose filter still acts every tick.
+    const double phase = std::min({1., stroke.age/6., (swingTicks + 1 - stroke.age)/10.});
+    return yaw*(1 - weight*(1 - ease(phase)));
+}
+
 // A swing chooses a reachable target once. There is no homing after
 // commitment. The solver can miss a late, early or out-of-reach attempt.
 void returns(Components& c, Snapshot& s) {
@@ -250,8 +278,8 @@ void returns(Components& c, Snapshot& s) {
             pitch += drive*(std::min(.075, .053*fall) - closing)
                    + push*std::clamp(.048*(fall - 1.26), 0., .055);
             pitch += slice*std::clamp(.015 + .083*fall - .024*pickup, 0., .215);
-            yaw = .11*shot.aimX;
-            if (++stroke.age > 33) stroke = {};
+            yaw = return_yaw(stroke, nearTable);
+            if (++stroke.age > swingTicks) stroke = {};
         }
 #ifdef TT_ENGINE_MOVEMENT
         target = biomech::reach(c.motion[side], player, side, target).closest;
@@ -283,6 +311,20 @@ void returns(Components& c, Snapshot& s) {
     }
 }
 
+constexpr double endClearance = ball::halfLength + ball::radius;
+
+// ITTF 2.5.8. A rising ball above the court can still be obstructed.
+// Outside the footprint, project the incoming velocity onto the
+// direction to the nearest point on the playing surface.
+match::Flight approach(Vec3 p, Vec3 v) {
+    if (p.y > ball::tableY && std::abs(p.x) <= ball::halfWidth && std::abs(p.z) <= ball::halfLength)
+        return match::Flight::AboveSurface;
+    const double closing = (std::clamp(p.x, -ball::halfWidth, ball::halfWidth)-p.x)*v.x
+        + (ball::tableY-p.y)*v.y
+        + (std::clamp(p.z, -ball::halfLength, ball::halfLength)-p.z)*v.z;
+    return closing > 0 ? match::Flight::TowardsSurface : match::Flight::AwayFromSurface;
+}
+
 bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out,
            const PaddleApproach& incoming) {
     // The flight adapter ends at the tick boundary. Publish the terminal
@@ -297,24 +339,26 @@ bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out,
     for (int i = 0; i < physicalCount && c.rules.live(); ++i) {
         const auto& event = out.items[i];
         match::Toss facts{};
+        auto flight = match::Flight::Unknown;
         if (event.kind == Kind::paddle) {
             // A raw second blade contact is not evidence of deliberate
             // double striking. Keep the physics event for presentation.
             if (static_cast<Player>(event.side) != c.rules.nextHitter()) continue;
-            if (c.toss && !c.toss->read(facts)) return false;
+            if (c.toss) {
+                // ITTF 2.6.2–4. The outgoing brush can reverse the vertical
+                // velocity or carry the ball across the end plane.
+                const BallState atStrike{incoming.centre[i], incoming.velocity[i], {}};
+                if (!c.toss->sample(s.tick, match::courtBall(c.rules, atStrike, view),
+                                    true, true, incoming.seconds[i]) || !c.toss->read(facts))
+                    return false;
+            } else if (c.rules.phase() != match::Phase::Playable)
+                flight = approach(incoming.centre[i], incoming.velocity[i]);
         }
-        // The rules adapter needs the incoming direction for ambiguous
-        // contacts just outside the table. Project onto the closest point
-        // of the playing surface using the pre-impact velocity.
-        const auto p = event.position;
-        const auto v = incoming.velocity[i];
-        const double approach = (std::clamp(p.x, -ball::halfWidth, ball::halfWidth)-p.x)*v.x
-            + (ball::tableY-p.y)*v.y
-            + (std::clamp(p.z, -ball::halfLength, ball::halfLength)-p.z)*v.z;
-        const auto flight = approach > 0 ? match::Flight::TowardsSurface
-                                        : match::Flight::AwayFromSurface;
         Events call{};
         call.items[call.count++] = event;
+        // Judge the end plane with the same centre used for approach.
+        // Leave the actual blade contact intact in the public event.
+        if (flight != match::Flight::Unknown) call.items[0].position = incoming.centre[i];
         const auto result = match::consumeContacts(c.rules, s, call, c.toss ? &facts : nullptr,
                                                    flight, view);
         if (!result.ok()) return false;
@@ -326,7 +370,17 @@ bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out,
         finish(c, result.last);
     }
     if (!c.rules.live()) return true;
-    if (s.ball.position.y <= ball::radius || std::abs(s.ball.position.z) > 6 ||
+    if (c.toss && !c.toss->sample(s.tick, match::courtBall(c.rules, s.ball, view), true, true)) return false;
+    // ITTF 2.5.14, 2.10.1.4. Wait for the entire sphere to clear the
+    // receiving end, including its extension beyond the sidelines. Process
+    // the swept contacts first so a rim hit in this tick stays playable.
+    const auto phase = c.rules.phase();
+    const bool awaitingBounce = phase == match::Phase::ServerBounce ||
+        phase == match::Phase::ReceiverBounce || phase == match::Phase::ReturnFlight;
+    const double direction = c.rules.nextHitter() == Player::A ? 1 : -1; // FollowA
+    const bool longBall = awaitingBounce && direction * start.ball.position.z <= endClearance &&
+                          direction * s.ball.position.z > endClearance;
+    if (longBall || s.ball.position.y <= ball::radius || std::abs(s.ball.position.z) > 6 ||
         std::abs(s.ball.position.x) > 4) {
         if (out.count >= static_cast<int>(std::size(out.items))) return false;
         if (s.ball.position.y <= ball::radius)
@@ -360,7 +414,6 @@ bool rally(const Snapshot& start, Snapshot& s, Components& c, Events& out) noexc
     else returns(c, s);
     PaddleApproach incoming;
     if (!contacts(start, s, out, &incoming)) return false;
-    if (c.toss && !c.toss->sample(s.tick, match::courtBall(c.rules, s.ball, view), true, true)) return false;
     return judge(start, c, s, out, incoming);
 }
 

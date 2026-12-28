@@ -48,6 +48,17 @@ interface Competition {
   invitation(name: string, startsAt: number): Tour
   openTournament(root: HTMLElement, actions: Required<MatchActions>): Session
   playerStep(draw: Draw, id: string): Step
+  eventReport?(tour: Tour, fresh: boolean): {
+    overview: HTMLElement
+    resultRound?: string
+    nextEvent?: string
+    read(): {
+      title: string
+      kicker: string
+      content: HTMLElement
+      actions: { label: string; select(): void; retain?: boolean }[]
+    }
+  }
 }
 
 export function circuit(root: HTMLElement, actions: MatchActions, apply: (match: Appearance | null) => void) {
@@ -73,6 +84,7 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       const preview = tour ?? (invitation ??= api.invitation(playerName, entryTime))
       const { current, playerId } = preview
       return {
+        report: issue ? undefined : api.eventReport?.(preview, !tour),
         issue, retry: !!tour && saveError === 'unavailable', fresh: !tour,
         step: api.playerStep(current, playerId), complete: preview.complete,
         last: session.lastResult, leader: preview.leader,

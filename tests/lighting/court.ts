@@ -18,7 +18,7 @@ const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 50)
 camera.position.set(1.2, 3.55, 7.6)
 camera.lookAt(0, 0.73, 0)
 const mode = new URLSearchParams(location.search).get('view')
-if (mode === 'wide' || mode === 'penumbra') {
+if (mode === 'wide' || mode === 'penumbra' || mode === 'vertical') {
   // Broadside test framing approximates the reviewed 31–32% table width.
   camera.position.set(10.2, 3.45, 0)
   camera.lookAt(0, 1.18, 0)
@@ -127,7 +127,13 @@ const ball = new Mesh(new SphereGeometry(TABLE.ballRadius, 32, 16), new MeshStan
 ball.position.copy(state.ball.position)
 ball.castShadow = true
 scene.add(ball)
-if (mode === 'meter') {
+// Three vertical 18% cards behind each end line, facing the main camera.
+// Measure equal poses on opposite sides without skin or kit colour bias.
+const lanes = [-1, 0, 1].flatMap(x => [-2.25, 2.25].map(z => ({ x, z })))
+if (mode === 'vertical') {
+  scene.remove(ball)
+  for (const { x, z } of lanes) box(0.01, 0.12, 0.12, x, 1.35, z, 0x767676, 1)
+} else if (mode === 'meter') {
   scene.remove(ball)
   for (const x of [-0.6, 0, 0.6]) for (const z of [-1.2, -0.68, 0.68, 1.2]) {
     box(0.16, 0.01, 0.16, x, top + 0.005, z, 0x767676, 1)
@@ -157,7 +163,9 @@ const sample = (x: number, y: number, z: number) => {
   gl.readPixels((v.x + 1) * innerWidth / 2, (v.y + 1) * innerHeight / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
   return Array.from(rgba.slice(0, 3))
 }
-canvas.dataset.meter = JSON.stringify(mode === 'meter'
+canvas.dataset.meter = JSON.stringify(mode === 'vertical'
+  ? lanes.map(({ x, z }) => sample(x + 0.005, 1.35, z))
+  : mode === 'meter'
   ? [-0.6, 0, 0.6].flatMap(x => [-1.2, -0.68, 0.68, 1.2].map(z => sample(x, top + 0.01, z)))
   : { ball: sample(ball.position.x, ball.position.y, ball.position.z), table: sample(0.35, top, 0.85), floor: [0, 0.35, 0.8, 1, 1.3].map(x => sample(x, 0, 0.36)) })
 if (mode === 'wide') {

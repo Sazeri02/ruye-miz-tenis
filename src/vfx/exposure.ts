@@ -18,6 +18,7 @@ export function createExposure() {
   const motion = createCameraMotion();
   const clipBlades = bladeClipper();
   const displacement = new Vector3();
+  const shutterSlope = { value: 1 };
   const linearTarget = { value: false };
   const response = { value: 1 };
   const resampled = { value: 0 };
@@ -26,7 +27,10 @@ export function createExposure() {
   const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, resampled, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
+    uniforms: {
+      ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, resampled, shutterSlope,
+      shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius },
+    },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -43,7 +47,11 @@ export function createExposure() {
         float projected = length(transverse) * projectionMatrix[1][1] * 0.5 / depth;
         movement *= min(1., 0.018 / max(0.00001, projected));
         vec3 axis = normalize(movement);
-        vec3 offset = position * (radius * 1.16);
+        // Give distant subpixel taps room outside the shell. The bounding
+        // mesh is only a rasterisation proxy, not the physical silhouette.
+        float diameter = radius * projectionMatrix[1][1] / depth;
+        float pad = mix(1.4, 1.16, smoothstep(.011, .035, diameter));
+        vec3 offset = position * (radius * pad);
         offset += axis * dot(position, axis) * length(movement) * 0.65;
         viewRay = centre + offset;
         gl_Position = projectionMatrix * vec4(viewRay, 1.);
@@ -82,11 +90,11 @@ export function createExposure() {
         #endif
         return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
       }
-      uniform float radius, response, resampled;
+      uniform float radius, response, resampled, shutterSlope;
       uniform bool linearTarget;
       uniform vec2 shutter;
       varying vec3 viewRay, centre, movement;
-      // Return coverage and its weighted midpoint for one eye ray.
+      // Return coverage and the first time moment for one eye ray.
       vec2 shutterAt(vec3 delta, vec3 axis, float span) {
         float r2 = dot(delta, delta);
         if (r2 < radius * radius) return vec2(0.);
@@ -95,12 +103,18 @@ export function createExposure() {
         float start = max(shutter.x * span, closest - halfChord);
         float end = min(shutter.y * span, closest + halfChord);
         if (end <= start) return vec2(0.);
-        // Integrate a triangular shutter. The centre of the exposure carries
-        // more weight and the translucent edge fades gently to zero.
-        float nearWeight = 0.5 - min(abs(start), abs(end)) / span;
-        float farWeight = 0.5 - max(abs(start), abs(end)) / span;
-        float coverage = 2. * (nearWeight * nearWeight - farWeight * farWeight);
-        return vec2(1., (start + end) * 0.5 / span) * coverage;
+        // Outside the opaque sphere an interval lies on one side of zero.
+        // Integrate 1 - 2k|t| on that interval.
+        float mid = (start + end) * 0.5 / span;
+        float width = (end - start) / span;
+        float mean = 1. - 2. * shutterSlope * abs(mid);
+        // The triangular response shifts the sample used for lighting
+        // and depth towards now. Integrate t * weight(t) analytically.
+        float moment = mid * mean - sign(mid) * shutterSlope * width * width / 6.;
+        return vec2(mean, moment) * width;
+      }
+      vec2 pairAt(vec3 delta, vec3 axis, float span, vec3 offset) {
+        return shutterAt(delta + offset, axis, span) + shutterAt(delta - offset, axis, span);
       }
       void main() {
         vec3 ray = normalize(viewRay);
@@ -111,22 +125,26 @@ export function createExposure() {
         vec3 dy = dFdy(delta);
         if (span < 0.001 || dot(delta, delta) < radius * radius) discard;
         vec3 axis = sweep / span;
-        vec2 sampleSum = shutterAt(delta, axis, span);
         // Analytic edges can be narrower than a pixel at broadcast distance.
         // Filter the footprint inside the same tiny mesh, with a single light
         // evaluation and no extra scene pass. Close inserts keep a sharp edge.
         float footprint = max(length(dx), length(dy));
         float filterWidth = smoothstep(0.0035, 0.0065, footprint);
+        vec2 sampleSum = filterWidth < 1. ? shutterAt(delta, axis, span) : vec2(0.);
         if (filterWidth > 0.) {
-          vec3 u = 0.375 * dx + 0.125 * dy;
-          vec3 v = 0.375 * dy - 0.125 * dx;
-          vec2 taps = shutterAt(delta + u, axis, span) + shutterAt(delta - u, axis, span)
-                    + shutterAt(delta + v, axis, span) + shutterAt(delta - v, axis, span);
-          sampleSum = mix(sampleSum, taps * 0.25, filterWidth);
+          // Symmetric pairs cover eight distinct rows and columns per pixel.
+          vec3 u = dx / 16., v = dy / 16.;
+          vec2 taps = pairAt(delta, axis, span, u + 3. * v)
+                    + pairAt(delta, axis, span, v - 3. * u)
+                    + pairAt(delta, axis, span, 5. * u - 7. * v)
+                    + pairAt(delta, axis, span, 5. * v + 7. * u);
+          sampleSum = mix(sampleSum, taps * 0.125, filterWidth);
         }
-        float coverage = sampleSum.x;
-        if (coverage <= 0.) discard;
-        float t = sampleSum.y / coverage;
+        if (sampleSum.x <= 0.) discard;
+        float t = sampleSum.y / sampleSum.x;
+        // Normalise against the full shutter before surface clipping.
+        // Occlusion and the contact release can only remove light.
+        float coverage = sampleSum.x / (1. - 0.5 * shutterSlope);
         // Resolve actual front-surface depth instead of the bounding mesh.
         vec3 offset = delta + sweep * t;
         float front = dot(centre + movement * t, ray)
@@ -167,7 +185,7 @@ export function createExposure() {
   mesh.visible = false;
   // The vertex shader expands geometry in view space, including on camera cuts.
   mesh.geometry.computeBoundingSphere();
-  mesh.geometry.boundingSphere!.radius = 0.042;
+  mesh.geometry.boundingSphere!.radius = 1.4 * radius + 0.65 * maxTravel;
 
   function reset() {
     motion.reset();
@@ -175,7 +193,7 @@ export function createExposure() {
   }
 
   function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0,
-                  players?: Snapshot['players'], preceding?: Snapshot['players']) {
+                  players?: Snapshot['players'], preceding?: Snapshot['players'], release = 1) {
     mesh.visible = false;
     if (!ball || !(playbackRate > 0)) return reset();
     // Keep blade motion across a speed ramp or a subpixel frame where
@@ -184,6 +202,7 @@ export function createExposure() {
     clipBlades.record(players, time);
     const p = ball.position;
     const v = camera ? motion.sample(ball, camera, time) : ball.velocity;
+    if (!(release > 0)) return;
     mesh.position.set(p.x, p.y, p.z);
     const duration = shutterSeconds * Math.min(1, playbackRate);
     displacement.set(v.x, v.y, v.z).multiplyScalar(duration);
@@ -192,7 +211,7 @@ export function createExposure() {
     // A replay speed ramp can cross the shutter cutoff in a single tick.
     // Fade over 1.5 mm of travel instead of introducing a hard fringe.
     response.value = MathUtils.smoothstep(distance, 0.003, 0.0045);
-    let travel = Math.min(distance, maxTravel), screenLimit = 1;
+    let requested = distance, screenLimit = 1;
     // Avoid submitting an invisible mesh for balls moving towards the lens
     // or covering less than a pixel during the exposure. No frame history,
     // so a cut or abrupt camera change cannot leave a trail.
@@ -206,7 +225,7 @@ export function createExposure() {
       const diameter = radius * camera.projectionMatrix.elements[5] / depth;
       const wide = 1 - MathUtils.smoothstep(diameter, 0.011, 0.035);
       const fast = MathUtils.smoothstep(distance / shutterSeconds, 3, 5);
-      travel = Math.min(maxTravel, distance * (1 + 1.5 * wide * fast));
+      requested *= 1 + 1.5 * wide * fast;
       direction.copy(displacement).transformDirection(camera.matrixWorldInverse);
       const x = direction.x + centre.x * direction.z / depth;
       const y = direction.y + centre.y * direction.z / depth;
@@ -214,15 +233,21 @@ export function createExposure() {
       // the apparent lateral travel is unchanged. Include off-axis parallax.
       const transverse = Math.hypot(x, y);
       response.value = MathUtils.smoothstep(distance * transverse, 0.003, 0.0045);
-      const span = transverse * travel;
+      const span = transverse * Math.min(maxTravel, requested);
       const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
       response.value *= MathUtils.smoothstep(pixels, 0.9, 1.35);
       screenLimit = Math.min(1, 0.018 * height / pixels);
     }
     if (response.value < 0.005) return;
-    const seconds = duration * (travel / distance) * screenLimit;
+    // Crop the original triangle to the fraction retained by both limits.
+    // Squeezing its full width into the cap makes all faster shots alike.
+    const travel = Math.min(maxTravel, requested);
+    const retained = travel * screenLimit;
+    shutterSlope.value = retained / requested;
+    const seconds = duration * (retained / distance);
     clipShutter(interval, ball, seconds);
     clipBlades.clip(interval, ball, seconds, players);
+    interval.x = Math.max(interval.x, -0.5 * release);
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }

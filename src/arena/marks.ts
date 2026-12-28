@@ -1,4 +1,4 @@
-import type { Parts } from './batches'
+import type { Parts, Point } from './batches'
 
 // Stroke centre lines for the floor insignia. Coordinates are
 // normalized to cap height. No raster or third-party type asset.
@@ -102,8 +102,7 @@ export function nameplate(
   p.solid(text, 'channel', 0x9dbacb, [x, y, z], [h * widthScale, h, 0.016], undefined, 'board-' + text)
 }
 
-// Section plates attach to the first upright, not the glazing. All strokes
-// are physical, in the same local coordinates as the risers.
+// Section numbers repeat on the entry riser and the front guard upright.
 const digits: Path[][] = [
   [
     [
@@ -201,11 +200,25 @@ const digits: Path[][] = [
     ],
   ],
 ]
-export function sectionPlate(p: Parts, section: number, x: number, z: number, accent: number) {
-  const y = 1.022
-  p.box('lacquer', 0x263144, [x, y, z], [0.237, 0.28, 0.038], undefined, 'section-plates')
-  p.box('diode', accent, [x, y + 0.122, z + 0.021], [0.228, 0.019, 0.005])
-  const h = 0.152
+export function sectionPlate(
+  p: Parts,
+  section: number,
+  [x, y, z]: Point,
+  accent: number,
+  mounting: 'riser' | 'post',
+) {
+  const onRiser = mounting === 'riser'
+  const scale = onRiser ? 0.56 : 1
+  p.box(
+    'lacquer',
+    0x263144,
+    [x, y, z],
+    [0.237, 0.265 * scale, 0.03],
+    undefined,
+    onRiser ? 'section-plates' : '',
+  )
+  p.box('diode', accent, [x, y + 0.115 * scale, z + 0.017], [0.228, 0.018 * scale, 0.005])
+  const h = 0.16 * scale
   for (const path of digits[section]!) {
     for (let i = 1; i < path.length; i++) {
       const [ax, ay] = path[i - 1]!,
@@ -213,10 +226,10 @@ export function sectionPlate(p: Parts, section: number, x: number, z: number, ac
       p.span(
         'diode',
         0xb6c5cd,
-        [x + h * (ax - 0.35), y + h * (ay - 0.58), z + 0.023],
-        [x + h * (bx - 0.35), y + h * (by - 0.58), z + 0.023],
-        0.021,
-        0.006,
+        [x + h * (ax - 0.35), y + h * (ay - 0.58), z + 0.018],
+        [x + h * (bx - 0.35), y + h * (by - 0.58), z + 0.018],
+        0.021 * scale,
+        0.007,
       )
     }
   }

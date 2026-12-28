@@ -6,6 +6,11 @@ interface Rally {
   contacts: number
   fastest: [number, number]
 }
+export interface RallySummary {
+  contacts: number
+  /** Fastest outgoing ball from either paddle in m/s. Zero means unavailable. */
+  peak: number
+}
 function totals() {
   return { won: 0, services: 0, serviceWins: 0, fastest: 0 }
 }
@@ -33,7 +38,7 @@ export class MatchStatistics {
     this.lastTick = tick
   }
 
-  observe({ tick, kind, side, speed }: StudioEvent, score: Pair<number>) {
+  observe({ tick, kind, side, speed }: StudioEvent, score: Pair<number>): RallySummary | undefined {
     this.clock(tick)
     if (kind === 'serve') {
       this.rally = { server: side, contacts: 0, fastest: [0, 0] }
@@ -57,6 +62,7 @@ export class MatchStatistics {
         this.players[i].fastest = Math.max(this.players[i].fastest, current.fastest[i])
       }
       this.rally = undefined
+      if (current.contacts) return { contacts: current.contacts, peak: Math.max(...current.fastest) }
     }
   }
 
