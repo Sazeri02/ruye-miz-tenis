@@ -25,6 +25,7 @@ struct Intercept {
     float spinCue{};   // apparent kick after bounce, not measured angular velocity
     bool playable{};
     float rise{};      // predicted vertical speed at this intercept, m/s
+    float drift{};     // lateral speed from the same delayed position fit, m/s
 };
 
 class Flight {
@@ -160,7 +161,22 @@ public:
     bool receiving() const { return serverBounce; }
     bool countering() const { return exchange && !serverBounce; }
 
-    Intercept predict(double now, float contactDepth) const {
+    // Estimate lateral movement only from delayed observations. A bounce
+    // or a tracking gap may leave too little history for a reliable read.
+    float rivalSpeed() const {
+        if (count < 9) return 0.f;
+        const auto& first = history[count - 9];
+        const auto& last = history[count - 1];
+        const float elapsed = float(last.seconds - first.seconds);
+        if (elapsed <= 0.f || elapsed > .05f) return 0.f;
+        const float speed = (last.rivalX - first.rivalX) / elapsed;
+        return std::abs(speed) <= 4.5f ? speed : 0.f;
+    }
+
+    // Optional lateral cue for an uncertain crossing. Zero means no shift.
+    // Only a playable intercept authorizes the ordinary stroke path.
+    Intercept predict(double now, float contactDepth, float* prepareX = nullptr) const {
+        if (prepareX) *prepareX = 0;
         if (count < (sinceBounce == 2 ? 2 : 3) || bounces > 1 || priorDepthSpeed <= 0) return {};
         auto p = history[count - 1].ball;
         auto v = estimate();
@@ -168,6 +184,7 @@ public:
         float age = static_cast<float>(now - history[count - 1].seconds);
         int hits = bounces;
         bool service = serverBounce;
+        bool marginal = false;
         float curve = service && !hits ? dip(v) : 0.f;
         Intercept best{};
         float bestCost = 100.f;
@@ -178,7 +195,12 @@ public:
             p.z += v.z * step;
             p.y += (v.y - gravity * step * .5f) * step;
             v = {v.x * air, v.y * air - gravity * step, v.z * air};
-            if (oldZ < 0 && p.z >= 0 && p.y < .17f && std::abs(p.x) < .92f) break;
+            if (oldZ < 0 && p.z >= 0 && p.y < .17f && std::abs(p.x) < .92f) {
+                // Allow one ball radius of uncertainty at the tape for
+                // a footwork cue only. Never relax stroke eligibility.
+                if (!prepareX || p.y < .17f - surface) break;
+                marginal = true;
+            }
             if (p.y <= surface && v.y < 0) {
                 if (std::abs(p.x) > .7625f || std::abs(p.z) > 1.37f || hits) break;
                 if (p.z > 0) ++hits;
@@ -201,8 +223,12 @@ public:
             float cost = std::abs(p.z - contactDepth) + .5f * std::abs(p.y - .24f);
             if (cost < bestCost) {
                 bestCost = cost;
-                best = {p, eta, v.z, spinCue, true, v.y};
+                best = {p, eta, v.z, spinCue, true, v.y, v.x};
             }
+        }
+        if (marginal) {
+            if (best.playable) *prepareX = best.ball.x;
+            return {};
         }
         return best;
     }

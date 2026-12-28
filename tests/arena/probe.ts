@@ -294,3 +294,71 @@ export function ribbonCoverage(scene: Scene, camera: PerspectiveCamera, renderer
   }
   return { sampled, visible, worst }
 }
+
+// At compact resolution the far line is narrower than one pixel. Move the
+// camera through nine subpixel phases without MSAA. Stay away from the net,
+// centre line and corners so other white features cannot fill a missing line.
+export function borderCoverage(scene: Scene, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+  const gl = renderer.getContext()
+  const width = 640,
+    height = 360
+  renderer.setSize(width, height, false)
+  const data = new Uint8Array(width * height * 4)
+  const point = new Vector3()
+  function capture() {
+    renderer.render(scene, camera)
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data)
+  }
+  // First resolve the paint at 2 pixels/mm, looking straight down at a
+  // 320 × 180 mm patch. This also catches inlays widened to mask dropouts.
+  const elevation = 0.09 / Math.tan((camera.fov * Math.PI) / 360)
+  const redAt = (x: number, y: number) => data[4 * (y * width + x)]!
+  const widths = []
+  camera.up.set(0, 0, -1)
+  for (const sign of [-1, 1]) {
+    const z = sign * (TABLE.length / 2 - 0.06)
+    for (const x of [0, sign * (TABLE.width / 2 - 0.06)]) {
+      camera.position.set(x, TABLE.height + elevation, z)
+      camera.lookAt(x, TABLE.height, z)
+      capture()
+      let across = 0,
+        along = 0
+      for (let i = -140; i < 140; ++i) {
+        if (redAt(320 + i, 180) > 150) across++
+        if (redAt(260, 180 + i) > 150) along++
+      }
+      widths.push(across)
+      if (x === 0) widths.push(along)
+    }
+  }
+  camera.up.set(0, 1, 0)
+  let sampled = 0,
+    visible = 0,
+    weakest = 255
+  for (let phase = -4; phase <= 4; phase++) {
+    camera.position.set(0.41, 2.9 + phase * 0.011, 6.05)
+    camera.lookAt(0, 0.66, 0)
+    capture()
+    for (const end of [true, false]) {
+      for (const sign of [-1, 1]) {
+        for (let j = -48; j <= 48; j++) {
+          if (Math.abs(j) < 7) continue
+          const x = end ? j * 0.013 : sign * (TABLE.width / 2 - 0.01)
+          // The tape projects about 0.45 m onto the far half from this
+          // low angle. Start the sideline sweep beyond that projection.
+          const z = end ? sign * (TABLE.length / 2 - 0.01) : Math.sign(j) * 0.51 + j * 0.015
+          point.set(x, TABLE.height, z).project(camera)
+          const col = Math.floor(((point.x + 1) * width) / 2)
+          const row = Math.floor(((point.y + 1) * height) / 2)
+          const red = (delta: number) => data[4 * (row * width + col + delta * (end ? width : 1))]!
+          const peak = Math.max(red(-1), red(0), red(1))
+          const contrast = peak - red((end ? 4 : -4) * sign)
+          sampled++
+          weakest = Math.min(weakest, contrast)
+          if (contrast > 40) visible++
+        }
+      }
+    }
+  }
+  return { sampled, visible, weakest, widths }
+}

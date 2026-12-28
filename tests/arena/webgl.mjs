@@ -34,7 +34,9 @@ try {
       'ribbon',
       'thread',
       'ink',
+      'reflection',
       'stripe',
+      'borders',
       'apron',
       'shadow',
       'cuts',
@@ -68,10 +70,19 @@ try {
       } else if (shot === 'ink') {
         assert.equal(result.samples, 66)
         assert.ok(result.worst > 8)
+      } else if (shot === 'reflection') {
+        assert.ok(result.peak < 255, 'clipped reflection sample')
+        assert.ok(result.paint > 0 && result.bare - result.paint > 8, 'missing matte ink finish')
+        assert.ok(result.plain > 0 && result.polished - result.plain > 15, 'missing footwork polish')
       } else if (shot === 'shadow') {
         assert.deepEqual(result.sort(), ['apron-block-shadow', 'table-frame'])
       } else if (shot === 'stripe') {
         assert.ok(result.sampled >= 50)
+        assert.equal(result.visible, result.sampled)
+      } else if (shot === 'borders') {
+        // Centre, end, side at 2 px/mm for the two opposite halves.
+        assert.deepEqual(result.widths, [6, 40, 40, 6, 40, 40])
+        assert.equal(result.sampled, 3024)
         assert.equal(result.visible, result.sampled)
       } else if (shot === 'apron') {
         assert.equal(result.sampled, 1040)

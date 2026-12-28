@@ -54,7 +54,13 @@ export function createAthlete(
   const groom =
     meshes.hair.material instanceof MeshPhysicalMaterial &&
     meshes.hair.material.anisotropy > 0
-  if (groom) hair.comb(meshes.hair.geometry)
+  if (groom) {
+    hair.comb(meshes.hair.geometry)
+    // Three r180 exposes program defines on the physical material at runtime.
+    const material = meshes.hair.material
+    if ('defines' in material && material.defines)
+      Object.assign(material.defines, { STUDIO_HAIR_GUIDES: 1 })
+  }
   meshes.hair.material.roughness = groom ? 0.65 : 0.73
   meshes.jersey.userData.cloth = 'jersey'
   meshes.shorts.userData.cloth = 'shorts'

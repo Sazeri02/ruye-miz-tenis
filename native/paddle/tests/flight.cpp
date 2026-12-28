@@ -1,4 +1,5 @@
 #include "paddle/paddle.hpp"
+#include "centre.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -19,7 +20,7 @@ int main() {
         const auto c = paddle::sweepFlight(start,end,still,still);
         if (!c.hit || std::abs(c.outgoing.spin.z-(500-t/Dt))>1e-6) ++errors;
         worstTime = std::max(worstTime,std::abs(c.time-t));
-        const double expected = -velocity(t)*paddle::inverted.restitution;
+        const double expected = centre::rebound(-velocity(t));
         worstSpeed = std::max(worstSpeed,std::abs(c.outgoing.velocity.z-expected));
     }
     // Both endpoints are clear, but the parabola dips into the face.

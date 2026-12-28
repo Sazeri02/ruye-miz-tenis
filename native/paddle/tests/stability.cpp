@@ -36,6 +36,9 @@ int invalidContacts() {
         e.front.grip = value;
         hits += sweep(ball,p,p,Dt,e).hit;
         e = {};
+        e.front.compressionOnset = value;
+        hits += sweep(ball,p,p,Dt,e).hit;
+        e = {};
         e.halfWidth = value;
         hits += sweep(ball,p,p,Dt,e).hit;
         auto q = p;
@@ -43,7 +46,9 @@ int invalidContacts() {
         hits += sweep(ball,p,q).hit;
         hits += sweep(ball,p,p,value).hit;
     }
-    return hits;
+    Equipment negative;
+    negative.back.compressionOnset = -1;
+    return hits+sweep(ball,p,p,Dt,negative).hit;
 }
 }
 
@@ -54,8 +59,8 @@ int main() {
     double maxRatio = 0;
     int errors = 0;
     constexpr Rubber rubbers[] = {antiSpin,shortPips,inverted,{1.0,0,0}};
-    for (int i=0; i<8192; ++i) {
-        e.front = rubbers[i%4];
+    for (bool loaded : {false,true}) for (int i=0; i<8192; ++i) {
+        e.front = loaded ? matchInverted : rubbers[i%4];
         const double speed = 1+i%50;
         const double x = i%23-11, y = i%17-8;
         const double t = Dt*(i%31+1)/32;

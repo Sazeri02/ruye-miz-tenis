@@ -2,6 +2,9 @@
 
 namespace tt::ai {
 namespace {
+constexpr int contactTicks = 18; // 75 ms at the shared 240 Hz
+constexpr int recoveryTicks = 31;
+
 float axis(float x) { return std::clamp(x, -1.f, 1.f); }
 float approach(float delta, float speed) {
     // Reserve braking distance for a diagonal stop and leave room for
@@ -9,6 +12,25 @@ float approach(float delta, float speed) {
     float distance = std::max(0.f, std::abs(delta) - .012f);
     float velocity = std::min(13.f * distance, std::sqrt(15.f * distance));
     return std::copysign(velocity / speed, delta);
+}
+
+// Estimate how far the outside leg will carry the root before contact
+// even if it starts braking now. Use less than the full 14 m/s² brake
+// to reserve some support for the simultaneous change in depth.
+float plantX(float target, float ballX, float x, float vx) {
+    const float outward = std::copysign(1.f, ballX);
+    const float speed = outward * vx;
+    if (speed <= 0 || outward * (target - x) <= 0) return target;
+    constexpr float deceleration = 12.f;
+    const float brake = std::min(float(contactTicks * Dt), speed / deceleration);
+    const float carry = (speed - .5f * deceleration * brake) * brake;
+    const float reach = outward * (ballX - x) - carry;
+    const float wide = std::clamp((std::abs(ballX) - .72f) * 5.f, 0.f, 1.f);
+    const float reserve = std::clamp((.65f - reach) * 6.f, 0.f, 1.f);
+    // Let the ordinary approach finish small shuffles. Blend in the
+    // extra braking over 4–10 cm of predicted travel before contact.
+    const float carryWeight = std::clamp((carry - .04f) / .06f, 0.f, 1.f);
+    return target + (x - target) * wide * reserve * carryWeight;
 }
 }
 
@@ -22,6 +44,8 @@ void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
     rng = (rng ^ (rng >> 15)) * 0x846ca68bu;
     rng ^= rng >> 16;
     if (!rng) rng = 0x91e10da5u;
+    // Use the mixed match seed without consuming a service or motor draw.
+    gameStyle = static_cast<Style>(rng % 3u);
     active = false;
     learnedX = lastSide = repetition = spread = 0;
     lastZone = 0;
@@ -58,6 +82,8 @@ float Opponent::placementBias() const {
 
 void Opponent::clearPoint() {
     samples = readyTicks = recovery = 0;
+    coastTicks = 0;
+    previousX = 0;
     flight = {};
     output = {};
     servicePlan = {};
@@ -120,7 +146,125 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
     servicePlan.serve = true;
 }
 
+void Opponent::planCounter(const detail::Intercept& hit, float gap, float rivalX, bool pressure) {
+    // Style changes the appetite for risk, never the movement or error limits.
+    const float initiative = gameStyle == Style::attacker ? 1.f :
+                             gameStyle == Style::blocker ? -1.f : 0.f;
+    const float caution = std::clamp(1.5f * gap + .12f * std::max(0.f, load - .65f) +
+                                     (pressure ? .28f : 0.f), 0.f, 1.f);
+    const float draw = .5f + .5f * choice;
+    const float attack = .53f + .18f * initiative - .55f * caution;
+    const bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
+    // Draw pace and placement separately at commitment. A choice to loop
+    // should not imply either an elbow target or a particular blade speed.
+    const float touch = noise();
+    // A soft ball earns a push until it sits up. Spread the transition
+    // over a band of heights instead of attacking every apex above a cutoff.
+    const float opening = std::clamp((hit.ball.y - .23f) * 40.f + .35f * (attack - .5f), 0.f, 1.f);
+    const float room = std::clamp((hit.ball.y - .13f) * 14.f, 0.f, 1.f);
+    const float drive = std::clamp(attack + .40f * (room - .55f), .05f, .90f);
+    // Reserve height on the descent for a late contact. A high ball
+    // can still be put away after the apex if the feet are set.
+    const float clearance = hit.ball.y + std::min(0.f, hit.rise) * (.03f + ability.timingError);
+    const bool finish = gap < .22f && clearance > .30f && hit.speed < 5.f;
+    const bool stretched = gap > .15f && (side ? hit.ball.x : -hit.ball.x) > .60f &&
+                           hit.speed >= 3.6f && hit.speed < 5.f && hit.ball.y >= .13f && hit.ball.y < .24f;
+    if (hit.speed < 3.6f && (shortBall || draw >= opening)) {
+        shot = Stroke::push;
+        // Narrow the touch variation as a slow ball drops towards the table.
+        const float pickup = std::clamp((2.7f - hit.speed) * 3.f, 0.f, 1.f) *
+                             std::clamp(-1.5f * hit.rise, 0.f, 1.f);
+        output.power = .26f + .004f * pickup + (.03f - .025f * pickup) * touch;
+        output.spin = -.18f - .005f * pickup + (.02f - .016f * pickup) * touch;
+    } else if (stretched) {
+        // At full backhand extension the flat block tends to carry long.
+        // Brush the ball back towards the middle to recover.
+        shot = Stroke::loop;
+        output.power = .55f + .04f * touch;
+        output.spin = .75f + .08f * touch;
+    } else if (hit.speed >= 5.f && hit.ball.y < .24f) {
+        // Absorb an incoming drive with a nearly neutral blade.
+        shot = Stroke::block;
+        output.power = .14f + .05f * touch;
+        output.spin = .035f * touch;
+    } else if (hit.ball.y < .24f) {
+        // A ball barely clearing the tape offers less room for a forward swing.
+        if (draw > drive || gap > .35f) {
+            shot = Stroke::block;
+            output.power = .25f - .08f * room + .025f * touch;
+            output.spin = .015f;
+        } else {
+            shot = Stroke::loop;
+            output.power = .52f + .14f * room + .04f * touch;
+            output.spin = .16f + .11f * room + .02f * touch;
+        }
+    } else if (shortBall || gap > .35f || hit.speed > 6.f || (draw > attack && hit.speed > 5.f)) {
+        shot = Stroke::block;
+        output.power = .42f + .05f * touch;
+        output.spin = .25f;
+    } else if (finish && draw < ability.attack + .15f * initiative - .50f * caution) {
+        shot = Stroke::smash;
+        output.power = .85f + .06f * touch - .06f * caution;
+        output.spin = .26f;
+    } else {
+        shot = Stroke::loop;
+        output.power = .68f + .06f * initiative + .065f * touch - .10f * caution;
+        output.spin = .36f + .08f * touch;
+    }
+    const float depth = .79f + .035f * initiative - .10f * caution + .09f * touch + .06f * hit.spinCue;
+    output.aimZ = (side ? 1.f : -1.f) * (shortBall ? .32f : depth);
+    const float width = .49f + .05f * initiative - .12f * caution + .045f * touch;
+    const float bodyChance = .22f - .10f * initiative + .15f * caution;
+    placeCounter(hit, rivalX, width, bodyChance, stretched);
+}
+
+void Opponent::placeCounter(const detail::Intercept& hit, float rivalX, float width, float bodyChance,
+                            bool stretched) {
+    const float direction = side ? 1.f : -1.f;
+    const float placement = noise();
+    // Approximate the passive lateral carry and extra travel at full yaw
+    // from observed counter landings in the engine.
+    const float travel = shot == Stroke::block ? .70f : .60f;
+    const float carry = shot == Stroke::block ? .15f : shot == Stroke::push ? .13f : .09f;
+    const float neutral = 1.05f * hit.ball.x + carry * hit.drift;
+    // Lead the elbow a little during recovery, with room for a change of
+    // direction before the ball arrives. A runner can leave space behind.
+    const float shift = std::clamp(.15f * flight.rivalSpeed(), -.20f, .20f);
+    const float receiver = rivalX + shift;
+    const float elbow = receiver + direction * .08f;
+    float target = elbow;
+    if (stretched) target = 0.f;
+    else if (std::abs(placement) > bodyChance) {
+        // Prefer space against a displaced receiver. From the middle, mix
+        // both wings. From an angle, sometimes play behind the receiver.
+        float open = direction * placement;
+        if (std::abs(receiver) > .12f) open = -receiver;
+        else if (std::abs(shift) > .10f) open = -shift;
+        else if (std::abs(neutral) > .08f)
+            open = std::abs(placement) > .80f ? neutral : -neutral;
+        target = std::copysign(width, open);
+        // Play down the line if the diagonal cannot clear centre by 12 cm.
+        if (std::copysign(1.f, target) * neutral + travel < .12f)
+            target = std::copysign(width, neutral);
+        // When the receiver has recovered, occasionally break a repeated
+        // corner pattern. Use the elbow if the other wing is out of reach.
+        if (std::abs(target - laneX) < .15f && std::abs(receiver) < .25f &&
+            std::abs(placement) > .55f) {
+            if (std::abs(-target - neutral) < travel) target = -target;
+            else if (std::abs(elbow - neutral) < travel) target = elbow;
+        }
+    }
+    const float reachable = std::clamp(target, neutral - travel, neutral + travel);
+    laneX = std::clamp(reachable, -.60f, .60f);
+    const float yaw = axis((laneX - neutral) / travel);
+    output.aimX = axis(yaw + targetError);
+}
+
 void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool pressure) {
+    if (flight.countering()) {
+        planCounter(hit, gap, rivalX, pressure);
+        return;
+    }
     // Routine exchanges have the same risk budget at every level.
     // Stronger players convert attackable high balls more often without
     // forcing low loops into the net through excess aggression.
@@ -128,23 +272,7 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    // A fast counter already supplies the pace. Hold the blade
-    // steady and absorb it with a short, almost neutral block.
-    if (flight.countering() && hit.speed >= 5.f && hit.ball.y < .24f) {
-        shot = Stroke::block;
-        output.power = .14f + .05f * choice;
-        output.spin = .035f * choice;
-    } else if (flight.countering() && hit.speed < 3.6f && hit.ball.y < .24f) {
-        // A slow, low return needs a short forward touch. Preserve
-        // the upward brush available from the open-face push.
-        shot = Stroke::push;
-        output.power = .26f + .03f * choice;
-        output.spin = -.18f + .02f * choice;
-    } else if (flight.countering() && hit.ball.y < .20f) {
-        shot = Stroke::loop;
-        output.power = .64f + .08f * choice;
-        output.spin = .30f + .08f * choice;
-    } else if (flight.receiving() && hit.ball.z > 1.625f) {
+    if (flight.receiving() && hit.ball.z > 1.625f) {
         // A deep contact does not imply a fast serve. Carry the
         // ball on a compact loop when it arrives gently and take
         // pace off the blade as more speed comes from the bounce.
@@ -245,7 +373,11 @@ InputCommand Opponent::step(const Snapshot& state) {
     const auto& root = state.players[side].position;
     float sign = side ? -1.f : 1.f;
     const float x = static_cast<float>(root.x), z = static_cast<float>(root.z);
+    const float vx = samples && std::isfinite(previousX)
+        ? std::clamp((x - previousX) * Hz / elapsed, -4.2f, 4.2f) : 0.f;
+    previousX = x;
     if (!std::isfinite(x) || !std::isfinite(z)) {
+        coastTicks = 0;
         output = {};
         return output;
     }
@@ -299,6 +431,17 @@ InputCommand Opponent::step(const Snapshot& state) {
         const double expected = (state.tick - unsigned(ability.latencyTicks)) * Dt;
         const bool visible = seen.seconds == expected && std::isfinite(p.x) &&
                              std::isfinite(p.y) && std::isfinite(p.z);
+        if (plannedDepth > 0.f) {
+            // Project the midpoint between the two end-line corners out
+            // to our usual strike depth. Approximate the far contact by
+            // the delayed rival position at the same depth. A consistent
+            // repeat or switch pattern can override this neutral cover.
+            constexpr float projection = (1.56f - 1.37f) / (1.56f + 1.37f);
+            const float centre = seen.seconds == expected
+                ? -projection * std::clamp(seen.rivalX, -1.25f, 1.25f) : 0.f;
+            const float trust = std::min(1.f, .2f + 1.6f * std::abs(repetition));
+            desiredX = centre + (desiredX - centre) * trust;
+        }
         const int reversal = visible ? flight.observe(seen) : 0;
         if (reversal) {
             sampled = committed = false;
@@ -313,8 +456,16 @@ InputCommand Opponent::step(const Snapshot& state) {
         }
         // Once moving in the exchange, take the counter near the table.
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
+        float prepareX = 0;
         auto hit = visible && !committed && !recovery
-            ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+            ? flight.predict(state.tick * Dt, 1.56f - stepIn,
+                             flight.countering() ? &prepareX : nullptr) : detail::Intercept{};
+        // Start a short lateral weight shift on a marginal wide ball.
+        // Wait for a clear flight before planting, learning or swinging.
+        if (prepareX != 0) {
+            const float lane = prepareX + error - desiredX;
+            desiredX += std::copysign(std::clamp(std::abs(lane) - .55f, 0.f, .18f), lane);
+        }
         // A short service may already be falling steeply by the usual
         // contact depth. Advance the target towards the estimated apex
         // and re-evaluate the flight before stepping inside the baseline.
@@ -381,6 +532,9 @@ InputCommand Opponent::step(const Snapshot& state) {
             const float reachX = sign * std::clamp(sign * hit.ball.x, across, .36f + extra);
             desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
+            targetX = desiredX;
+            targetZ = desiredZ;
+            coastTicks = 3;
             if (!sampled && hit.eta <= .16f) {
                 sampled = true;
                 observePlacement(axis(hit.ball.x + error));
@@ -407,15 +561,26 @@ InputCommand Opponent::step(const Snapshot& state) {
                 load = std::min(3.f, load + float(.12 + .35 * output.power * output.power +
                                                  .09 * std::abs(output.spin)));
                 output.swing = committed = true;
-                recovery = 31;
-                targetX = desiredX;
-                targetZ = desiredZ;
+                recovery = recoveryTicks;
+                coastTicks = 0;
+                targetX = plantX(targetX, hit.ball.x + error, x, vx);
             }
-        }
+        } else if (!visible && elapsed <= coastTicks) {
+            // Keep braking towards the last stance through at most three
+            // missing observations. Never issue a stroke on a stale read.
+            coastTicks -= elapsed;
+            desiredX = targetX;
+            desiredZ = targetZ;
+        } else coastTicks = 0;
     }
     if (recovery > 0) {
+        const int age = recoveryTicks - recovery;
         --recovery;
-        desiredX = targetX;
+        // Hold the lateral plant through contact (18 ticks). A wide
+        // reach can start loading the return step during follow-through.
+        const float wide = std::clamp((std::abs(targetX) - .25f) * 5.f, 0.f, 1.f);
+        const float release = std::clamp((age - contactTicks + 1) * .2f, 0.f, 1.f);
+        desiredX = targetX + (desiredX - targetX) * wide * release;
         desiredZ = targetZ;
     }
     move(desiredX - x, desiredZ - z);

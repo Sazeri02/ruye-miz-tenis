@@ -1,18 +1,33 @@
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
+import { TABLE } from '../contracts'
 import { shoeLimit, type ScoreRect } from './score'
 import type { ReplayShot } from './replay'
 
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
+interface InsertPose {
+  ball: Anchor
+  relativeTime: number
+}
 interface Coverage {
   ranges: readonly { min: Anchor; max: Anchor }[]
   apex: Anchor
 }
+interface ReplayCue extends InsertPose {
+  shot: ReplayShot
+  score?: ScoreRect
+  finish?: Anchor
+  halfSpan?: number
+  athletes?: readonly { position: Anchor }[]
+  coverage?: Coverage
+  impact: Anchor
+  insert?: readonly InsertPose[]
+}
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; titleBottom?: number; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; score?: ScoreRect; titleBottom?: number; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
-  | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
-  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; coverage?: Coverage; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number; score?: ScoreRect }
+  | ReplayCue
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -27,6 +42,28 @@ export interface Insets {
 const yaw = MathUtils.degToRad(-2.25)
 const along = Math.cos(yaw)
 const across = Math.sin(yaw)
+const sidelineThrow = 9.5
+const sidelinePull = 6.25
+const reachPitch = 3.8
+const floorPitch = 2.3
+const masterTangent = Math.tan(MathUtils.degToRad(27.068 / 2))
+
+// Keep the measured 16:9 composition. The other formats are authored:
+// a minimum horizontal half-angle of 16.6° reserves the service lane,
+// and a 7% longer lens keeps the 1.65 m marker under 30% on ultrawide.
+function liveTangent(aspect: number) {
+  const longer = 1 + 0.07 * MathUtils.smoothstep(aspect, 16 / 9, 21 / 9)
+  return Math.max(masterTangent / longer, 0.298 / aspect)
+}
+
+// Subject protection can open the lens immediately. Close at no more
+// than 24 vertical degrees per second, including the first point frame.
+function releaseLens(target: number, previous: number, dt: number) {
+  if (target >= previous) return target
+  const released = target + (previous - target) * Math.exp(-dt / 0.65)
+  const floor = Math.max(0, Math.atan(previous) - MathUtils.degToRad(12 * dt))
+  return Math.max(released, Math.tan(floor))
+}
 
 // The app can hand one camera to separate live and replay directors.
 const shifted = new WeakSet<PerspectiveCamera>()
@@ -48,6 +85,9 @@ const contactZone = box(0.14, -0.14, 0.14, 0.14)
 const body = box(0.46, 0, 2, 0.22)
 const strikeZone = box(0.56, 0.86, 1.9, 0.2)
 const sideline = box(1.04, 0, 2.26, 3.07)
+// With live player bounds, reserve the service area on each side.
+// Fitting an empty 3.07 m retreat on both ends shrinks tablet play.
+const serviceBounds = box(0.95, 0.76, 1.9, 1.95)
 const compact = box(1.08, 0, 2.02, 2.27)
 // A broad service lane keeps both sidelines and the incoming toss in
 // view. The players' moving bounds are fitted independently below.
@@ -69,6 +109,7 @@ export class BroadcastRig {
   private down = 0
   private extraTilt = 0
   private focusZ = 0
+  private exitZ = 0
   private retreat = 0
   private depthLead = 0
   private previousShot?: CameraCue['shot']
@@ -91,6 +132,89 @@ export class BroadcastRig {
     }
     const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
     return Math.max(Math.abs(x) / (-z * this.camera.aspect * width), Math.abs(y) / (-z * height))
+  }
+
+  // Track the ends independently of the score-driven pitch limits below.
+  private sidelineLens(cue: Extract<CameraCue, { shot: 'wide' | 'sideline' }>,
+                       base: number, reach: number, dt?: number) {
+    const side = this.end
+    // Pan toward the space opened by a retreat.
+    // A dead zone holds the table still through ordinary exchanges.
+    let offset = 0
+    let distance = 0
+    let split = 0
+    for (const subject of cue.subjects ?? []) {
+      const { x, z } = subject.position
+      split = Math.max(split, MathUtils.smoothstep(side * x, 1.1, 3.1))
+      // A diagonal recovery toward the lens fills the picture sooner
+      // than a retreat straight back from the end line.
+      const apparent = Math.abs(z) * sidelineThrow / Math.max(1, sidelineThrow - side * x)
+      const depth = MathUtils.smoothstep(Math.abs(z), 2.18, 3.65)
+      distance = Math.max(distance, depth)
+      const extra = Math.max(0, apparent - 3.35)
+      offset += Math.sign(z) * (depth * 0.33 + Math.min(1.6, extra * 0.5))
+    }
+    // The side boundary arrives sooner on tablets. Start following
+    // a deep lob before the exact frame fit has to pull the lens out.
+    // A retreat in the same direction already supplies this pan.
+    if (cue.ball) {
+      const z = cue.ball.z
+      const start = Math.max(1.78, sidelineThrow * this.camera.aspect * base - 1.04)
+      this.exitZ = Math.sign(z) * MathUtils.clamp((Math.abs(z) - start) * 0.53, 0, 1.35)
+    } else {
+      // Preserve the line of travel through the point hold.
+      this.exitZ = dt !== undefined ? this.exitZ * Math.exp(-dt / 0.32) : 0
+    }
+    if (this.exitZ * offset < 0) offset += this.exitZ
+    else if (Math.abs(this.exitZ) > Math.abs(offset)) offset = this.exitZ
+    const take = dt !== undefined ? -Math.expm1(-dt / 0.23) : 1
+    this.focusZ += (offset - this.focusZ) * take
+    this.retreat += (distance - this.retreat) * take
+    // Let the lens absorb part of a split step before tilting down.
+    return MathUtils.radToDeg(2 * Math.atan(base)) + this.retreat * 1.35 +
+      Math.max(reach * sidelinePull, split * 5.5)
+  }
+
+  private insertField(cue: ReplayCue, { ball, relativeTime }: InsertPose,
+    portrait: number, safe: Insets) {
+    const { x, y, z } = cue.impact
+    const camera = this.camera
+    const eye = camera.position
+    const aim = this.target
+    const side = this.end
+    // Keep a tight, steady composition over the strike itself, then
+    // follow the ball away with a two-subject frame on either side.
+    const blend = 0.33 * MathUtils.smoothstep(Math.abs(relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
+    aim.set(x, y, z).lerp(ball, blend)
+    let halfHeight = 0.285
+    if (cue.score) {
+      aim.y -= portrait * 0.105
+      // Leave a little optical headroom in the lower-score edit.
+      // Moving the aim higher loses the bottom of the blade instead.
+      if (cue.score.top > 0.5) halfHeight += 0.045
+      // A rising exit toward a compact upper-left score needs
+      // horizontal space beside it. Lead the exit from the impact
+      // anchor, leaving head-on and descending contacts unchanged.
+      if (cue.score.bottom < 0.5 && camera.aspect > 1) {
+        const corner = MathUtils.smoothstep(cue.score.right, 0.23, 0.44) *
+          MathUtils.smoothstep(camera.aspect, 1, 1.4)
+        const toward = MathUtils.smoothstep(side * (ball.z - z), 0, 0.13)
+        const lead = corner * toward * MathUtils.smoothstep(ball.y - y, 0, 0.27)
+        halfHeight += 0.02 * corner
+        aim.z += side * 0.208 * lead
+        aim.y += 0.026 * lead
+      }
+    }
+    camera.lookAt(aim)
+    camera.updateMatrixWorld()
+    let tangent = halfHeight / (eye.distanceTo(aim) * Math.min(camera.aspect, 1))
+    // Keep the blade's 140 mm envelope, but allow only 45 mm around
+    // the 20 mm radius ball as the two subjects separate.
+    for (const corner of contactZone) {
+      tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.impact), safe),
+        this.fit(this.scratch.copy(corner).multiplyScalar(0.045 / 0.14).add(ball), safe))
+    }
+    return tangent
   }
 
   constructor(readonly end: End = 1, readonly camera = new PerspectiveCamera(30, 16 / 9, 0.05, 120)) {}
@@ -122,7 +246,16 @@ export class BroadcastRig {
     const approaching = cue.shot === 'wide' && cue.ball
       ? Math.max(MathUtils.smoothstep(this.end * cue.ball.z, 2.6, 3.85),
         MathUtils.smoothstep(Math.abs(cue.ball.x), 1.05, 1.95)) : 0
-    const reserve = this.lateral && header ? 0.082 * (1 - expansion) * (cue.shot === 'player' ? 1 : approaching) : 0
+    // Short misses can reach the floor without crossing either threshold.
+    // Only below the playing surface, lead the result graphic using the
+    // measured board height (one title row plus gap is about 82% of it).
+    // The actual graphic takes precedence once the score is published.
+    const descent = (cue.shot === 'wide' || cue.shot === 'player' || cue.shot === 'sideline') && cue.ball
+      ? 1 - MathUtils.smoothstep(cue.ball.y, 0.08, 0.76) : 0
+    const reserve = this.lateral && header && score ? Math.max(
+      0.082 * (1 - expansion) * (cue.shot === 'player' ? 1 : approaching),
+      0.82 * (header - score.top) * descent,
+    ) : 0
     const top = MathUtils.clamp(Math.max(title, header + reserve) + 0.018,
       MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
@@ -148,83 +281,100 @@ export class BroadcastRig {
         // the same side of the action axis as the replay cameras.
         // A shorter throw at the same apparent table width clears the
         // near 0.76 m barrier for wide, low returns. Keep a fixed mount.
-        const throwDistance = 9.5
-        eye.set(throwDistance * side * along, 6, throwDistance * side * across)
-        fov = 27.068
-        // Pan toward the space opened by a retreat.
-        // A dead zone holds the table still through ordinary exchanges.
-        let offset = 0
-        let distance = 0
-        for (const subject of cue.subjects ?? []) {
-          const z = subject.position.z
-          const depth = MathUtils.smoothstep(Math.abs(z), 2.18, 3.65)
-          distance = Math.max(distance, depth)
-          offset += Math.sign(z) * depth * 0.33
-        }
-        const dt = cue.dt
-        const take = this.previousAspect === camera.aspect && dt !== undefined && dt >= 0
-          ? -Math.expm1(-dt / 0.23) : 1
-        this.focusZ += (offset - this.focusZ) * take
-        this.retreat += (distance - this.retreat) * take
-        const normal = Math.atan2(eye.y - 1.308, throwDistance)
-        const tangent = Math.tan(MathUtils.degToRad(fov / 2))
-        // A return crossing the near sideline needs landing space long
-        // before the ball reaches the bottom edge. Lead with a small tilt
-        // and a matching lens move, leaving ordinary table play untouched.
+        eye.set(sidelineThrow * side * along, 6, sidelineThrow * side * across)
+        const tracked = !!cue.subjects?.length
+        const base = tracked ? liveTangent(camera.aspect) : masterTangent
+        const dt = this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0
+          ? cue.dt : undefined
         const reach = cue.ball ? MathUtils.smoothstep(side * cue.ball.x, 1.55, 3.32) : 0
-        const desiredTilt = MathUtils.degToRad(3.8) * reach
+        fov = this.sidelineLens(cue, base, reach, dt)
+        const normal = Math.atan2(eye.y - 1.308, sidelineThrow)
+        // Resolve score clearance along the actual panned axis so that
+        // a deep retreat does not tilt the court past the far player.
+        const arm = Math.hypot(eye.x, eye.z - this.focusZ)
+        const axisX = eye.x / arm
+        const axisZ = (eye.z - this.focusZ) / arm
+        // The previous wider lens is still releasing at the decision.
+        // Use the field available this frame when reserving HUD space.
+        const planned = Math.tan(MathUtils.degToRad(fov / 2))
+        const tangent = dt === undefined ? planned : releaseLens(planned, this.previousTangent, dt)
+        // The shot can keep dropping for another 0.68 m after the
+        // main lens move. Lead the remaining descent with pitch alone.
+        const low = cue.ball ? MathUtils.smoothstep(side * cue.ball.x, 2.55, 4.12) *
+          (1 - MathUtils.smoothstep(cue.ball.y, 0.62, 1.62)) : 0
+        const desiredTilt = MathUtils.degToRad(reachPitch * reach + floorPitch * low)
         let tilt = desiredTilt
+        let maxTilt = Infinity
         if (cue.subjects) {
           // The scoreboard sits below the left end. Protect the shoe closest
           // to the camera, even for a wide split step toward the sideline.
           for (const { position } of cue.subjects) {
             if (side * position.z < 0) continue
-            const depth = (side * position.x + 0.46) * along + (side * position.z - 0.22) * across
-            const foot = Math.atan2(eye.y - position.y, throwDistance - depth)
+            const depth = arm - position.x * axisX - (position.z - this.focusZ) * axisZ
+            const radius = 0.46 * Math.abs(axisX) + 0.22 * Math.abs(axisZ)
+            const foot = Math.atan2(eye.y - position.y, depth - radius)
             // Estimate the leftmost shoe at the normal pitch. The margin
             // starts blending before it reaches the edge of the score.
-            const viewZ = (throwDistance - depth) * Math.cos(normal) + (eye.y - position.y) * Math.sin(normal)
-            const viewX = (side * position.x + 0.46) * across - (side * position.z + 0.22) * along
+            const viewZ = (depth - radius) * Math.cos(normal) + (eye.y - position.y) * Math.sin(normal)
+            const viewX = position.x * axisZ - (position.z - this.focusZ) * axisX -
+              0.46 * Math.abs(axisZ) - 0.22 * Math.abs(axisX)
             const left = 0.5 + viewX / (2 * viewZ * camera.aspect * tangent)
             const reserve = Math.atan((2 * shoeLimit(cue.score, left) - 1) * tangent)
             tilt = Math.max(tilt, foot - reserve - normal)
             if (cue.score && cue.score.bottom < 0.5) {
               // A top-mounted board can hide the face on a retreat toward
               // the far sideline. Bound the pitch with the far crown.
-              const far = (side * position.x - 0.46) * along + (side * position.z + 0.22) * across
-              const crown = Math.atan2(eye.y - position.y - 1.9, throwDistance - far)
+              const crown = Math.atan2(eye.y - position.y - 1.9, depth + radius)
               const top = Math.min(0.44, cue.score.bottom + 0.012)
-              const room = Math.atan((1 - 2 * top) * Math.tan(MathUtils.degToRad((fov + reach * 6.25) / 2)))
-              tilt = Math.min(tilt, crown + room - normal)
+              const room = Math.atan((1 - 2 * top) * tangent)
+              maxTilt = Math.min(maxTilt, crown + room - normal)
+              tilt = Math.min(tilt, maxTilt)
             }
           }
         }
-        // In compact landscape the scoreboard sits directly over a
-        // near-end lob. Lead the top rim of the ball below the panel
-        // before it reaches the panel's right edge. Hold the fixed mount.
-        if (cue.ball && cue.score && cue.score.bottom < 0.5) {
+        // Lead an exit toward the score before it crosses the panel's
+        // right edge. A lower score can conceal the last few centimetres
+        // of an otherwise routine missed return.
+        if (cue.ball && cue.score) {
           const { x, y, z } = cue.ball
-          const distance = throwDistance - side * (x * along + z * across)
+          const distance = arm - x * axisX - (z - this.focusZ) * axisZ
           const depth = distance * Math.cos(normal) + (eye.y - y) * Math.sin(normal)
-          const screenX = 0.5 + side * (x * across - z * along) / (2 * depth * camera.aspect * tangent)
-          const weight = 1 - MathUtils.smoothstep(screenX - cue.score.right, 0.04, 0.19)
-          const top = Math.min(0.44, cue.score.bottom + 0.031)
-          const limit = Math.atan2(eye.y - y - 0.02, distance) + Math.atan((1 - 2 * top) * tangent) - normal
-          if (limit < tilt) tilt = MathUtils.lerp(tilt, limit, weight)
-        }
-        if (cue.dt !== undefined && cue.dt >= 0) {
-          // Protect immediately, then ease back from either direction.
-          if (Math.abs(this.extraTilt) > Math.abs(tilt) && tilt * this.extraTilt >= 0) {
-            tilt += (this.extraTilt - tilt) * Math.exp(-cue.dt / 0.36)
+          const screenX = 0.5 + (x * axisZ - (z - this.focusZ) * axisX) / (2 * depth * camera.aspect * tangent)
+          if (cue.score.bottom < 0.5) {
+            const weight = 1 - MathUtils.smoothstep(screenX - cue.score.right, 0.04, 0.19)
+            const top = Math.min(0.44, cue.score.bottom + 0.031)
+            const limit = Math.atan2(eye.y - y - TABLE.ballRadius, distance) + Math.atan((1 - 2 * top) * tangent) - normal
+            const previous = Math.max(tilt, this.extraTilt)
+            if (weight && limit < previous) maxTilt = Math.min(maxTilt, MathUtils.lerp(previous, limit, weight))
+            if (limit < tilt) tilt = MathUtils.lerp(tilt, limit, weight)
+          } else if (cue.score.top > 0.5) {
+            const weight = 1 - MathUtils.smoothstep(screenX - cue.score.right, 0.02, 0.10)
+            // Open toward the floor while descending, then protect the
+            // lower rim exactly. Do not follow table bounces or the toss.
+            const bottom = Math.max(0.56, cue.score.top - 0.018)
+            const room = Math.atan((2 * bottom - 1) * tangent)
+            const floor = Math.atan2(eye.y, distance) - normal - room
+            const lead = 1 - MathUtils.smoothstep(y, 0.16, TABLE.height)
+            const rim = Math.atan2(eye.y - y + TABLE.ballRadius, distance) - normal - room
+            tilt = MathUtils.lerp(tilt, Math.max(tilt, floor * lead, rim), weight)
           }
         }
+        // A residual downward tilt must not move a retreating athlete
+        // or an incoming lob back under the upper score.
+        if (dt !== undefined && Math.abs(this.extraTilt) > Math.abs(tilt) && tilt * this.extraTilt >= 0) {
+          const released = tilt + (this.extraTilt - tilt) * Math.exp(-dt / 0.36)
+          tilt = Math.min(released, maxTilt)
+        }
         this.extraTilt = tilt
-        aim.set(0, eye.y - throwDistance * Math.tan(normal + tilt), this.focusZ)
-        // An upper scoreboard limits the tilt to protect the near face.
-        // Replace any lost downward field with an equivalent wider lens.
-        const missing = Math.max(0, desiredTilt - Math.max(0, tilt))
-        fov += this.retreat * 1.35 + reach * 6.25 + MathUtils.radToDeg(missing) * 2.4
-        bounds = sideline
+        aim.set(0, eye.y - arm * Math.tan(normal + tilt), this.focusZ)
+        // A high score can block the last part of the tilt. Budget for
+        // that constraint over the whole approach, before the pitch stops.
+        if (cue.ball && cue.score && cue.score.bottom < 0.5) {
+          const travel = MathUtils.smoothstep(side * cue.ball.x, 1.55, 4)
+          const blocked = Math.max(0, reachPitch + floorPitch - MathUtils.radToDeg(Math.max(0, maxTilt)))
+          fov += Math.max(0, travel * (sidelinePull + blocked * 2.4) - reach * sidelinePull)
+        }
+        bounds = tracked ? serviceBounds : sideline
         break
       }
       case 'wide':
@@ -263,10 +413,18 @@ export class BroadcastRig {
         const push = MathUtils.smoothstep(cue.elapsed, 0, 2.5)
         const facing = cue.player.z < 0 ? 1 : -1
         if (cue.head) {
-          const lead = 0.245 * Math.min(camera.aspect, 1)
-          eye.set(cue.player.x + side * (3.65 - 0.25 * push), 1.54, cue.player.z + facing * 4.3)
-          aim.set(cue.head.x, cue.head.y - 0.14, cue.head.z + facing * lead)
-          fov = MathUtils.radToDeg(2 * Math.atan((0.51 - 0.045 * push) / eye.distanceTo(aim)))
+          // Leave the returning blade and wrist in the waist-up shot. Turn
+          // toward the end line on a phone, staying on the same side of the
+          // playing axis so the winner retains inward looking room.
+          const narrow = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1)
+          const open = facing === side ? narrow : 0
+          const lowerTitle = camera.aspect > 1 && cue.score && cue.score.bottom < 0.5
+          eye.set(cue.player.x + side * (3.65 - 2.7 * open - 0.25 * push), 1.54,
+            cue.player.z + facing * (4.3 + 1.25 * open))
+          aim.set(cue.head.x - side * 0.126 * open, cue.head.y - (lowerTitle ? 0.335 : 0.216),
+            cue.head.z + facing * 0.33 * Math.min(camera.aspect, 1) * (1 - open))
+          const halfHeight = (lowerTitle ? 0.71 : 0.675) + 0.04 * open - 0.045 * push
+          fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
           break
         }
         const lead = 0.19 * Math.min(camera.aspect, 1)
@@ -293,34 +451,19 @@ export class BroadcastRig {
         break
       }
       case 'contact': {
-        const { x, y, z } = cue.impact
+        const { z } = cue.impact
         // A steeper insert puts the court under the blade in portrait.
         // Leave the header clear of the contact and the striking hand.
         eye.set((4.4 - 0.9 * insert) * side, 1.63 + 2.8 * insert, -z * (0.24 + 1.35 * insert))
-        // Keep a tight, steady composition over the strike itself, then
-        // follow the ball away with a two-subject frame on either side.
-        const blend = 0.33 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
-        aim.set(x, y, z).lerp(cue.ball, blend)
-        let halfHeight = 0.285
-        if (cue.score) {
-          aim.y -= portrait * 0.105
-          // Leave a little optical headroom in the lower-score edit.
-          // Moving the aim higher loses the bottom of the blade instead.
-          if (cue.score.top > 0.5) halfHeight += 0.045
-          // A rising exit toward a compact upper-left score needs
-          // horizontal space beside it. Lead the exit from the impact
-          // anchor, leaving head-on and descending contacts unchanged.
-          if (cue.score.bottom < 0.5 && camera.aspect > 1) {
-            const corner = MathUtils.smoothstep(cue.score.right, 0.23, 0.44) *
-              MathUtils.smoothstep(camera.aspect, 1, 1.4)
-            const toward = MathUtils.smoothstep(side * (cue.ball.z - z), 0, 0.13)
-            const lead = corner * toward * MathUtils.smoothstep(cue.ball.y - y, 0, 0.27)
-            halfHeight += 0.02 * corner
-            aim.z += side * 0.208 * lead
-            aim.y += 0.026 * lead
-          }
+        // Choose the lens from both sides of the pinned contact before
+        // showing the insert. The actual sample still protects a curved
+        // return between them. Evaluate it last to leave the pan in place.
+        let field = 0
+        if (cue.insert) for (const pose of cue.insert) {
+          field = Math.max(field, this.insertField(cue, pose, portrait, safe))
         }
-        fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
+        field = Math.max(field, this.insertField(cue, cue, portrait, safe))
+        fov = MathUtils.radToDeg(2 * Math.atan(field))
         break
       }
       case 'follow': {
@@ -350,11 +493,12 @@ export class BroadcastRig {
           // from a higher camera behind the landing instead.
           const deep = Math.abs(finish.z) > 3.7 && Math.abs(finish.x) < 1.35
           const direction = Math.sign(finish.z) || -Math.sign(cue.impact.z) || -side
+          // Clear the striker when the follow opens just after a low return.
           const shoulder = deep ? 0 : 1 - MathUtils.smoothstep(Math.abs(finish.x), 1.3, 2)
-          const endAngle = deep ? Math.atan2(6.8 * direction, 1.45) : Math.atan2(-6.95 * direction, 0.65 + 0.65 * shoulder)
+          const endAngle = deep ? Math.atan2(6.8 * direction, 1.45) : Math.atan2(-6.95 * direction, 0.65 + 1.80 * shoulder)
           const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), endAngle, portrait)
           const radius = MathUtils.lerp(Math.hypot(eye.x, eye.z), Math.hypot(6.95, 0.65), portrait)
-          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, deep ? 6.25 : 3.85 + 1.08 * shoulder, portrait), radius * Math.sin(angle))
+          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, deep ? 6.25 : 3.85 + 1.45 * shoulder, portrait), radius * Math.sin(angle))
           aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
         }
         fov = 27
@@ -362,8 +506,14 @@ export class BroadcastRig {
         break
       }
     }
-    camera.lookAt(aim)
-    camera.updateMatrixWorld()
+    if (cue.shot !== 'contact') {
+      camera.lookAt(aim)
+      camera.updateMatrixWorld()
+    }
+    // Keep focus on the face when framing deliberately leads the winner.
+    camera.focus = cue.shot === 'reaction' && cue.head
+      ? -this.scratch.copy(cue.head).applyMatrix4(camera.matrixWorldInverse).z : eye.distanceTo(aim)
+    camera.userData.broadcastShot = cue.shot
     let tangent = Math.tan(MathUtils.degToRad(fov / 2))
     if (bounds) {
       for (let i = 0; i < bounds.length; ++i) {
@@ -371,9 +521,8 @@ export class BroadcastRig {
         if (bounds === lane) this.scratch.lerp(compact[i], expansion)
         tangent = Math.max(tangent, this.fit(this.scratch, safe))
       }
-    } else {
-      const face = cue.shot === 'reaction' && cue.head
-      tangent /= Math.min(face ? Math.max(0.71, camera.aspect) : camera.aspect, 1)
+    } else if (cue.shot === 'reaction') {
+      tangent /= Math.min(cue.head ? Math.max(0.9, camera.aspect) : camera.aspect, 1)
     }
     if (this.lateral) {
       // Keep the service lane centred until a player reaches beyond it.
@@ -387,8 +536,8 @@ export class BroadcastRig {
         tangent = Math.max(tangent, this.fit(this.scratch, safe))
       }
     }
-    if ('impact' in cue) {
-      if (cue.athletes && cue.shot !== 'contact') {
+    if ('impact' in cue && cue.shot !== 'contact') {
+      if (cue.athletes) {
         for (const [index, athlete] of cue.athletes.entries()) {
           const range = cue.coverage?.ranges[index]
           const lo = range?.min ?? athlete.position
@@ -403,18 +552,8 @@ export class BroadcastRig {
           }
         }
       }
-      if (cue.shot === 'contact') {
-        for (const corner of contactZone) {
-          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.impact), safe))
-        }
-      }
-      // The blade needs its own clearance at the impact location. As the
-      // ball exits, a second blade-sized envelope produces a visible zoom
-      // surge at the edges. Keep 45 mm half-width around the 20 mm
-      // radius ball, plus the normal action-safe insets.
-      const ballScale = cue.shot === 'contact' ? 0.045 / 0.14 : 1
       for (const corner of contactZone) {
-        tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).multiplyScalar(ballScale).add(cue.ball), safe))
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.ball), safe))
         if (cue.coverage) {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.coverage.apex), safe))
         }
@@ -457,8 +596,24 @@ export class BroadcastRig {
       const b = cue.ball
       // Stay on a live return down to the floor. A wide miss can remain
       // in play for dozens of ticks after dropping below the table.
-      if (b && Math.abs(b.z) < 5.5 && Math.abs(b.x) < 4 && b.y >= 0 && b.y < 5.5) {
-        tangent = Math.max(tangent, this.fit(this.scratch.copy(b), safe))
+      // The live engine can still award a point out to 6 m along Z
+      // and 4 m across X (native/engine/src/rally.cpp).
+      const inPlay = b && (cue.shot === 'sideline'
+        ? Math.abs(b.z) <= 6 && Math.abs(b.x) <= 4
+        : Math.abs(b.z) < 5.5 && Math.abs(b.x) < 4)
+      if (inPlay && b.y >= 0 && b.y < 5.5) {
+        const required = this.fit(this.scratch.copy(b), safe)
+        if (cue.shot === 'sideline') {
+          // Ease into the horizontal fit before reaching the safe edge.
+          // The rounded maximum never undercuts the required field.
+          const { x, z } = this.scratch
+          const width = camera.aspect * (1 - 2 * (x < 0 ? left : right))
+          const edge = (Math.abs(x) + TABLE.ballRadius) / ((-z - TABLE.ballRadius) * width)
+          const band = tangent * 0.12
+          const overlap = Math.max(0, band - Math.abs(tangent - edge))
+          tangent = Math.max(tangent, edge) + overlap * overlap / (4 * band)
+        }
+        tangent = Math.max(tangent, required)
       }
     }
     // Fit the whole vertical span, allowing the principal point to shift.
@@ -486,11 +641,7 @@ export class BroadcastRig {
         const settle = Math.exp(-cue.dt / 0.24)
         desiredRise = this.previousRise * settle
         desiredShift = this.previousShift * settle
-        const excess = Math.max(0, this.previousTangent - tangent)
-        // Limit even the steepest return to 24 vertical degrees/second.
-        const released = tangent + excess * Math.exp(-cue.dt / 0.65)
-        const floor = Math.max(0, Math.atan(this.previousTangent) - MathUtils.degToRad(12 * cue.dt))
-        tangent = Math.max(released, Math.tan(floor))
+        tangent = releaseLens(tangent, this.previousTangent, cue.dt)
       }
       this.previousAspect = camera.aspect
       this.previousTangent = tangent
@@ -509,17 +660,25 @@ export class BroadcastRig {
       const rail = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
       rise = Math.max(rise, Math.min(rail + 0.01, 0.5 - top - this.up / (2 * tangent)))
     }
-    if (cue.shot === 'reaction' && cue.head && cue.titleBottom) {
-      // A portrait point banner can run across the subject's hairline.
-      // Move the lens centre down only as far as the crown requires.
+    const span = 2 * camera.aspect * tangent
+    let shift = this.lateral ? MathUtils.clamp(desiredShift,
+      this.right / span + right - 0.5, 0.5 - left - this.left / span) : 0
+    if (cue.shot === 'reaction' && cue.head) {
       const { x, y, z } = cue.head
       this.scratch.set(x, y + 0.18, z).applyMatrix4(camera.matrixWorldInverse)
       const crown = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
-      rise = Math.min(0, crown - Math.min(0.47, cue.titleBottom + 0.022))
+      // On short landscapes the board and point title occupy opposite
+      // edges. Frame beside the board to avoid pushing the grip into the
+      // lower title. On phones keep the crown below both upper graphics.
+      let banner = cue.titleBottom ?? 0
+      if (cue.score && cue.score.bottom < 0.5) {
+        const temple = 0.5 + (this.scratch.x - 0.14) / (-span * this.scratch.z)
+        if (camera.aspect > 1 && cue.score.right < 0.5) {
+          shift = Math.min(0, temple - cue.score.right - 0.018)
+        } else if (temple < cue.score.right + 0.018) banner = Math.max(banner, cue.score.bottom)
+      }
+      rise = Math.min(0, crown - Math.min(0.47, banner + 0.022))
     }
-    const span = 2 * camera.aspect * tangent
-    const shift = this.lateral ? MathUtils.clamp(desiredShift,
-      this.right / span + right - 0.5, 0.5 - left - this.left / span) : 0
     this.previousRise = rise
     this.previousShift = shift
     if (rise || shift) {

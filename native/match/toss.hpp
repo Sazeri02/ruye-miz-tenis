@@ -29,8 +29,11 @@ public:
         bounds(ball.position);
     }
 
-    bool sample(Tick tick, const BallState& ball, bool visible, bool freeArmClear) {
-        if (!clean_ || tick <= tick_ || tick - tick_ != 1 || !finite(ball))
+    // Only the final sample may end partway through a tick, at the strike.
+    bool sample(Tick tick, const BallState& ball, bool visible, bool freeArmClear,
+                double seconds = tt::Dt) {
+        if (!clean_ || tick <= tick_ || tick - tick_ != 1 || !finite(ball) ||
+            !(seconds >= 0 && seconds <= tt::Dt))
             return clean_ = false;
         bounds(ball.position);
         facts_.visible &= visible;
@@ -41,7 +44,7 @@ public:
         // to the zero crossing so the sampled peak never rounds a legal toss down.
         if (up > 0 && down < 0) {
             const double fraction = up / (up - down);
-            peak_ = std::max(peak_, previous_.position.y + 0.5 * up * fraction * tt::Dt);
+            peak_ = std::max(peak_, previous_.position.y + 0.5 * up * fraction * seconds);
         }
         peak_ = std::max(peak_, ball.position.y);
         facts_.falling = down < 0;

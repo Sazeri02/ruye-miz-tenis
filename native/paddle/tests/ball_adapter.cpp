@@ -1,4 +1,5 @@
 #include "paddle/paddle.hpp"
+#include "centre.hpp"
 #include "ball/flight.hpp"
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,7 @@ int main() {
         const auto c = paddle::sweepFlight(incoming,end,bat,bat);
         if (!c.hit || c.surface!=paddle::Surface::Front) ++errors;
         maxY = std::max(maxY,std::abs(c.point.y-at.position.y));
-        const double expected = -at.velocity.z*paddle::inverted.restitution;
+        const double expected = -centre::rebound(at.velocity.z);
         maxVz = std::max(maxVz,std::abs(c.outgoing.velocity.z-expected));
     }
     std::printf("ball adapter: %d errors, max Y %.3g m, max speed %.3g m/s\n",

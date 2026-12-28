@@ -30,15 +30,21 @@ export function fixturePreview(view: View) {
   if (view.last) {
     const { names, games, scores } = view.last
     const card = element('div', 'tt-fixture')
-    card.append(element('strong', '', 'Last result · Games'))
+    const won = view.last.winner === view.player.id
+    const round = view.report?.resultRound ?? 'Last result'
+    card.append(element('strong', '', round + (won ? ' · Win' : ' · Loss') + ' · Games'))
     for (const [i, player] of names.entries()) {
-      const line = element('div')
+      const line = element('div', i === (won ? 0 : 1) ? 'tt-result-won' : 'tt-result-lost')
       line.append(element('bdi', '', player), element('b', '', String(games[i])))
       card.append(line)
     }
     const sets = element('section', 'tt-sets')
     sets.setAttribute('aria-label', 'Game scores, ' + names[0] + ' first')
-    for (const [near, far] of scores) sets.append(element('span', '', near + '–' + far))
+    for (const [index, [near, far]] of scores.entries()) {
+      const score = element('span', '', near + '–' + far)
+      score.title = 'Game ' + (index + 1) + ' · ' + names[near > far ? 0 : 1]
+      sets.append(score)
+    }
     card.append(sets)
     content.append(card)
   }
@@ -51,8 +57,12 @@ export function fixturePreview(view: View) {
     return { content, label: 'Continue draw' }
   }
 
-  content.append(element('strong', '', 'Event winner · ' + view.step.champion.name),
-    element('p', '', view.complete ? 'Circuit leader · ' + view.leader.name
-      : 'Play the opening match of your next event.'))
+  const champion = element('strong', '', 'Event winner · ')
+  champion.append(element('bdi', '', view.step.champion.name))
+  const next = element('p')
+  if (view.complete) next.append('Circuit leader · ', element('bdi', '', view.leader.name))
+  else if (view.report?.nextEvent) next.append('Next · ', element('bdi', '', view.report.nextEvent))
+  else next.textContent = 'Play the opening match of your next event.'
+  content.append(champion, next)
   return { content, label: view.complete ? undefined : 'Next event' }
 }

@@ -1,3 +1,4 @@
+import { createSurrounds } from './reflections'
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
 import { earlyClaps, onsetWash, prepareSpace, renderSpace, type Space } from './space'
@@ -10,6 +11,39 @@ function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array)
   buffer.getChannelData(0).set(left)
   if (right) buffer.getChannelData(1).set(right)
   return buffer
+}
+
+// Matching only the single highest sample lets the phase of a random pulse
+// obscure a change of force. Trim the completed mono shot once, leaving
+// velocity and distance to the event fader. The nominal energies are in
+// squared samples at BANK_RATE. Keep a little variation and the quieter rim.
+export function impactTrim(cue: 'racket' | 'table', data: Float32Array, edge = 0) {
+  const target = cue === 'racket' ? 14 * (1 - 0.25 * edge) : 18
+  let energy = 0, peak = 0
+  for (let i = 0; i < data.length; i++) {
+    const v = data[i]
+    energy += v * v
+    peak = Math.max(peak, Math.abs(v))
+  }
+  if (!peak) return 1
+  const trim = Math.sqrt(target / (0.9 * energy + 0.1 * target))
+  // Maximum event gains are 0.805 on the blade and 0.612 on the board.
+  return Math.min(trim, (cue === 'racket' ? 1.15 : 1.35) / peak)
+}
+
+// A brush excites the shell as well as the short rubber slip. Emphasize
+// changes only during contact. More transfer sustains the fine texture for
+// longer while leaving the supporting blade or board to ring out naturally.
+export function addBrush(data: Float32Array, slip: Float32Array, amount: number) {
+  const strength = amount * (1.8 - 0.8 * amount)
+  const decay = Math.exp(-1 / (BANK_RATE * (0.002 + 0.009 * amount)))
+  let previous = 0, envelope = strength
+  for (let i = 0; i < slip.length; i++) {
+    const dry = data[i]
+    data[i] = dry + envelope * (0.28 * (dry - previous) + 0.48 * slip[i])
+    previous = dry
+    envelope *= decay
+  }
 }
 
 // Two decorrelated soles share one voice. Project each separately before
@@ -48,6 +82,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     channels[name].gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
   }
   // Attenuate dry and wet together so a court mute also silences room tails.
+  const surrounds = createSurrounds(ctx, channels.court)
   let reverb = ctx.createConvolver()
   reverb.normalize = false
   reverb.connect(channels.court)
@@ -255,7 +290,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     }
     if (sound.brush) {
       const brush = clip('brush', false, variant).getChannelData(0)
-      for (let i = 0; i < brush.length; i++) data[i] += brush[i] * 0.32 * sound.brush
+      addBrush(data, brush, sound.brush)
     }
     return result
   }
@@ -276,7 +311,10 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     source.buffer = impactLayer(sound, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
     if (cue === 'applause') reactions.add(fader)
-    fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
+    const trim = cue === 'racket' || cue === 'table'
+      ? impactTrim(cue, source.buffer.getChannelData(0), sound.edge)
+      : cue === 'applause' ? 0.54 : 1
+    fader.gain.value = gain * trim
     stereoPan.pan.value = sound.feet ? 0 : pan
     source.connect(fader)
     // Shape the direct path only. The venue impulse already includes
@@ -296,6 +334,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       send.gain.value = (sound.room ?? 0.3) * Math.SQRT1_2
       fader.connect(send).connect(reverb)
     }
+    const disconnectReturns = send && sound.returns && surrounds.connect(send, sound.returns)
     const release = () => {
       source.onended = null
       source.disconnect()
@@ -304,6 +343,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       stereoPan.disconnect()
       colour?.disconnect()
       send?.disconnect()
+      disconnectReturns?.()
       voices.delete(source)
     }
     source.onended = release
@@ -378,6 +418,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (ready) bed.stop()
     stopVoices()
     for (const node of [drift, depth, bed, bedGain, audience, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    surrounds.dispose()
     buffers.clear()
   }
 

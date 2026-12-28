@@ -1,7 +1,7 @@
 import { Scene, PerspectiveCamera, WebGLRenderer, Raycaster, Vector3 } from 'three'
 import { createModule as createHUD } from '../../src/ui'
 import { createLoop } from '../../src/app/loop'
-import { HZ } from '../../src/contracts'
+import { HZ, TABLE } from '../../src/contracts'
 import { decode, loadEngine } from '../../src/app/engine'
 import { calibration, fallbackLights } from '../../src/app/calibration'
 import { matchBall } from '../../src/app/matchBall'
@@ -120,8 +120,8 @@ function court(root) {
 
 // Exercise native paddle responses through controls. No pose injection.
 function strike(command, step, mode) {
-  if (mode === 'high' && step === 401) Object.assign(command, { swing: true, power: 1, spin: 0.6, aimZ: 0.5 })
-  if (mode === 'wide' && step === 396) Object.assign(command, { swing: true, power: 0.75 })
+  if (mode === 'high' && step === 409) Object.assign(command, { swing: true, power: 0.55, spin: -0.6, aimZ: 0.8 })
+  if (mode === 'wide' && step === 405) Object.assign(command, { swing: true, power: 0.55, spin: -0.6, aimZ: -0.75 })
 }
 
 // Find sample times from a separate native run. Physics refinements can change
@@ -132,17 +132,27 @@ async function trace(mode) {
   let height = 0
   let apex = 0
   let point = 0
+  let finish
+  let lastStrike = 0
   for (let step = 1; step <= HZ * 6; ++step) {
     const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: step === 1 }
     strike(command, step, mode)
     const { state, events } = engine.step(command)
+    if (state.phase === 'rally') finish = state.ball.position
     if (state.ball.position.y > height && state.phase === 'rally') {
       height = state.ball.position.y
       apex = step
     }
+    if (events.some(e => e.kind === 'paddle')) lastStrike = step
     if (events.some(e => e.kind === 'point')) point = step
     if (point && state.phase === 'ready') {
-      if (apex <= 404 || apex >= point - 1) throw Error('Missing post-return apex')
+      if (mode === 'routine') {
+        if (!(finish?.z > 2.8 && finish.x > 0.8 && finish.y < 0.06)) throw Error('Missing low score-side finish')
+      } else {
+        if (apex <= 404 || apex >= point - 1) throw Error('Missing post-return apex')
+        const expected = mode === 'high' ? height > 2.3 && Math.abs(finish.z) > 3.7 : Math.abs(finish.x) > 2
+        if (!expected) throw Error('Missing ' + mode + ' finish')
+      }
       return { apex, point, ready: step }
     }
   }
@@ -178,7 +188,16 @@ export async function mountFlight(root, mode = 'high') {
       const x = (1 + ball.x) * innerWidth / 2
       const y = (1 - ball.y) * innerHeight / 2
       if (x < 2 || x > innerWidth - 2 || y < 2 || y > innerHeight - 2 || Math.abs(ball.z) >= 1) misses++
-      if (x >= board.left && x <= board.right && y >= board.top && y <= board.bottom) blocked++
+      // Include the rim on the broadcast master. A centre-only check
+      // misses partial occlusion as the ball descends behind the score.
+      let radius = 0
+      if (director.shot === 'sideline') {
+        const local = new Vector3().copy(pose.ball.position).applyMatrix4(camera.matrixWorldInverse)
+        const focal = camera.projectionMatrix.elements[5] * innerHeight / 2
+        radius = focal * TABLE.ballRadius * local.length() / (-local.z * (-local.z - TABLE.ballRadius))
+      }
+      if (x + radius >= board.left && x - radius <= board.right &&
+          y + radius >= board.top && y - radius <= board.bottom) blocked++
     },
   }
   const loop = createLoop(engine, [...layers, director, hud, measure], 0)

@@ -59,7 +59,11 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             events.count -= drop;
             for (int j=i+drop; j<events.count; ++j) {
                 events.items[j] = events.items[j+drop];
-                if (approach) approach->velocity[j] = approach->velocity[j+drop];
+                if (approach) {
+                    approach->velocity[j] = approach->velocity[j+drop];
+                    approach->centre[j] = approach->centre[j+drop];
+                    approach->seconds[j] = approach->seconds[j+drop];
+                }
             }
             break;
         }
@@ -136,8 +140,12 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         if (!makeRoom()) return reject();
         // Start from the most recent response, even if several impacts
         // share this tick. Only the selected blade needs an umpire sample.
-        if (approach)
-            approach->velocity[events.count] = ball::flight(end.ball, earliest.time).velocity;
+        if (approach) {
+            const auto incoming = ball::flight(end.ball, earliest.time);
+            approach->velocity[events.count] = incoming.velocity;
+            approach->centre[events.count] = incoming.position;
+            approach->seconds[events.count] = std::min(Dt, elapsed + earliest.time);
+        }
         events.items[events.count++] = paddle::apply(end.ball, earliest, actor, end.tick);
         compressed = support.settle(actor, earliest, end.ball);
         if (compressed) held = support;

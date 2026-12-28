@@ -5,6 +5,7 @@
 namespace tt::ai {
 
 enum class Skill { club, advanced, elite };
+enum class Style { blocker, allround, attacker };
 enum class Stroke { none, serve, push, block, loop, smash };
 
 struct Profile {
@@ -30,6 +31,8 @@ public:
     // Call once on a rules change of ends, between points.
     void changeEnds();
     InputCommand step(const Snapshot& state);
+    // Seeded for the match, independent of skill and court end.
+    Style style() const { return gameStyle; }
     Stroke stroke() const { return shot; }
     float rallyLoad() const { return load; }
     float placementBias() const;
@@ -44,16 +47,19 @@ private:
     float noise();
     void prepareServe(float rivalX, bool pressure);
     void plan(const detail::Intercept&, float gap, float rivalX, bool pressure);
+    void planCounter(const detail::Intercept&, float gap, float rivalX, bool pressure);
+    void placeCounter(const detail::Intercept&, float rivalX, float width, float bodyChance, bool stretched);
     void move(float dx, float dz);
     std::array<detail::Sighting, 64> delay{};
     detail::Flight flight{};
     InputCommand output{}, servicePlan{};
     Profile ability{};
-    std::uint32_t rng{}, lastTick{};
+    std::uint32_t rng{}, lastTick{}, coastTicks{};
     int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
     float load{}, learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
-    float laneX{}, plannedDepth{}, lastSide{}, repetition{}, spread{};
+    float laneX{}, plannedDepth{}, lastSide{}, repetition{}, spread{}, previousX{};
     Stroke shot{};
+    Style gameStyle{};
     Phase phase = Phase::match;
     bool active{}, committed{}, sampled{}, served{};
 };

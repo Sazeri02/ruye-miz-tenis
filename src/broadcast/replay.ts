@@ -121,7 +121,7 @@ export class ReplayBuffer<T> {
 export type ReplayShot = 'approach' | 'contact' | 'follow'
 
 /** A random-access edit list. Cuts share source time, including on a scrub. */
-export function planReplay(first: number, impact: number, last: number, speed = 0, extent: 'stroke' | 'point' = 'stroke') {
+export function planReplay(first: number, impact: number, last: number, speed = 0, extent: 'stroke' | 'point' = 'stroke', holdLanding = false) {
   if (![first, impact, last].every(Number.isFinite) || !(first <= impact && impact <= last && first < last)) {
     throw new RangeError('Impact must be in a nonempty recording')
   }
@@ -133,25 +133,39 @@ export function planReplay(first: number, impact: number, last: number, speed = 
   // Budget about 0.46 m of travel either side of impact. Keep the on-air
   // duration stable by changing playback rate, never the source snapshots.
   const halfSpan = Number.isFinite(speed) && speed > 0 ? Math.min(0.175, Math.max(0.025, 0.46 / speed)) : 0.175
-  const closeIn = Math.max(start, impact - halfSpan)
-  const closeOut = Math.min(end, impact + halfSpan)
   const rate = halfSpan / 0.7
-  const approach = (closeIn - start) / 0.8
+  // Avoid one-frame edits and preserve exact source-clock inversion at all rates.
+  const minimum = 0.2
+  const threshold = halfSpan + minimum * rate
+  const closeIn = impact - start <= threshold ? start : impact - halfSpan
+  const closeOut = end - impact <= threshold ? end : impact + halfSpan
+  const approach = closeIn === start ? 0 : Math.max(minimum, (closeIn - start) / 0.8)
+  const follow = closeOut === end ? 0 : Math.max(minimum, (end - closeOut) / 0.65)
+  const approachRate = approach ? (closeIn - start) / approach : 0
+  const followRate = follow ? (end - closeOut) / follow : 0
   const cut = approach + (closeOut - closeIn) / rate
-  const duration = cut + (end - closeOut) / 0.65
+  const finish = cut + follow
+  const duration = finish + (extent === 'point' && holdLanding ? 0.16 : 0)
   const impactTime = approach + (impact - closeIn) / rate
   return {
-    start, end, duration, impactTime, halfSpan,
-    at(elapsed: number): { shot: ReplayShot; sourceTime: number; done: boolean } {
+    start, end, duration, impactTime, halfSpan, closeIn, closeOut,
+    timeAt(source: number) {
+      if (!Number.isFinite(source)) throw new RangeError('Invalid source clock')
+      if (source <= start) return 0
+      if (source >= end) return duration
+      if (source < closeIn) return (source - start) / approachRate
+      if (source < closeOut) return approach + (source - closeIn) / rate
+      return cut + (source - closeOut) / followRate
+    },
+    at(elapsed: number): { shot: ReplayShot; sourceTime: number; rate: number; done: boolean } {
       if (!Number.isFinite(elapsed)) throw new RangeError('Invalid replay clock')
       const time = Math.max(0, Math.min(duration, elapsed))
       const done = elapsed >= duration
-      if (time === impactTime) return { shot: 'contact', sourceTime: impact, done }
-      if (time < approach) return { shot: 'approach', sourceTime: start + time * 0.8, done }
-      if (time < cut || closeOut === end) {
-        return { shot: 'contact', sourceTime: done ? end : closeIn + (time - approach) * rate, done }
-      }
-      return { shot: 'follow', sourceTime: done ? end : closeOut + (time - cut) * 0.65, done }
+      if (time === impactTime) return { shot: 'contact', rate, sourceTime: impact, done }
+      if (time >= finish) return { shot: follow ? 'follow' : 'contact', sourceTime: end, rate: 0, done }
+      if (time < approach) return { shot: 'approach', sourceTime: start + time * approachRate, rate: approachRate, done }
+      if (time < cut) return { shot: 'contact', sourceTime: closeIn + (time - approach) * rate, rate, done }
+      return { shot: 'follow', sourceTime: closeOut + (time - cut) * followRate, rate: followRate, done }
     },
   }
 }

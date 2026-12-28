@@ -1,4 +1,5 @@
 #include "paddle/paddle.hpp"
+#include "centre.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -25,7 +26,7 @@ int main() {
     if (repeat.hit) return 3;
     ball.position.z += ball.velocity.z*(Dt-c.time);
     const double clearance = ball.position.z-to.paddle.z-gear.halfDepth-.020;
-    const double predicted = closing*gear.front.restitution*(Dt-c.time);
+    const double predicted = centre::rebound(closing)*(Dt-c.time);
     if (std::abs(clearance-predicted)>1e-12) return 4;
     std::printf("reference crossing: one event at %.7f ms, remaining gap %.6f m\n",
                 c.time*1000,clearance);

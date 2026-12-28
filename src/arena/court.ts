@@ -3,6 +3,12 @@ import { nameplate } from './marks'
 import type { Parts } from './batches'
 
 export const COURT = Object.freeze({ width: 8.4, length: 15.4, board: 0.76 })
+export const MAT = Object.freeze({
+  width: COURT.width + 0.15,
+  length: COURT.length + 0.15,
+  thickness: 0.012,
+  roll: COURT.width / 5,
+})
 
 // From each boundary the local +Z axis points toward the net.
 export function boundaries(p: Parts, build: (width: number, side: number) => void) {
@@ -34,9 +40,9 @@ function emblem(p: Parts, x: number, z: number, accent: number) {
 export function makeCourt(p: Parts, venue: Venue) {
   const graphite = venue.name === 'graphite'
   const accent = graphite ? venue.accent : 0x2b8aad
-  const { width, length, board } = COURT
-  p.box('vinyl', 0x131d2b, [0, -0.112, 0], [32, 0.2, 38])
-  p.box('floor', venue.floor, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
+  const { board } = COURT
+  p.box('vinyl', 0x131d2b, [0, -0.1 - MAT.thickness, 0], [32, 0.2, 38])
+  p.solid('rolls', 'floor', venue.floor, [0, -MAT.thickness / 2, 0], [1, 1, 1], undefined, 'floor')
   boundaries(p, (span, side) => {
     // The lit perimeter is set behind the boards. Keep the light source
     // static throughout play and out of the ball's foreground silhouette.

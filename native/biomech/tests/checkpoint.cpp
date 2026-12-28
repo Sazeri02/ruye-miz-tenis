@@ -82,17 +82,54 @@ void approachServe() {
   std::printf("%u approach serves at age 95, maximum plant %d ticks\n", cases, maxPlant);
 }
 
+// Transform the handle centre used by the skinned hand from blade space.
+Vec3 grip(const PlayerState& p) {
+  const auto& q = p.rotation;
+  return {p.paddle.x - .26 * (q.x * q.y - q.w * q.z),
+          p.paddle.y - .13 * (1 - 2 * (q.x * q.x + q.z * q.z)),
+          p.paddle.z - .26 * (q.y * q.z + q.w * q.x)};
+}
+
+// Close successive swings while stepping diagonally into a backhand.
+// Measure the actual grip AFTER the core has turned the wrist. Checking
+// just the requested blade centre misses the late roll on the next swing.
+void runningBackhand() {
+  Snapshot s{};
+  engine::Components c{};
+  engine::initialize(s, c, 0);
+  double peak = 0, across = 0;
+  int contacts = 0;
+  for (int t = 1; t <= 420; ++t) {
+    InputCommand cmd{};
+    cmd.serve = t == 1;
+    cmd.power = cmd.serve ? .2128 : .238;
+    cmd.spin = cmd.serve ? -.55 : .26;
+    cmd.aimX = .75;
+    cmd.moveX = t > 305 ? 1 : 0;
+    cmd.moveZ = t > 280 ? -1 : 0;
+    cmd.swing = t >= 280 && (t - 280) % 34 == 0;
+    Events events{};
+    assert(engine::tick(s, c, cmd, events));
+    if (t < 280) continue;
+    const auto& m = c.motion[0];
+    const auto& p = s.players[0];
+    const auto hand = grip(p);
+    const double span = std::hypot(hand.x - p.position.x - .192,
+                                   hand.y - (1.28 - m.compression + m.lift),
+                                   hand.z - (p.position.z - .15 - m.forwardShift));
+    peak = std::max(peak, span);
+    across = std::max(across, p.position.x - hand.x);
+    for (int i = 0; i < events.count; ++i)
+      contacts += events.items[i].kind == Kind::paddle && !events.items[i].side;
+  }
+  std::printf("running backhand %.3f m across, grip span %.6f m, %d contacts\n",
+              across, peak, contacts);
+  assert(contacts > 0 && across > .85 && peak <= 1.18 + 1e-9);
+}
+
 // Probe actual game commands, including a successful short receive,
 // a late miss, and both directions of travel under a turning wrist.
 void returnContinuity() {
-  auto grip = [](const PlayerState& p) {
-    const auto& q = p.rotation;
-    // Transform local handle centre (0,-.13,0) using the same
-    // rotation as the game snapshot consumed by the skinned hand.
-    return Vec3{p.paddle.x - .26 * (q.x * q.y - q.w * q.z),
-                p.paddle.y - .13 * (1 - 2 * (q.x * q.x + q.z * q.z)),
-                p.paddle.z - .26 * (q.y * q.z + q.w * q.x)};
-  };
   auto delta = [](Vec3 a, Vec3 b) { return Vec3{a.x - b.x, a.y - b.y, a.z - b.z}; };
   auto speed = [](Vec3 d) { return std::hypot(d.x, d.y, d.z) * Hz; };
   double hand = 0, change = 0, guard = 0, root = 0;
@@ -144,6 +181,7 @@ void returnContinuity() {
 
 int main() {
   approachServe();
+  runningBackhand();
   returnContinuity();
   engine::Simulation live;
   int returns = 0, flights = 0, plants = 0;
