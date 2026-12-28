@@ -33,12 +33,13 @@ inline bool completed(const Replay& r) {
     // A return in singles requires a legal service landing. Practice
     // feeds start on the receiver's half and have no service markers.
     if (r.mode == Mode::Singles && r.bestOf) {
-        if (bool(r.serviceStrike) != (r.strokes != 0) ||
-            bool(r.lastStrike) != bool(r.serviceStrike) ||
+        if (bool(r.lastStrike) != bool(r.serviceStrike) ||
             bool(r.firstReturnStrike) != (r.strokes > 1) ||
             bool(r.firstReturnBounce) != (r.returns != 0) ||
             bool(r.lastNet) != (r.nets != 0)) return false;
-        if ((r.firstReturnStrike && !r.receiverBounce) ||
+        if ((r.strokes == 1 && r.lastStrike != r.serviceStrike) ||
+            (r.strokes == 2 && r.lastStrike != r.firstReturnStrike) ||
+            (r.firstReturnStrike && !r.receiverBounce) ||
             (r.receiverBounce && r.lastBounce < r.receiverBounce) ||
             (r.serverBounce && r.lastBounce < r.serverBounce)) return false;
         // Only the most recent return can still be in flight.
@@ -76,13 +77,20 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
     const int actor = static_cast<int>(point ? r.winner : r.after.server);
     const Kind calls[] = {point ? Kind::point : Kind::let, Kind::game, Kind::match};
     const int first = events.count - (1 + r.gameWon + r.matchWon);
-    if (first < 0) return false;
+    const auto& p = state.ball.position;
+    if (first < 0 || !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
+        return false;
     for (int i = 0; i < events.count; ++i) {
         const auto& e = events.items[i];
         if (e.tick != state.tick) return false;
         if (i < first) {
             if (!detail::rawContact(e, state.tick)) return false;
-        } else if (e.kind != calls[i-first] || e.side != actor) return false;
+        } else {
+            // publish() stamps every award with the same final ball centre.
+            if (e.kind != calls[i-first] || e.side != actor || e.speed != 0 ||
+                e.position.x != p.x || e.position.y != p.y || e.position.z != p.z)
+                return false;
+        }
     }
     return true;
 }

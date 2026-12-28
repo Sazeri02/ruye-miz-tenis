@@ -146,9 +146,14 @@ void depthRelease() {
       for (int i = 0; i < run; ++i) step(m, p, 0, {0, axis});
       const double start = p.position.z;
       const double speed = std::abs(m.velocity.z);
+      // A tiny opposite stick offset should brake like a release.
+      auto trim = m;
+      auto copy = p;
+      step(trim, copy, 0, {0, -axis * 1e-7});
       for (int t = 1; t <= 55; ++t) {
         const double old = m.velocity.z;
         step(m, p, 0, {});
+        if (t == 1) assert(std::abs(m.velocity.z - trim.velocity.z) < 1e-6);
         assert(std::abs(m.velocity.z) < std::abs(old) && m.velocity.z * old >= 0);
         if (m.velocity.z == 0) {
           terminal = std::max(terminal, std::abs(m.acceleration.z));
@@ -219,6 +224,114 @@ void reversalBudget() {
     assert(crossed == 131 && peak < 1.000001);
     std::printf("reversal stroke %d, peak tick fraction %.6f\n", int(stroke), peak);
   }
+}
+
+// Cut while accelerating and at cruise. Measure along the incoming
+// heading since approach and retreat have different speed envelopes.
+void loadedCuts() {
+  double jump = 0, extra = 0;
+  int turns = 0;
+  for (double x : {-1., -.5, .5, 1.}) {
+    for (double z : {-1., -.5, 0., .5, 1.}) {
+      for (int run = 24; run <= 108; run += 6) {
+        Motion m{}, mirror{};
+        auto p = athlete(3.2), far = athlete(-3.2);
+        for (int t = 0; t < run; ++t) {
+          step(m, p, 0, {x, z});
+          step(mirror, far, 1, {-x, -z});
+        }
+        const auto origin = p.position;
+        const auto v = m.velocity;
+        const double speed = std::hypot(v.x, v.z);
+        const int limit = int(std::ceil(speed / (14 * Dt))) + 8;
+        for (int t = 0; t < limit; ++t) {
+          const auto a = m.acceleration;
+          step(m, p, 0, {-x, -z});
+          step(mirror, far, 1, {x, z});
+          assert(valid(m) && valid(mirror) && !m.airborne);
+          assert(p.position.x == -far.position.x && p.position.z == -far.position.z);
+          assert(m.rightLoad == mirror.rightLoad && m.balance == mirror.balance);
+          assert(m.plantTicks == mirror.plantTicks && m.stanceWidth == mirror.stanceWidth);
+          assert(std::hypot(m.acceleration.x, m.acceleration.z) <= 14.000001);
+          if (!t) {
+            assert(m.gait == Gait::brake && m.acceleration.x * v.x + m.acceleration.z * v.z < 0);
+            jump = std::max(jump, std::hypot(m.acceleration.x - a.x, m.acceleration.z - a.z));
+          }
+          const double distance = ((p.position.x - origin.x) * v.x
+                                   + (p.position.z - origin.z) * v.z) / speed;
+          // Reference stopping distance at a constant 14 m/s².
+          extra = std::max(extra, distance - speed * speed / 28.);
+          if (m.velocity.x * v.x + m.velocity.z * v.z <= 0) {
+            ++turns;
+            break;
+          }
+        }
+      }
+    }
+  }
+  std::printf("%d mirrored cuts, acceleration change %.3f m/s^2, extra travel %.3f mm\n",
+              turns, jump, extra * 1000);
+  assert(turns == 300 && jump < 12 && extra < .020);
+}
+
+void lateralPlant() {
+  double peakChange = 0, previous = 0, widest = 0;
+  for (int mmPerSec = 1300; mmPerSec <= 2200; ++mmPerSec) {
+    Motion m{};
+    auto p = athlete();
+    for (int t = 0; t < 120; ++t) step(m, p, 0, {mmPerSec / 4200.});
+    // A 2 mm/s trim can cross the same threshold as a full stop.
+    auto trim = m;
+    auto copy = p;
+    for (int t = 0; t < 48; ++t) {
+      step(trim, copy, 0, {(mmPerSec - 2.) / 4200.});
+      assert(trim.plantTicks == 0 && trim.stanceWidth == .57);
+    }
+    double width = m.stanceWidth;
+    for (int t = 0; t < Hz; ++t) {
+      const double speed = m.velocity.x;
+      step(m, p, 0, {});
+      width = std::max(width, m.stanceWidth);
+      if (speed > 0 && m.velocity.x == 0 && mmPerSec >= 2140) {
+        assert(m.support == Support::both && m.rightLoad > .75);
+        assert(m.plantTicks > 0 && m.balance < .68 && m.stanceWidth > .7);
+      }
+    }
+    assert(m.velocity.x == 0 && !m.plantTicks && m.stanceWidth < .571 && m.balance > .999);
+    if (previous) peakChange = std::max(peakChange, std::abs(width - previous));
+    previous = width;
+    widest = std::max(widest, width);
+  }
+  std::printf("901 shuffle stops, peak stance %.3f m, largest adjacent change %.3f mm\n",
+              widest, peakChange * 1000);
+  assert(widest > .7 && peakChange < .007);
+}
+
+// Alternating input must not pair a softened brake with a full push
+// on every cycle. Include a canceled cut while already in motion.
+void canceledCuts() {
+  double drift = 0, late = 0;
+  for (auto axis : {InputCommand{1}, InputCommand{0, 1}}) {
+    for (int run : {0, 60}) {
+      for (int hold : {1, 2, 3, 4}) {
+        Motion m{};
+        auto p = athlete(3.2);
+        for (int t = 0; t < run; ++t) step(m, p, 0, axis);
+        for (int t = 0; t < 3 * Hz; ++t) {
+          const double sign = (t / hold) % 2 ? 1. : -1.;
+          step(m, p, 0, {sign * axis.moveX, sign * axis.moveZ});
+          if (!run) drift = std::max(drift, std::hypot(p.position.x, p.position.z - 3.2));
+          if (t >= 2 * Hz) late = std::max(late, std::hypot(m.velocity.x, m.velocity.z));
+        }
+        for (int t = 0; t < 24; ++t) step(m, p, 0, axis);
+        assert(m.velocity.x * axis.moveX + m.velocity.z * axis.moveZ > .85);
+        step(m, p, 0, {});
+        assert(m.driveRequest.x == 0 && m.driveRequest.z == 0);
+      }
+    }
+  }
+  std::printf("canceled cuts, drift %.3f mm, late speed %.3f m/s\n", drift * 1000, late);
+  assert(drift < .008 && late < .15);
 }
 
 void supportAtStop() {
@@ -1128,6 +1241,9 @@ int main() {
   depthRelease();
   depthTurn();
   reversalBudget();
+  loadedCuts();
+  lateralPlant();
+  canceledCuts();
   supportAtStop();
   reversal();
   pursuit();

@@ -1,0 +1,60 @@
+.tt-startup {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  box-sizing: border-box;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  background: #081628;
+  color: #e9f3fc;
+  padding-inline: max(24px, env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-block: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  font: 500 1rem/1.5 system-ui, sans-serif;
+}
+.tt-startup > div {
+  position: relative;
+  width: min(100%, 27rem);
+  border-top: 2px solid #34465c;
+  padding-block: 1.25rem;
+}
+.tt-startup b {
+  color: #c3f75a;
+  font-size: .8rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.tt-startup h1 {
+  margin: .5rem 0 0;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.tt-startup button, .tt-startup a {
+  display: inline-block;
+  border: none;
+  border-radius: .28rem;
+  background: #c3f75a;
+  color: #081628;
+  padding: .75rem 1.25rem;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tt-startup :focus-visible { outline: 3px solid white; outline-offset: 4px; }
+@media (max-height: 320px) {
+  .tt-startup > div { padding-block: .5rem; }
+  .tt-startup h1 { margin-top: .25rem; font-size: 1.25rem; }
+  .tt-startup p { margin-block: .5rem; line-height: 1.35; }
+}
+/* Even if the entry script never arrives, leave a way to retry. */
+.tt-startup a {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  visibility: hidden;
+  animation: startup-reload 0s 12s forwards;
+}
+@keyframes startup-reload { to { visibility: visible; } }

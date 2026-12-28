@@ -140,7 +140,7 @@ function patchLuma(p: Vector3) {
 
 // Calibration pose on the actual skinned player. Pivot the boot about
 // a toe or heel landmark, keeping the bottom of that end at floor level.
-function inspectShoe(pitch: number, lift: number) {
+function inspectShoe(pitch: number, lift: number, roll = 0) {
   for (const m of modules) m.frame?.(state, 0, 0)
   scene.updateMatrixWorld(true)
   const actor = actors.athletes[1]
@@ -149,7 +149,10 @@ function inspectShoe(pitch: number, lift: number) {
   const parent = foot.parent!
   const ankle = foot.getWorldPosition(new Vector3())
   const quat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch)
-  const pivot = new Vector3(0, -0.092, pitch > 0 ? 0.175 : -0.065).applyQuaternion(quat)
+  quat.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), roll))
+  const pivot = roll ? new Vector3(-Math.sign(roll) * 0.049, -0.092, 0.058)
+    : new Vector3(0, -0.092, pitch > 0 ? 0.175 : -0.065)
+  pivot.applyQuaternion(quat)
   ankle.y = lift - pivot.y
   actor.bones.hips.position.y += ankle.y - foot.matrixWorld.elements[13]
   foot.quaternion.copy(parent.getWorldQuaternion(new Quaternion()).invert()).multiply(quat)
@@ -166,7 +169,27 @@ function inspectShoe(pitch: number, lift: number) {
   }
   return [value(-0.025), value(0.142)]
 }
-Object.assign(window, { inspectShoe })
+// Sample the floor just outside the boot after inspectShoe. The x axis
+// stays horizontal during a roll, so the probes never rotate into the shoe.
+function soleEdge() {
+  const foot = actors.athletes[1].bones.leftFoot
+  const centre = new Vector3(0, -0.092, 0.058).applyMatrix4(foot.matrixWorld)
+  return [0.061, 0.068, 0.085, 0.12].map(dx => patchLuma(new Vector3(centre.x + dx, 0, centre.z)))
+}
+
+function inspectPad(offset: number) {
+  for (const m of modules) m.frame?.(state, 0, 0)
+  camera.position.set(1.65, 0.15, 1.5 + offset)
+  camera.lookAt(0.47, 0.07, 0.74)
+  camera.fov = 15
+  camera.updateProjectionMatrix()
+  presenter.present()
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  // The nearest levelling foot ends at x=.568. Follow identical world
+  // landmarks as the lens moves, away from the oblique edge of the bar.
+  return [0.575, 0.582, 0.59, 0.6, 0.61, 0.65].map(x => patchLuma(new Vector3(x, 0, 0.745)))
+}
+Object.assign(window, { inspectShoe, soleEdge, inspectPad })
 
 // Hold the same real blade at three heights. Aim across the surface to
 // measure the contact without looking through the rubber or edge band.

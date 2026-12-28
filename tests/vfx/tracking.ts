@@ -9,7 +9,7 @@ export function tracking() {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setSize(480, 320);
   renderer.setClearColor(0x152433);
-  const { scene, fx, render, position, velocity } = fixture(undefined, camera, renderer.domElement);
+  const { scene, fx, render, position, velocity, state } = fixture(undefined, camera, renderer.domElement);
   const key = new DirectionalLight(0xfff8ef, 3.5);
   key.position.set(1, 3, 2);
   const ball = new Mesh(new SphereGeometry(TABLE.ballRadius, 48, 32),
@@ -17,7 +17,7 @@ export function tracking() {
   scene.add(key, new HemisphereLight(0xa2cbff, 0x443333, 1.5), ball);
   const gl = renderer.getContext();
   const row = new Uint8Array(480 * 4);
-  const shots = ['hold', 'track', 'pan', 'lateral', 'cut', 'clip', 'resize', 'lens', 'slow'] as const;
+  const shots = ['hold', 'track', 'pan', 'lateral', 'cut', 'clip', 'resize', 'lens', 'slow', 'strike'] as const;
   const stats: Array<{ shot: string; draws: number; width: number }> = [];
   try {
     for (const shot of shots) {
@@ -32,12 +32,16 @@ export function tracking() {
         camera.updateProjectionMatrix();
         position.x = offAxis ? 0.05 : (step - 2) * velocity.x * ticks / 240;
         ball.position.copy(position);
-        camera.position.set(shot === 'track' || shot === 'slow' ? position.x : 0, 1, 0.48);
+        camera.position.set(shot === 'track' || shot === 'slow' || shot === 'strike' ? position.x : 0, 1, 0.48);
         if (shot === 'cut' && step < 2) {
           camera.position.set(1.5, 1, 1.6);
           camera.lookAt(0, 1, 0);
         } else {
           camera.lookAt(shot === 'pan' ? position.x : camera.position.x, 1, 0);
+        }
+        if (shot === 'strike' && step === 1) {
+          state.tick = ticks;
+          fx.event!({ tick: ticks, side: 0, kind: 'paddle', speed: velocity.x, position }, state);
         }
         render(step * ticks);
         renderer.render(scene, camera);

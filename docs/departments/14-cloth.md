@@ -879,3 +879,91 @@ are required by the waist fit. The probe runs on the test page only.
     zero intrusions among matches. All 81 tests and release passed.
     The shoulder and seat joins are still visible at close range.
     Next, verify the public tree and production entry at both widths.
+
+## Direction and settling at 8f98c20
+
+The [reference ledger](../reference/calibration.md#timing-and-movement)
+records 25 fps windows. The rally capture uses that cadence. The fold
+amplitudes, time constants and test movements below are design choices.
+The distances describe the game meshes and test rigs.
+
+76. Flexing one thigh by 0.77 rad originally produced no local gathering.
+    Measure each upper leg relative to the hips and taper the oblique
+    crease before the seat and folded hem. The peak on the flexed panel
+    reached 5.65 mm on match and 5.32 mm on compact. The opposite leg,
+    seat and trim stayed fixed in bind space, including after a turn.
+
+77. Reversing a torso twist changed ridge depth along the same lines.
+    Select opposing diagonals by signed rotation. In a cylindrical test
+    at ±0.54 rad the correlation of vertical and circumferential fold
+    gradients was +0.859 and −0.891. Subtracting the off-axis rotation
+    terms also removed a 1.46 mm false ridge on the stretched side
+    during a pure diagonal lean.
+
+78. Clipping acceleration per axis steered a sharp diagonal impulse.
+    Cap its magnitude at 48 m/s². For a (102, 0, −42) m/s² pulse the
+    direction error of the mean hem lag fell from 0.328 rad to below
+    0.001 rad on both test panels.
+
+79. The pinned-neck test jersey jumped 6.13 mm on a sudden bend.
+    Exponential relaxation of pose loads gives 2.61 mm after 1/60 s
+    and 6.12 mm after 200 ms. Residual depth 200 ms after release was
+    below 0.008 mm at 60, 120 and 240 Hz. Replay cuts still reset
+    immediately. The time constants are 30 ms for the jersey including
+    its sleeves, and 22 ms for shorts and standalone sleeves.
+
+80. At 240 Hz a pending impulse lost half its effect switching to full
+    detail and doubled switching to distant. Rescale the accumulator
+    with the step duration. Switched and steady runs now agree at
+    0.625 mm full and 1.250 mm distant on the first solve.
+
+81. During a planted step, the compact lip approached match skin within
+    0.12 mm. Inflating the lip alone reversed triangles. Instead, track
+    the slope of the thigh's elliptical support plane as the lip slides.
+    Across 180 frames per garment and skin pairing, all 230,400 rays
+    through vertices and edge midpoints hit the posed thigh. The minimum
+    gap was 1.98 mm with no reversed or collapsed shorts triangles.
+
+82. An active-index table was slower in the browser. Keep a bulk copy
+    and skip inactive rows. Across 60 interleaved batches of eight
+    updates, median CPU time for both players on this host went from
+    1.89 to 1.91 ms for full match and 0.79 to 0.78 ms for distant
+    compact, excluding rendering. No speedup established.
+
+83. After a synthetic 23 cm sidestep in 280 ms, extra damping near the
+    fitted surface reduced full-detail rebound from 5.96 to 2.53 mm on
+    the jersey and 3.55 to 1.80 mm on the shorts. Peak jersey travel
+    remained 25.39 mm, down from 25.84 mm. Every tested hem point was
+    within 0.5 mm of rest by 280 ms after the stop at both solver rates.
+
+## Browser verification
+
+![Return and recovery, base on the left and revised cloth on the right](14-cloth-rally.webp)
+
+The close-up uses the native WASM rally, Three.js players, animation and
+textile material with the inspection camera and lights. Watch the blue
+jersey above the hip and the front of the raised thigh. Left is
+`8f98c20` and right is the revised solver. The clip shows frames 38–64
+(ticks 364–614) at half speed. All 64 frame ticks and contact histories
+matched, with contacts at 139, 332 and 471. Across the revised sequence
+including the initial pose, 249,600 garment triangle samples had no
+reversals or collapses relative to the posed mesh.
+
+Run `npm run release`, then
+`SEQUENCE=/tmp/cloth-after node tests/cloth/rally.mjs` to write the 64
+browser frames and their audit data. For a comparison, use the same
+`tests/cloth/inspect.ts`, `leg.ts` and `rally.mjs` on the base checkout
+and a separate output directory. The clip crops each 800 × 680 frame
+to 512 × 590 at (144, 90), pairs both views and scales to 736 × 424.
+
+Across the four standard rally views, all 102,528 thigh samples hit.
+The minimum gap increased from 1.14 to 3.05 mm. All 12,816 upper belt
+and 20,352 collar rays hit, with minimum gaps of 7.13 and 7.98 mm.
+The middle belt had no misses. On the lower ring, 655 of 12,816 rays
+missed the overlapping jersey, down from 778. No matched ray showed
+an intrusion. These sampled clearances do not cover self-contact or
+arm-to-torso contact. The shoulder and seat joins remain visible up close.
+
+The release entry also ran separately at 960 × 540 and 390 × 844.
+In a 60-frame exhibition run with serve, lateral steps and a return
+input, both releases presented identical tick sequences ending at 576.

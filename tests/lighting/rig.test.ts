@@ -1,4 +1,4 @@
-import { hangCeiling, washLens } from '../../src/lighting/ceiling'
+import { hangCeiling, railX, washLens } from '../../src/lighting/ceiling'
 import { lightGallery } from '../../src/lighting/gallery'
 import { expect, it } from 'vitest'
 import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
@@ -97,6 +97,64 @@ it('instances forty recessed lenses into two colour banks in a single batch', ()
   expect(lamps.instanceColor!.getZ(0)).toBeGreaterThan(lamps.instanceColor!.getX(0))
   expect(lamps.instanceColor!.getZ(39)).toBeLessThan(lamps.instanceColor!.getX(39))
   expect(lamps.castShadow).toBe(false)
+  rig.dispose!()
+})
+
+it('aims all ten housings across the centreline and registers their lenses in the HDR probe', () => {
+  const { ctx, scene } = fixture(1440)
+  const rig = createModule(ctx)
+  const lamps = scene.getObjectByName('Strip diffusers') as InstancedMesh
+  const { data, width, height } = scene.environment!.image as {
+    data: Uint16Array, width: number, height: number
+  }
+  const matrix = new Matrix4()
+  const tint = new Color()
+  const probeAt = (point: Vector3, channel: number) => {
+    const ray = point.clone().sub(new Vector3(0, TABLE.height + 0.32, 0)).normalize()
+    const col = Math.floor((Math.atan2(ray.z, ray.x) / (2 * Math.PI) + 0.5) * width) % width
+    const row = Math.floor((Math.asin(ray.y) / Math.PI + 0.5) * height)
+    return DataUtils.fromHalfFloat(data[4 * (row * width + col) + channel])
+  }
+  for (let i = 0; i < lamps.count; i += 4) {
+    const light = scene.getObjectByName(i < 20 ? 'Court fill' : 'Court key') as SpotLight
+    const aim = light.target.position.clone().sub(light.position).normalize()
+    const centre = new Vector3()
+    for (let j = i; j < i + 4; j++) {
+      lamps.getMatrixAt(j, matrix)
+      lamps.getColorAt(j, tint)
+      expect(tint.getHex()).toBe(light.color.getHex())
+      const normal = new Vector3(0, -1, 0).transformDirection(matrix)
+      expect(normal.dot(aim)).toBeCloseTo(1, 6)
+      const lens = new Vector3().setFromMatrixPosition(matrix)
+      centre.addScaledVector(lens, 0.25)
+      // Sample centres of the outside strips too. A projection onto a
+      // plane tilted away from the court loses those strips first.
+      expect(probeAt(lens, i < 20 ? 2 : 0)).toBeGreaterThan(3.5)
+    }
+    expect(centre.x).toBeCloseTo(light.position.x, 5)
+    expect(centre.y).toBeCloseTo(light.position.y, 5)
+    expect(centre.z).toBeCloseTo((i / 4 % 5 - 2) * 1.9, 5)
+  }
+  rig.dispose!()
+})
+
+it('keeps the service lanes in the full beam of both banks with one shadow source', () => {
+  const { ctx, scene } = fixture()
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const fill = scene.getObjectByName('Court fill') as SpotLight
+  expect(key.castShadow).toBe(true)
+  expect(fill.castShadow).toBe(false)
+  expect(key.position.x).toBeCloseTo(2.25)
+  expect(fill.position.x).toBeCloseTo(-2.25)
+  expect(key.intensity / fill.intensity).toBeCloseTo(61 / 39, 4)
+  for (const light of [key, fill]) {
+    const axis = light.target.position.clone().sub(light.position)
+    for (const x of [-1, 0, 1]) for (const z of [-2.25, 2.25]) {
+      const ray = new Vector3(x, 1.35, z).sub(light.position)
+      expect(axis.angleTo(ray)).toBeLessThan(light.angle * (1 - light.penumbra))
+    }
+  }
   rig.dispose!()
 })
 
@@ -389,7 +447,7 @@ it('retains a softer pose footprint under the mapped key', () => {
   const contacts = soleContacts()
   contacts.sample(scene)
   const chest = contacts.bodies[1]
-  expect(chest.x).toBeCloseTo(-0.4125)
+  expect(chest.x).toBeCloseTo(-0.5625)
   expect(chest.y).toBeCloseTo(2.5)
   expect(chest.z).toBeCloseTo(1.25)
   expect(chest.w).toBeCloseTo(0.088, 3)
@@ -398,7 +456,7 @@ it('retains a softer pose footprint under the mapped key', () => {
   expect(chest.length()).toBe(0)
   actor.visible = true
   contacts.sample(scene, true)
-  expect(chest.x).toBeCloseTo(-0.4125)
+  expect(chest.x).toBeCloseTo(-0.5625)
   expect(chest.w).toBeCloseTo(0.052)
   contacts.sample(scene)
   expect(chest.w).toBeCloseTo(0.088, 3)
@@ -449,16 +507,48 @@ it('mirrors both end courts exactly without swapping the differently tinted bank
   }
 })
 
-it('derives the board horizon from the mounted symmetric venue and rejects an offset rig', () => {
-  const { scene } = fixture()
+function perimeterStrip(color: number) {
   const strip = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 4)
   strip.name = 'led-ribbon'
   for (let i = 0; i < 4; i++) {
     const yaw = Math.PI * i / 2
     strip.setMatrixAt(i, new Matrix4().makeScale(1, 0.04, 1)
       .setPosition(4.2 * Math.sin(yaw), 0.78, 7.7 * Math.cos(yaw)))
-    strip.setColorAt(i, new Color(0x3b85f2))
+    strip.setColorAt(i, new Color(color))
   }
+  return strip
+}
+
+it('changes the gallery lens tint between venues without recolouring or exposing the court differently', () => {
+  function read(color: number) {
+    const { scene, ctx, renderer } = fixture(640)
+    const strip = perimeterStrip(color)
+    scene.add(strip)
+    const rig = createModule(ctx)
+    const lens = scene.getObjectByName('Gallery lamp 0') as InstancedMesh
+    const tint = lens.geometry.getAttribute('color')
+    const court = ['Court key', 'Court fill'].map(name => {
+      const light = scene.getObjectByName(name) as SpotLight
+      return [light.color.getHex(), light.intensity]
+    })
+    const result = { warmth: tint.getX(0) - tint.getZ(0), court, exposure: renderer.toneMappingExposure }
+    rig.dispose!()
+    strip.dispose()
+    strip.geometry.dispose()
+    strip.material.dispose()
+    return result
+  }
+  const cool = read(0x3b85f2)
+  const warm = read(0xde3b24)
+  expect(cool.warmth).toBeLessThan(0)
+  expect(warm.warmth).toBeGreaterThan(0)
+  expect(cool.court).toEqual(warm.court)
+  expect(cool.exposure).toBe(warm.exposure)
+})
+
+it('derives the board horizon from the mounted symmetric venue and rejects an offset rig', () => {
+  const { scene } = fixture()
+  const strip = perimeterStrip(0x3b85f2)
   scene.add(strip)
   const ribbon = venuePalette(scene).ribbon!
   expect(ribbon.halfX).toBeCloseTo(4.2)
@@ -774,7 +864,7 @@ it('aligns the broad axis to the projected shin and stays finite for a vertical 
   foot.name = 'rightFoot'
   root.add(knee, foot)
   scene.add(root)
-  foot.position.set(1.65, 0.1, 0)
+  foot.position.set(railX, 0.1, 0)
   const contacts = soleContacts()
   const sample = (x: number, z: number) => {
     knee.position.set(x, 0.49, z)
@@ -785,12 +875,12 @@ it('aligns the broad axis to the projected shin and stays finite for a vertical 
     expect(a * d - b * c).toBeGreaterThan(0)
     return [Math.abs(a), Math.abs(b), Math.hypot(c, d)]
   }
-  const [alongX, y, width] = sample(1.4, 0)
+  const [alongX, y, width] = sample(railX - 0.25, 0)
   expect(alongX).toBeGreaterThan(width)
   expect(y).toBeCloseTo(0)
-  const [x, alongZ] = sample(1.65, 0.25)
+  const [x, alongZ] = sample(railX, 0.25)
   expect(x).toBeCloseTo(0)
   expect(alongZ).toBeCloseTo(alongX)
-  const [radius] = sample(1.65, 0)
+  const [radius] = sample(railX, 0)
   expect(radius).toBeCloseTo(width)
 })

@@ -1,10 +1,11 @@
 import { ballOcclusion } from './impact'
+import { courtReflections } from './reflections'
 import { lightGallery } from './gallery'
 import {
   Color, Group, HemisphereLight, LightProbe, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace, Vector3,
 } from 'three'
 import { TABLE, type StudioContext, type StudioModule } from '../contracts'
-import { ceilingProbe, hangCeiling, height, railX } from './ceiling'
+import { ceilingProbe, fillColor, hangCeiling, height, keyColor, keyShadow, keyShare, railX, warmWash } from './ceiling'
 import { venuePalette } from './palette'
 import { contactShadows } from './contacts'
 
@@ -25,9 +26,13 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   const rig = new Group()
   rig.name = 'Tournament lighting'
   const wash = palette.ribbon
-  const releaseCeiling = hangCeiling(rig, !!wash)
-  const releaseGallery = wash ? lightGallery(scene, wash.color.b > wash.color.r ? 2 : 0.25) : undefined
-  const contacts = contactShadows(rig)
+  // Keep the court white balance fixed. Only the outward-facing floods
+  // follow the installed ribbon and the two venues' seating palettes.
+  const cool = wash && wash.color.b > wash.color.r
+  const washColor = cool ? 0xe1efff : warmWash
+  const releaseCeiling = hangCeiling(rig, !!wash, washColor)
+  const releaseGallery = wash ? lightGallery(scene, cool ? 0.4 : 1.06, washColor) : undefined
+  const contacts = contactShadows(rig, scene, palette.floor)
   const impact = ballOcclusion(rig)
   const previous = {
     mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
@@ -36,13 +41,16 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   }
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NeutralToneMapping
-  renderer.toneMappingExposure = 0.90
+  renderer.toneMappingExposure = 0.89
   renderer.shadowMap.type = PCFShadowMap
 
   // Aggregate the long banks into two cones. The second bank opens the
   // shadows without requiring a second shadow-map pass.
-  const keyPower = 100
-  const fillPower = 54
+  // Compensate for the longer throw while keeping both service lanes
+  // inside the flat part of the cones. This is a render calibration.
+  const power = 170
+  const keyPower = power * keyShare
+  const fillPower = power * (1 - keyShare)
   // Diffuse return from the gallery. In Three's convolved SH basis this
   // evaluates to 0.01 + .42 (1 - y²) + .09 x, for a unit world normal.
   // The small lift keeps the lobe nonnegative at grazing incidence. Boards
@@ -57,8 +65,8 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   c[8].copy(tint).multiplyScalar(0.21 / 0.429043)
   const baseReturn = gallery.sh.clone()
   const zenith = new Vector3().fromArray(new Color(0xeff6ff).toArray())
-  const key = new SpotLight(0xfff8ed, keyPower, 18, 0.85, 0.48, 2)
-  const fill = new SpotLight(0xe3efff, fillPower, 18, 0.91, 0.48, 2)
+  const key = new SpotLight(keyColor, keyPower, 18, 0.75, 0.44, 2)
+  const fill = new SpotLight(fillColor, fillPower, 18, 0.78, 0.44, 2)
   key.name = 'Court key'
   fill.name = 'Court fill'
   key.position.set(railX, height, 0)
@@ -66,21 +74,21 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   key.target.position.y = fill.target.position.y = TABLE.height
   key.shadow.camera.near = 3
   key.shadow.camera.far = 18
-  key.shadow.bias = -0.00012
-  key.shadow.normalBias = 0.003
   // Keep the broad floor component in the contact pass. A concentrated
   // depth silhouette alone gives the banks a hard point-source edge.
-  key.shadow.intensity = 0.30
+  key.shadow.intensity = keyShadow
   // Warm return from the matte boards fills the shadowed half of faces
   // without changing upward-facing paint. Mix the same absolute contribution
   // into the fallback, which also replaces the overhead probe.
-  const boardReturn = new Color(0xffeee0).multiplyScalar(0.56 * 1.12)
+  const boardReturn = new Color(0xfff4e9).multiplyScalar(0.56 * 1.12)
   const sky = new HemisphereLight()
   rig.add(key, key.target, fill, fill.target, sky, gallery)
   scene.add(rig)
   let disposed = false
   let tier: LightingQuality | undefined
   let probe: ReturnType<typeof ceilingProbe> | null = null
+
+  const releaseReflections = courtReflections(scene, () => probe)
 
   function releaseProbe() {
     if (probe && scene.environment === probe) scene.environment = null
@@ -110,7 +118,16 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     key.shadow.map = null
     const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
     key.shadow.mapSize.set(size, size)
-    key.shadow.radius = 3.35 * size / 1024
+    // Spot depth is perspective. Convert a fraction of a shadow texel
+    // at court centre to depth bias using d(depth)/d(distance). Higher
+    // tiers can seat the contact closer without changing its filter width.
+    const { near, far } = key.shadow.camera
+    const distance = key.position.length()
+    const texel = 2 * distance * Math.tan(key.angle * key.shadow.focus) / size
+    const depthSlope = near * far / ((far - near) * distance * distance)
+    key.shadow.bias = -Math.min(0.0012, 0.05 * texel) * depthSlope
+    key.shadow.normalBias = Math.min(0.003, 0.12 * texel)
+    key.shadow.radius = 0.057 / texel
     renderer.shadowMap.enabled = key.castShadow = quality !== 'low'
     contacts.setMapped(key.castShadow)
 
@@ -119,11 +136,12 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       probe = ceilingProbe(quality === 'high' ? 256 : 128, palette)
       scene.environment = probe
     }
-    // Without image-based lighting, approximate the two long banks as line
-    // sources. Match direct intensity at 6 m and allow a slower falloff at
-    // the perimeter. Keep physically based inverse-square decay with a probe.
-    const scale = scene.environment ? 1 : 1 / 6
-    key.decay = fill.decay = scene.environment ? 2 : 1
+    // Without the probe use a falloff between a line and a point source.
+    // Anchor both at 6 m so a profile switch keeps the same reference
+    // exposure, while the floor retains some of the missing indirect light.
+    const decay = scene.environment ? 2 : 1.3
+    const scale = 6 ** (decay - 2)
+    key.decay = fill.decay = decay
     key.intensity = keyPower * scale
     fill.intensity = fillPower * scale
     // Replace lost indirect light even on wide displays lacking HDR support.
@@ -186,6 +204,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       key.dispose()
       fill.dispose()
       gallery.dispose()
+      releaseReflections()
       releaseGallery?.()
       contacts.dispose()
       impact.dispose()

@@ -28,6 +28,8 @@ constexpr int serviceDuration = strokeDuration + serviceImpact - returnImpact;
 constexpr int returnRecovery = strokeDuration - 33;
 constexpr int serviceRecovery = serviceDuration - 104;
 constexpr int plantDuration = 48;
+constexpr double crossoverExit = 2.15;
+constexpr double pushOff = .65; // m/s, a committed new step
 constexpr int landing = 10;
 constexpr int flight = 16;
 constexpr int liftOff = landing + flight;
@@ -38,6 +40,16 @@ double sign(int side) { return side == 0 ? 1.0 : -1.0; }
 double square(double x) { return x * x; }
 double norm(double x, double z) { return std::sqrt(square(x) + square(z)); }
 double finite(double x, double fallback = 0) { return std::isfinite(x) ? x : fallback; }
+
+// Squared cosine for opposing headings. Fade out near rest and for
+// small corrections so release and precise positioning stay responsive.
+double cutWeight(Vec3 a, Vec3 b) {
+  const double dot = a.x * b.x + a.z * b.z;
+  if (dot >= 0) return 0;
+  const double aa = std::max(square(pushOff), square(a.x) + square(a.z));
+  const double bb = std::max(square(pushOff), square(b.x) + square(b.z));
+  return std::min(1., square(dot) / (aa * bb));
+}
 
 Vec3 bound(Vec3 p, double s) {
   const double x = std::clamp(finite(p.x), -width, width);
@@ -182,6 +194,23 @@ double supportBias(Motion& m, double s) {
   const double transfer = std::min(1., speed / 1.2) * (crossing ? .43 : .35);
   return (m.support == Support::right ? 1 : -1) * transfer * pulse;
 }
+
+// Retain the outside-foot plant through a lateral stop. Use the same
+// timer for shuffle and crossover, then unload on a new push or split.
+double lateralPlant(Motion& m, double previous, bool stopping) {
+  const double speed = std::abs(m.velocity.x);
+  if (m.splitTicks || (!stopping && speed > pushOff)) m.plantTicks = 0;
+  else if (stopping && speed < crossoverExit && previous * m.acceleration.x < 0) {
+    // Grade the hold by incoming speed and braking force. A small
+    // trim across the gait threshold alone carries no extra load.
+    constexpr double shuffle = 1.35;
+    const double incoming = std::clamp((std::abs(previous) - shuffle) / (crossoverExit - shuffle), 0., 1.);
+    const double force = std::clamp((std::abs(m.acceleration.x) / braking - .4) / .4, 0., 1.);
+    const int duration = int(plantDuration * incoming * force + .5);
+    m.plantTicks = std::max(m.plantTicks, duration);
+  }
+  return std::min(1., m.plantTicks / 16.);
+}
 } // namespace
 
 bool valid(const Motion& m) noexcept {
@@ -267,7 +296,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double x = std::clamp(finite(input.moveX), -1., 1.);
   const double z = std::clamp(finite(input.moveZ), -1., 1.);
   const double scale = std::max(1., norm(x, z));
-  // Smooth small stick fluctuations at cruising speed. Intent changes,
+  // Smooth small stick fluctuations at cruising speed. A new cut,
   // release, low-speed placement and boundary braking stay immediate.
   const Vec3 raw{lateral * x / scale, 0, (s * z > 0 ? retreat : toward) * z / scale};
   const double change = norm(raw.x - m.driveRequest.x, raw.z - m.driveRequest.z);
@@ -275,10 +304,15 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // a smoothly drifting target alternate between lag and full drive.
   const double cruise = std::clamp((norm(raw.x, raw.z) - .15) / .15, 0., 1.);
   const double smooth = std::clamp((.07 - change) / (.07 - .021), 0., 1.);
-  const double lag = (1 - Dt / .03) * smooth * cruise;
+  const Vec3 v = m.velocity;
+  double lag = (1 - Dt / .03) * smooth * cruise;
+  // If the athlete cancels a cut before momentum changes side, let
+  // the brake unload over a few ticks. Otherwise alternating directions
+  // can pair a softened brake with a full push and build up speed.
+  if (m.driveRequest.x * v.x + m.driveRequest.z * v.z < 0 && raw.x * v.x + raw.z * v.z > 0)
+    lag = std::max(lag, .75 * cutWeight(m.driveRequest, raw));
   m.driveRequest.x = raw.x + (m.driveRequest.x - raw.x) * lag;
   m.driveRequest.z = raw.z + (m.driveRequest.z - raw.z) * lag;
-  const Vec3 v = m.velocity;
   const Court court = corridor(p, v, m.driveRequest, s);
   double vx = constrain(m.driveRequest.x, p.x, court.left, court.right);
   double vz = s * constrain(s * m.driveRequest.z, s * p.z, court.front, depth);
@@ -333,10 +367,16 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // at the braking rate. The rest is a push against the new heading,
   // limited by available support and balance even within a reversal.
   // Transfer pressure between toes and heels before using the full
-  // depth brake. Do not soften lateral cuts or the court envelope.
+  // depth brake. The court envelope retains priority on both axes.
+  const double redirect = norm(vx - v.x, vz - v.z);
   double brakingRate = braking;
   if (stopping) {
-    const double reversal = std::clamp(2 * v.z * (v.z - vz), 0., square(v.z)) / square(speed);
+    // Keep the depth taper on release. For an opposing request, fade
+    // the transfer near rest so alternating inputs cannot build speed.
+    // Blend across one tick of braking to stay continuous at neutral.
+    const double counter = std::clamp((v.z < 0 ? vz : -vz) / (braking * Dt), 0., 1.);
+    const double transfer = 1 - counter * std::max(0., 1 - square(speed / pushOff));
+    const double reversal = transfer * std::clamp(2 * v.z * (v.z - vz), 0., square(v.z)) / square(speed);
     const double prior = v.z > 0 ? -m.acceleration.z : m.acceleration.z;
     const double available = std::clamp(prior + drive, 1., braking);
     brakingRate += (available - braking) * reversal;
@@ -345,9 +385,16 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     constexpr double taper = 450.;
     const double terminal = std::max(2., std::sqrt(2 * taper * std::abs(v.z - vz)));
     brakingRate += (std::min(brakingRate, terminal) - brakingRate) * reversal;
+
+    // Unload the previous push before braking into a cut. Project its
+    // acceleration onto the new force direction, including oblique cuts.
+    const double turn = cutWeight(v, {vx, 0, vz});
+    const double along = (m.acceleration.x * (vx - v.x) + m.acceleration.z * (vz - v.z)) / redirect;
+    const double limit = std::clamp(drive + along, 1., braking);
+    brakingRate += (std::min(brakingRate, limit) - brakingRate) * turn;
   }
   const double brakeTime = stopping
-      ? std::min(Dt, opposition / (brakingRate * norm(vx - v.x, vz - v.z))) : 0.;
+      ? std::min(Dt, opposition / (brakingRate * redirect)) : 0.;
   const double driveRate = drive * support * (.72 + .28 * m.balance);
   const double budget = brakingRate * brakeTime + driveRate * (Dt - brakeTime);
   // Solve |b + k*d|^2 = budget^2 for k in [0,1]. Both endpoints
@@ -367,9 +414,9 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // under a live, feasible drive is a reversal, not a settled stance.
   if (m.splitTicks) m.gait = Gait::split;
   else if (stopping && speed > (m.gait == Gait::brake ? .03 : .25)
-           && norm(vx - v.x, vz - v.z) > .045)
+           && redirect > .045)
     m.gait = Gait::brake;
-  else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
+  else if (lateralSpeed > (m.gait == Gait::crossover ? crossoverExit : 2.75)) m.gait = Gait::crossover;
   else m.gait = speed > .03 || norm(m.velocity.x, m.velocity.z) > .03 || norm(vx, vz) > .03
                     ? Gait::shuffle : Gait::ready;
 
@@ -408,23 +455,19 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   m.shiftVelocity = std::clamp(next, approach(-.055 - m.forwardShift, shiftAcceleration),
                               approach(.08 - m.forwardShift, shiftAcceleration));
   m.forwardShift += m.shiftVelocity * Dt;
+
+  const double plant = lateralPlant(m, v.x, stopping);
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
-  // A planted stroke can still use up balance reserve. Weight far from
-  // the middle of the base leaves less capacity to reach and accelerate.
+  // The root can be stationary while the outside foot is still loaded.
+  // Reserve control for that transfer. A stroke on the same plant pays
+  // the lateral cost only once, plus its forefoot commitment.
+  const double lateralLoad = .32 * std::abs(m.rightLoad - .5);
   const double commitment = m.strokeTicks && !m.airborne
-      ? .32 * std::abs(m.rightLoad - .5) + .34 * std::abs(m.forefootLoad - .56)
-      : 0.;
+      ? lateralLoad + .34 * std::abs(m.forefootLoad - .56) : lateralLoad * plant;
   const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral - commitment
                                     - (m.splitTicks > landing ? .18 : 0.), .28, 1.);
   m.balance += (control - m.balance) * Dt / (control < m.balance ? .058 : .125);
-  // A retreat needs continued knee flexion even once acceleration fades.
-  // Retain a wide base as the outside foot absorbs a lateral stop. Do not
-  // drag that plant through a renewed push in the opposite direction.
-  if (stopping && std::abs(v.x) >= 2.15 && lateralSpeed < 2.15)
-    m.plantTicks = plantDuration;
-  if (m.splitTicks || (!stopping && lateralSpeed > .65)) m.plantTicks = 0;
-  const double retreating = std::max(0., s * m.velocity.z) / retreat;
-  const double plant = std::min(1., m.plantTicks / 16.);
+
   // Retain knee flexion while the last step is settling. Store the
   // incoming load through braking, then unload over the next stance.
   // A fresh push or split takes over the support earlier.
@@ -442,6 +485,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // vertical acceleration limits and avoid stacking two full crouches.
   const double low = !m.service && (m.strokeTicks || m.recoveringGrip)
       ? std::clamp((.96 - finite(player.paddle.y, 1.)) / .52, 0., 1.) : 0.;
+  const double retreating = std::max(0., s * m.velocity.z) / retreat;
   const double stance = .57 + std::max({.16 * plant, .06 * m.depthPlant, .10 * low})
                         + .06 * retreating;
   const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
