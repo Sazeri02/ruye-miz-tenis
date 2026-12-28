@@ -62,6 +62,8 @@ enum class Flight { Unknown, TowardsSurface, AwayFromSurface, AboveSurface };
 // Translate a complete, ordered raw contact buffer into umpire events.
 // Transactional: on error rules, snapshot and event buffer are all unchanged.
 // Kind::serve is the intentional toss, Kind::paddle the subsequent strike.
+// Further touches by the same striker remain in the buffer. A batch of
+// only repeats has the same result as an empty batch (Ok, no decision).
 TickResult consumeContacts(Match&, Snapshot&, Events&, const Toss* service = nullptr,
                            Flight preBounce = Flight::Unknown,
                            View view = View::FixedCourt) noexcept;

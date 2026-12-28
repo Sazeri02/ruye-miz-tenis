@@ -68,6 +68,7 @@ int main() {
                 REQUIRE(history.read(cut->first, 1, frame, calls));
                 if (const auto marker = match::focus(recorded, *cut)) {
                     REQUIRE(history.read(marker->tick, 1, frame, calls));
+                    REQUIRE(match::rallyFrameMatches(recorded, frame, calls));
                     bool found = false;
                     for (int i = 0; i < calls.count; ++i)
                         found |= calls.items[i].kind == marker->kind;

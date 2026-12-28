@@ -101,14 +101,6 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
         // The first decisive contact wins. Further same-tick physics events
         // belong to the dead ball and may never advance the next point.
         if (last.rallyEnded()) continue;
-        // Collapse exact adjacent duplicates only. Contact pairs that
-        // differ still require the solver's stroke/intent classification.
-        if (i > 0 && raw.kind == Kind::paddle) {
-            const auto& prev = events.items[i - 1];
-            if (prev.kind == raw.kind && prev.side == raw.side && prev.speed == raw.speed &&
-                prev.position.x == raw.position.x && prev.position.y == raw.position.y &&
-                prev.position.z == raw.position.z) continue;
-        }
         const auto position = courtVector(candidate, raw.position, view);
         Event event{raw.tick, Action::Out, static_cast<Player>(raw.side)};
         switch (raw.kind) {
@@ -117,6 +109,9 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
                 ? Action::Feed : Action::TossBall;
             break;
         case Kind::paddle:
+            // Match the live judge. A blade can touch again at a different
+            // position or tick, even across a bounce. Keep every raw sample.
+            if (candidate.repeatsStroke(raw.tick, event.player)) continue;
             event.action = Action::Strike;
             if (candidate.phase() == Phase::Tossing) {
                 if (!service) return {Status::MissingToss};

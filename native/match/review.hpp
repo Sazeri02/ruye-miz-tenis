@@ -57,6 +57,50 @@ inline bool completed(const Replay& r) {
     return true;
 }
 
+namespace detail {
+// Match the recorded strokes to physical contacts in packet order. The
+// player IDs survive end changes and do not depend on contact position.
+// Repeated touches can precede the next stroke or follow a decision.
+inline bool racketSidesMatch(const Replay& r, Tick tick, const Events& events, int count) {
+    if (r.mode != Mode::Singles || !r.bestOf) return true;
+    // Umpire-only awards can be published separately on the strike tick.
+    if (!count && tick == r.end && (r.reason == Reason::Interruption ||
+        r.reason == Reason::Unready || r.reason == Reason::Expedite)) return true;
+
+    const auto server = r.before.server;
+    const auto receiver = other(server);
+    int cursor = 0;
+    auto take = [&](Player actor, bool allowRepeat = true) {
+        while (cursor < count) {
+            const auto& event = events.items[cursor++];
+            if (event.kind == Kind::floor) return false;
+            if (event.kind != Kind::paddle) continue;
+            if (event.side == int(actor)) return true;
+            if (!allowRepeat) return false;
+        }
+        return false;
+    };
+    if (r.serviceStrike == tick && !take(server, false)) return false;
+    if (r.firstReturnStrike == tick && !take(receiver)) return false;
+    if (r.strokes > 2 && r.lastStrike == tick) {
+        // If the first and last returns share this tick, so must every
+        // intervening stroke. Otherwise only the final actor is known.
+        const auto first = r.firstReturnStrike == tick ? 2u : r.strokes - 1;
+        for (auto i = first; i < r.strokes; ++i)
+            if (!take(i % 2 ? receiver : server)) return false;
+    }
+
+    // An obstruction isn't a stroke. A net service can also end on a
+    // receiver obstruction instead of a second bounce.
+    if (tick == r.end && (r.reason == Reason::Obstruction ||
+            (r.reason == Reason::NetServe && !r.receiverBounce))) {
+        for (int i = cursor; i < count; ++i)
+            if (events.items[i].kind == Kind::paddle) return take(r.strokes % 2 ? receiver : server);
+    }
+    return true;
+}
+} // namespace detail
+
 // An input-only replay cannot reproduce an external umpire instruction.
 // Verify the committed decision against the exact replay frame before
 // using it as a highlight. The v1 bridge does not serialize the reason,
@@ -92,7 +136,7 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
                 return false;
         }
     }
-    return true;
+    return detail::racketSidesMatch(r, state.tick, events, first);
 }
 
 // Match the scoreboard on the exact frame being reviewed. The stroke
@@ -110,7 +154,8 @@ inline bool rallyFrameMatches(const Replay& r, const Snapshot& state, const Even
            state.score[0] == static_cast<int>(score.points.a) &&
            state.score[1] == static_cast<int>(score.points.b) &&
            state.games[0] == static_cast<int>(score.games.a) &&
-           state.games[1] == static_cast<int>(score.games.b);
+           state.games[1] == static_cast<int>(score.games.b) &&
+           detail::racketSidesMatch(r, state.tick, events, events.count);
 }
 
 // The engine owns the seekable frame range. This selector never generates

@@ -214,6 +214,12 @@ public:
     const Replay& currentRally() const { return current_; }
     bool live() const { return phase_ >= Phase::Tossing && phase_ <= Phase::ReturnFlight; }
 
+    // Only raw blade samples can repeat a stroke. Typed strikes remain
+    // turn-checked, and a deliberate double requires an umpire observation.
+    bool repeatsStroke(Tick tick, Player actor) const {
+        return live() && tick >= tick_ && current_.lastStrike && actor == other(hitter_);
+    }
+
     Decision apply(const Event& event) {
         if (!config_.supported() || event.tick < tick_ || phase_ == Phase::Complete) return {};
         auto result = dispatch(event);

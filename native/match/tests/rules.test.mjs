@@ -49,6 +49,10 @@ function compare(name, peers) {
   return native
 }
 
+test.skipIf(unavailable)('racket actors stay consistent across raw contacts and review', () => {
+  expect(compare('racket_side', [])).toContain('racket sides verified')
+}, 150000)
+
 test.skipIf(!available([ball]))('700 ball feeds exclude bad feeds from trainee results', () => {
   const result = compare('feeds', [ball])
   const counts = result.match(/(\d+) valid feeds, (\d+) missed feeds, 0 invalid trainee wins/)
