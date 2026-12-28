@@ -25,7 +25,10 @@ struct Model {
     Air air{};
     Surface table{0.9066413476588233, 0.2526, 0.00235, 0.00396};
     Surface mesh{0.12, 0.38};
-    Surface tape{0.36, 0.24};
+    // Model assumption: cord compression reduces normal restitution
+    // from .36 to .27 over the existing 7 m/s excess-speed range.
+    // Fast tangential travel alone does not load the cord.
+    Surface tape{0.36, 0.24, 0.09/(7.*7.)};
 };
 
 enum class Impact { Table, Net, Tape };
@@ -69,9 +72,26 @@ struct Rectangle {
 inline constexpr Rectangle table{{-halfWidth,tableY,-halfLength},{halfWidth,tableY,halfLength}};
 inline constexpr Rectangle net{{-netX,tableY,0},{netX,netY,0}};
 
+// The rendered binding runs 15 mm below the cord (src/arena/table.ts).
+// Approximate load transfer to the cord by smoothly blending the existing
+// materials. Keep the finite contact geometry and event kinds independent.
+inline constexpr double bindingHeight = .015;
+inline Surface netSurface(const Model& m, double y) {
+    if (y >= netY) return m.tape;
+    if (y <= netY-bindingHeight) return m.mesh;
+    const double u = (y-(netY-bindingHeight))/bindingHeight;
+    const double weight = u*u*(3-2*u);
+    const auto blend = [weight](double a, double b) { return a+(b-a)*weight; };
+    return {blend(m.mesh.restitution,m.tape.restitution),
+            blend(m.mesh.friction,m.tape.friction),
+            blend(m.mesh.compressionLoss,m.tape.compressionLoss),
+            blend(m.mesh.slipSlope,m.tape.slipSlope)};
+}
+
 inline constexpr double separation = 1e-9;
 inline constexpr double contactTolerance = 1e-12;
 inline constexpr double normalTolerance = 1e-10;
+inline constexpr double rootTolerance = 1e-13;
 
 struct Hit {
     double time = std::numeric_limits<double>::infinity();
@@ -79,7 +99,18 @@ struct Hit {
     Vector normal{}, centre{};
 };
 
-inline double gapAcceleration(const State&, Vector, const Rectangle&, const Air&);
+inline double gapAcceleration(const State& b, Vector n, const Rectangle& rect, const Air& air);
+
+// A shallow approach amplifies root error in time. At the table/mesh
+// seam the normals are orthogonal, so either projected centre also
+// gives the uncorrected distance to the other surface. Check the
+// spatial error as well to keep closely spaced fast hits distinct.
+inline bool coincident(const Hit& top, const Hit& mesh) {
+    if (std::abs(top.time-mesh.time)>1e-11) return false;
+    const double tableGap = norm(mesh.centre-table.nearest(mesh.centre))-radius;
+    const double netGap = std::abs(top.centre.z)-radius;
+    return std::min(std::abs(tableGap),std::abs(netGap))<=2*rootTolerance;
+}
 
 // Search the minimum squared distance on the entire substep before looking
 // for first contact. Endpoints alone can both be outside a crossed collider.
@@ -132,7 +163,7 @@ inline Hit sweepSpan(State start, State end, double dt, const Air& air,
             const Vector d = delta(at);
             const double length = norm(d);
             const double approach = -dot(d,at.velocity);
-            if (approach > 0 && std::abs(length-radius) < 1e-13) break;
+            if (approach > 0 && std::abs(length-radius) < rootTolerance) break;
             if (t == 0 || length > radius) lo = t;
             else hi = t;
             const double trial = approach > 0 ? t+(length-radius)*length/approach : hi;
@@ -168,6 +199,17 @@ inline Hit sweepSpan(State start, State end, double dt, const Air& air,
             const double a = gapAcceleration(at,n,rect,air);
             const double speed = approach/length;
             if (a>0 && speed*speed<=2*a*(length-radius+contactTolerance)) return {};
+        }
+    } else {
+    // Close to tangency a Newton iterate (or a split endpoint) can be
+    // within the root tolerance and still closing, yet never enter the
+    // net. Compare the remaining clearance with the local stopping
+    // distance v_n²/(2a) on the curved rim, including gravity and lift.
+    constexpr double roundoff = 8*std::numeric_limits<double>::epsilon();
+    if ((d.x!=0 || d.y!=0) && length>=radius-roundoff) {
+        const double vn = dot(n,at.velocity);
+        const double a = gapAcceleration(at,n,rect,air);
+        if (a>0 && vn*vn <= 2*a*(length-radius+roundoff)) return {};
         }
     }
     const auto point = rect.nearest(at.position);
@@ -366,35 +408,74 @@ inline void support(State& b, Vector origin, const Rectangle& rect, double frict
     const Vector n = d*(1/distance);
     const double vn = dot(b.velocity,n);
     if (vn<0) {
-        // A support reaction does no work. Projection removes the
-        // normal velocity and raises the ball against gravity. Correct
-        // the change in squared speed before applying friction.
-        const Vector travel = b.velocity-n*vn;
-        const double work = vn*vn - 2*gravity*(radius-distance)*n.y;
-        const Vector previous = origin-rect.nearest(origin);
-        const Vector turn = n*dot(previous,n)-previous;
-        const double length = norm(turn);
-        // On the table, spin can press a fast ball against the rim
-        // even with almost no motion around it. Exclude that pressure
-        // when correcting speed around the rim. Drag is tangent here.
-        const double lift = rect.lo.y==rect.hi.y ?
-            dot(acceleration(travel,b.spin,air),n)+gravity*n.y : 0.;
-        if (length>1e-14 && dot(previous,n)>0) {
-            const Vector tangent = turn*(1/length);
-            const double speed = dot(b.velocity,tangent);
-            const double curved = work + 2*lift*(radius-distance);
-            const double target = std::sqrt(std::max(0.,speed*speed+curved));
-            if (speed>0)
-                b.velocity = b.velocity + tangent*std::clamp(target-speed,vn,-vn);
-        }
-        if (lift!=0) {
-            // Restore the remaining energy along the entire tangent
-            // velocity. Magnus changes direction but does no work.
-            const Vector corrected = b.velocity-n*vn;
-            const double speed = norm(corrected);
-            const double target = std::sqrt(std::max(0.,dot(travel,travel)+work));
-            if (speed>0)
-                b.velocity = b.velocity + corrected*(std::clamp(target-speed,vn,-vn)/speed);
+        if (rect.lo.y==rect.hi.y) {
+            // A support reaction does no work. Projection removes the
+            // normal velocity and raises the ball against gravity. Correct
+            // the change in squared speed before applying friction.
+            const Vector travel = b.velocity-n*vn;
+            const double work = vn*vn - 2*gravity*(radius-distance)*n.y;
+            const Vector previous = origin-rect.nearest(origin);
+            const Vector turn = n*dot(previous,n)-previous;
+            const double length = norm(turn);
+            // On the table, spin can press a fast ball against the rim
+            // even with almost no motion around it. Exclude that pressure
+            // when correcting speed around the rim. Drag is tangent here.
+            const double lift = rect.lo.y==rect.hi.y ?
+                dot(acceleration(travel,b.spin,air),n)+gravity*n.y : 0.;
+            if (length>1e-14 && dot(previous,n)>0) {
+                const Vector tangent = turn*(1/length);
+                const double speed = dot(b.velocity,tangent);
+                const double curved = work + 2*lift*(radius-distance);
+                const double target = std::sqrt(std::max(0.,speed*speed+curved));
+                if (speed>0)
+                    b.velocity = b.velocity + tangent*std::clamp(target-speed,vn,-vn);
+            }
+            if (lift!=0) {
+                // Restore the remaining energy along the entire tangent
+                // velocity. Magnus changes direction but does no work.
+                const Vector corrected = b.velocity-n*vn;
+                const double speed = norm(corrected);
+                const double target = std::sqrt(std::max(0.,dot(travel,travel)+work));
+                if (speed>0)
+                    b.velocity = b.velocity + corrected*(std::clamp(target-speed,vn,-vn)/speed);
+            }
+        } else {
+            // A normal reaction on a stationary, smooth rim does no work.
+            // The endpoint projection raises potential energy and removes
+            // normal kinetic energy. Balance that difference in the tangent
+            // plane before applying friction.
+            const Vector previous = origin-rect.nearest(origin);
+            const Vector turn = n*dot(previous,n)-previous;
+            const double length = norm(turn);
+            const double work = vn*vn - 2*gravity*(radius-distance)*n.y;
+            const double vx = b.velocity.x;
+            const bool cord = rect.lo.z==rect.hi.z && n.x==0 && previous.x==0 &&
+                              n.y>0 && vx!=0 && air.density>0;
+            double turningWork = 0;
+            if (length>1e-14 && dot(previous,n)>0) {
+                const Vector tangent = turn*(1/length);
+                // Estimate normal lift from motion along the cord. Charging
+                // its projection error to the transverse tangent can pin
+                // a ball on the tape when that component reverses.
+                double transfer = 0;
+                if (cord) {
+                    const auto axial = acceleration({vx,0,0},b.spin,air)+Vector{0,gravity,0};
+                    transfer = 2*dot(axial,n)*(radius-distance);
+                }
+                const double speed = dot(b.velocity,tangent);
+                if (speed>0) {
+                    const double target = std::sqrt(std::max(0.,speed*speed+work+transfer));
+                    const double change = std::clamp(target-speed,vn,-vn);
+                    b.velocity = b.velocity + tangent*change;
+                    turningWork = change*(2*speed+change);
+                }
+            }
+            // Restore only the residual energy in X. Pure axial travel has
+            // no turning tangent, even under substantial Magnus pressure.
+            if (cord) {
+                const double target = std::copysign(std::sqrt(std::max(0.,vx*vx+work-turningWork)),vx);
+                b.velocity.x += std::clamp(target-vx,vn,-vn);
+            }
         }
         resolve(b,n,{0,friction});
     }
@@ -446,8 +527,11 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     Result out{};
     if (!(dt > 0 && dt <= fixedStep)) { out.exhausted = true; return out; }
     double elapsed = 0;
-    while (elapsed < dt) {
-        double step = std::min(dt-elapsed, fixedStep*0.5);
+    // A simultaneous mesh contact can remain at the exact end of dt.
+    // Allow one zero-duration sweep, with the post-table velocity.
+    bool recheck = false;
+    while (elapsed < dt || recheck) {
+        double step = std::clamp(dt-elapsed, 0., fixedStep*0.5);
         // Resolve transitions between one and two supports in the
         // distance a just-settling ball can cover in a tick.
         constexpr double band = detail::settleSpeed*fixedStep;
@@ -463,20 +547,24 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         // slip and lift together. Resolve that coupling more frequently
         // than a free flight. Only a supported ball takes this path.
         if (onNet) step = std::min(step,fixedStep/8);
-        const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
+        // Resolve changes in friction while crossing the binding, even
+        // for a ball sliding down the mesh faster than 15 mm per substep.
+        if (onNet && b.position.y<=netY &&
+            b.position.y+std::max(0.,b.velocity.y*step)>=netY-detail::bindingHeight)
+            step = std::min(step,fixedStep/64);
         // A ball lifting off the table can return to the rim within
         // one substep. Include both supported and just-separated starts.
         // Refine approaching free flight less than sustained contact.
         if (rolling || (b.position.y>=tableY && b.position.y<=tableY+radius+2*detail::separation)) {
-            const double reach = (norm(b.velocity)+gravity*step)*step;
-            if (std::abs(b.position.x)+reach>=halfWidth ||
-                std::abs(b.position.z)+reach>=halfLength) {
-                const double gap = norm(b.position-detail::table.nearest(b.position))-radius;
-                if (rolling || std::abs(gap)<2*detail::separation)
-                    step = std::min(step,fixedStep/128);
-                else if (gap>0 && gap<reach)
-                    step = std::min(step,fixedStep/4);
-            }
+           const double reach = (norm(b.velocity)+gravity*step)*step;
+           if (std::abs(b.position.x)+reach>=halfWidth ||
+               std::abs(b.position.z)+reach>=halfLength) {
+               const double gap = norm(b.position-detail::table.nearest(b.position))-radius;
+               if (rolling || std::abs(gap)<2*detail::separation)
+                  step = std::min(step,fixedStep/128);
+               else if (gap>0 && gap<reach)
+                  step = std::min(step,fixedStep/4);
+           }
         }
         if (onNet && detail::onRim(b.position,detail::net))
             step = std::min(step,fixedStep/32);
@@ -484,12 +572,15 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             if (rolling)
                 step = detail::slipInterval(b,detail::table,m.table.friction,m.air,step);
             if (onNet)
-                step = detail::slipInterval(b,detail::net,netFriction,m.air,step);
+                step = detail::slipInterval(b,detail::net,detail::netSurface(m,b.position.y).friction,m.air,step);
         }
         const Vector origin = b.position;
         auto constrain = [&](State& at) {
             if (rolling) detail::support(at,origin,detail::table,m.table.friction,m.air);
-            if (onNet) detail::support(at,origin,detail::net,netFriction,m.air);
+            if (onNet) {
+                const double midY = (origin.y+at.position.y)*.5;
+                detail::support(at,origin,detail::net,detail::netSurface(m,midY).friction,m.air);
+            }
         };
         // Integrate the tangential effect of a sustained reaction on
         // approach to the other face. Sample the same path during the
@@ -523,7 +614,15 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         } else if (rolling || onNet) end = constrained(end,step);
         auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true,path);
         const auto net = onNet ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false,path);
-        if (net.time < hit.time) hit = net;
+        // Independent roots can differ by a few picoseconds at the
+        // table/mesh seam. Preserve the table-first tie break, then
+        // re-sweep the mesh after the table's friction impulse. Only
+        // the flat mesh can coincide with a tabletop or edge contact.
+        recheck = hit.time<=step && net.time<=step && detail::coincident(hit,net);
+        if (recheck) {
+            hit.time = std::max(hit.time,net.time);
+            hit.centre.z = std::copysign(radius,net.normal.z);
+        } else if (net.time < hit.time) hit = net;
         if (hit.time > step) {
             b = end;
             elapsed += step;
@@ -535,7 +634,7 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         elapsed += hit.time;
         const Vector before = b.velocity;
         detail::resolve(b,hit.normal,hit.kind == Impact::Table ? m.table :
-                        hit.kind == Impact::Net ? m.mesh : m.tape);
+                        detail::netSurface(m,b.position.y));
         constrain(b);
         // Suppress a train of tiny impacts when spin or gravity holds
         // the ball against a surface. Preserve free motion away from it.

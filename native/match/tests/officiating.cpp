@@ -1,5 +1,6 @@
 // Compile with the live engine, opponent, ball, paddle and match modules.
 #include "engine/replay.hpp"
+#include "match/return_review.hpp"
 #include "match/service_review.hpp"
 #include "match/report.hpp"
 #include <algorithm>
@@ -11,6 +12,144 @@ using namespace tt;
 #define REQUIRE(x) do { if (!(x)) { \
     std::fprintf(stderr, "seed %u tick %u failed at line %d: %s\n", \
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
+
+// Fork a scripted toss just before contact. Change the blade approach or
+// the incoming ball independently to reverse vertical direction on impact.
+void serviceContact() {
+    for (unsigned seed : {0u, 1u}) {
+        Snapshot state{};
+        engine::Components world;
+        engine::initialize(state, world, seed);
+        // Find the last pre-contact tick without pinning animation timing.
+        for (unsigned tick = 1; tick <= Hz; ++tick) {
+            world.command[seed].serve = tick == 1;
+            world.command[seed].power = .55;
+            auto probe = world;
+            auto next = state;
+            ++next.tick;
+            Events events{};
+            REQUIRE(engine::rally(state, next, probe, events));
+            if (probe.rules.currentRally().serviceStrike) break;
+            world = probe;
+            state = next;
+        }
+        REQUIRE(world.rules.phase() == match::Phase::Tossing);
+        for (bool rising : {false, true}) {
+            auto test = world;
+            auto s = state;
+            if (rising) s.ball.velocity.y = .3;
+            else s.players[seed].paddle.y -= .04;
+            const auto prior = s;
+            ++s.tick;
+            Events events{};
+            REQUIRE(engine::rally(prior, s, test, events));
+            REQUIRE(events.count && events.items[0].kind == Kind::paddle);
+            REQUIRE(rising ? s.ball.velocity.y < 0 : s.ball.velocity.y > 0);
+            if (rising) {
+                const auto& r = test.rules.lastRally();
+                REQUIRE(r.reason == match::Reason::NotFalling && !r.strokeToss.falling);
+                REQUIRE(r.winner == other(static_cast<match::Player>(seed)));
+                REQUIRE(match::rulingMatches(r, s, events));
+            } else {
+                REQUIRE(test.rules.phase() == match::Phase::ServerBounce);
+                REQUIRE(test.rules.currentRally().strokeToss.falling && events.count == 1);
+            }
+        }
+    }
+}
+
+// Collect a rising ball on either side of the sideline, or a descending
+// ball near the end. The blade can be past the end while the ball is
+// still approaching the rim. The public event keeps the blade contact.
+void boundaries() {
+    using match::Action;
+    constexpr match::Toss legal{200, true, true, true, true, true, true, true, true};
+    struct Case { double x, bladeZ; bool out; };
+    constexpr Case cases[] = {
+        {-.77, 1.34, true}, {-.76, 1.34, false}, {.76, 1.34, false}, {.77, 1.34, true},
+        {0, 1.40, false}, {0, 1.415, true}
+    };
+    for (unsigned seed : {0u, 1u}) for (bool net : {false, true})
+    for (auto [x, bladeZ, out] : cases) {
+        Snapshot state{};
+        engine::Components world;
+        engine::initialize(state, world, seed);
+        auto& rules = world.rules;
+        const auto server = rules.score().server, receiver = other(server);
+        REQUIRE(rules.apply({1, Action::TossBall, server}).accepted());
+        REQUIRE(rules.apply({96, Action::Strike, server, legal}).accepted());
+        REQUIRE(rules.apply({120, Action::TopBounce, server}).accepted());
+        if (net) REQUIRE(rules.apply({140, Action::Net}).accepted());
+        const double sign = seed ? 1 : -1;
+        auto& player = state.players[int(receiver)];
+        player.position.x = x - sign * .31;
+        player.paddle = {x, 1, sign * bladeZ};
+        state.phase = Phase::rally;
+        state.tick = 200;
+        if (x == 0) state.ball = {{x, 1, sign * 1.33}, {0, -6, sign * 21}, {}};
+        else state.ball = {{x, 1, sign * 1.22}, {0, 1, sign * 30}, {}};
+        Events events{};
+        REQUIRE(engine::tick(state, world, {}, events));
+        const auto& r = rules.lastRally();
+        REQUIRE(events.count == 2 && events.items[0].kind == Kind::paddle);
+        REQUIRE(match::rulingMatches(r, state, events));
+        if (x == 0) REQUIRE(sign * events.items[0].position.z > 1.39);
+        if (out)
+            REQUIRE(r.reason == match::Reason::BadServe && r.winner == receiver);
+        else if (net)
+            REQUIRE(r.reason == match::Reason::NetServe && r.call == match::Call::Let);
+        else
+            REQUIRE(r.reason == match::Reason::Obstruction && r.winner == server);
+    }
+}
+
+// Inject the last few centimetres of a long ball. Cover both identities,
+// both fixed-court orientations and the extension outside the sideline.
+void endLines() {
+    using match::Action;
+    using match::Player;
+    constexpr match::Toss legal{200, true, true, true, true, true, true, true, true};
+    enum Route { Direct, FirstBounce, NetCord, Playable, Return };
+    unsigned faults = 0, playable = 0;
+    for (unsigned seed : {0u, 1u}) for (const auto near : {Player::A, Player::B})
+    for (double x : {0., 1.}) for (auto route : {Direct, FirstBounce, NetCord, Playable, Return}) {
+        Snapshot state{};
+        engine::Components world;
+        engine::initialize(state, world, seed);
+        const auto server = static_cast<Player>(seed), receiver = other(server);
+        auto& rules = world.rules;
+        rules = match::Match({5, server, near});
+        REQUIRE(rules.apply({1, Action::TossBall, server}).accepted());
+        REQUIRE(rules.apply({96, Action::Strike, server, legal}).accepted());
+        if (route != Direct) REQUIRE(rules.apply({120, Action::TopBounce, server}).accepted());
+        if (route == NetCord) REQUIRE(rules.apply({140, Action::Net}).accepted());
+        if (route == Playable || route == Return)
+            REQUIRE(rules.apply({160, Action::TopBounce, receiver}).accepted());
+        if (route == Return) REQUIRE(rules.apply({190, Action::Strike, receiver}).accepted());
+        const auto target = route == Return ? server : receiver;
+        const double sign = target == Player::A ? 1 : -1;
+        state.phase = Phase::rally;
+        state.tick = 200;
+        state.ball = {{x, 1.2, sign * 1.375}, {0, 0, sign * 2.4}, {}};
+        Events events{};
+        REQUIRE(engine::tick(state, world, {}, events));
+        REQUIRE(state.ball.position.z * sign < 1.39 && rules.live() && !events.count);
+        REQUIRE(engine::tick(state, world, {}, events));
+        REQUIRE(state.ball.position.z * sign > 1.39);
+        if (route == Playable) {
+            REQUIRE(rules.phase() == match::Phase::Playable && !events.count);
+            ++playable;
+            continue;
+        }
+        const auto& r = rules.lastRally();
+        REQUIRE(r.end == state.tick && r.winner == target && r.call == match::Call::Point);
+        REQUIRE(r.reason == (route == Return ? match::Reason::BadReturn : match::Reason::BadServe));
+        REQUIRE(events.count == 1 && events.items[0].kind == Kind::point);
+        REQUIRE(match::rulingMatches(r, state, events));
+        ++faults;
+    }
+    std::printf("long_ball_faults=%u playable_after_bounce=%u\n", faults, playable);
+}
 
 // Inject one umpire interruption in each live phase. This fixture owns
 // only the test world. A real engine adapter must clear its stroke and
@@ -227,12 +366,16 @@ void forkMatchPoint(unsigned seed, Snapshot state, const Snapshot& previous,
 }
 
 int main() {
+    serviceContact();
+    boundaries();
+    endLines();
     netServices();
     // A full history is several hundred KiB. Reuse a single test buffer
     // off the Wasm stack, resetting it with each new world.
     static engine::Replay<> history;
     interrupted(history);
     unsigned reviews = 0, frames = 0, branches = 0;
+    unsigned failed = 0, netReturns = 0, ownCourt = 0;
     unsigned deuceTies = 0, extended = 0, finished = 0, rotations = 0;
     unsigned reportedTies = 0, reportedPoints = 0, reportedGames = 0;
     unsigned serves = 0, landings = 0, total = 0;
@@ -324,6 +467,15 @@ int main() {
                 REQUIRE(evidence->ruling.primary == match::Reason::None);
                 ++reviews;
             }
+            if (match::opening(last) == match::Opening::Failed && last.lastStrike >= history.oldest()) {
+                const auto evidence = match::failedReturnEvidence(last, history.oldest(), state.tick, read);
+                REQUIRE(evidence && evidence->liveNet == last.firstReturnNet);
+                REQUIRE(evidence->strikeToDecision == last.end - *last.firstReturnStrike);
+                REQUIRE(evidence->bounceToStrike == *last.firstReturnStrike - *last.receiverBounce);
+                ++failed;
+                netReturns += evidence->liveNet;
+                ownCourt += evidence->ownHalf;
+            }
             landings += last.receiverBounce && last.call == match::Call::Point;
             total += last.call == match::Call::Point;
         }
@@ -339,6 +491,7 @@ int main() {
     if (!branches) std::abort();
     std::printf("match_point_forks=%u\n", branches);
     std::printf("reviews=%u frames=%u\n", reviews, frames);
+    std::printf("reviewed_failed_returns=%u live_net=%u own_court=%u\n", failed, netReturns, ownCourt);
     std::printf("points=%u serves=%u landed=%u rise=%d..%d mm\n",
                 total, serves, landings, minRise, maxRise);
 }

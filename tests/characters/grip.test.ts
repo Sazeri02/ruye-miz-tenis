@@ -1,6 +1,8 @@
 import { Triangle, Vector3 } from 'three'
 import { it, expect } from 'vitest'
 import { createAthlete, type Athlete } from '../../src/characters'
+import { wristFlexion } from '../../src/characters/retarget'
+import { cutsPaddle, wristClearance } from './paddle-clearance'
 
 // Distances in millimetres in the same frame as the live paddle grip.
 // The handle is a tapered 12-sided section squashed along its Z axis.
@@ -97,6 +99,12 @@ it('wraps three graduated fingers around the handle without burying fingertips',
     expect.soft(minimum).toBeGreaterThan(-0.5)
     expect.soft(minimum).toBeLessThan(0.9)
     expect.soft(spread).toBeLessThan(previous - 0.6)
+    // A lone tangent vertex can leave a fingertip hovering on the far
+    // side. Require contact on the front, edge and back of the shaft.
+    const near = g.filter((p) => Math.abs(clearance(p)) < 0.9)
+    expect.soft(near.filter((p) => p.z > 8).length).toBeGreaterThan(2)
+    expect.soft(near.some((p) => p.x > 14 && Math.abs(p.z) < 3)).toBe(true)
+    expect.soft(near.filter((p) => p.z < -6).length).toBeGreaterThan(1)
     previous = spread
   }
   player.dispose()
@@ -172,6 +180,63 @@ it('rests the thumb and index pads on opposite sides of the blade', () => {
   player.dispose()
 })
 
+it.each(['match', 'compact'] as const)(
+  'seats a broad %s pad on each rubber face',
+  (detail) => {
+    const player = createAthlete(1, detail)
+    const hand = player.skeleton.bones.indexOf(player.bones.rightHand)
+    const geometry = player.meshes.skin.geometry
+    const { position, skinIndex, normal } = geometry.attributes
+    const ids = geometry.index!.array
+    const origin = new Vector3(-0.305, 0.887, 0.02)
+    const points = new Map<number, Vector3>()
+    const pads = new Map<number, Vector3>()
+    const n = new Vector3()
+    for (let i = 0; i < position.count; i++) {
+      if (skinIndex.getX(i) !== hand) continue
+      expect(n.fromBufferAttribute(normal, i).length()).toBeCloseTo(1, 5)
+      const p = new Vector3()
+        .fromBufferAttribute(position, i)
+        .sub(origin)
+        .multiplyScalar(1000)
+      points.set(i, p)
+      // Inscribe the test ellipse inside the actual 48-sided rubber.
+      if ((p.x / 74.8) ** 2 + ((p.y - 130) / 78.8) ** 2 > 0.995) continue
+      expect(Math.abs(p.z)).toBeGreaterThanOrEqual(6)
+      if (Math.abs(p.z) < 6.35) pads.set(i, p)
+    }
+    // Only count complete triangles in the 0.35 mm band. Project onto
+    // the face so extra folds or tessellation cannot inflate the result.
+    const area = [0, 0]
+    let triangles = 0,
+      cuts = 0
+    for (let i = 0; i < ids.length; i += 3) {
+      const face = [
+        points.get(ids[i]),
+        points.get(ids[i + 1]),
+        points.get(ids[i + 2]),
+      ]
+      if (face.every((p) => p !== undefined)) {
+        triangles++
+        if (cutsPaddle(face)) cuts++
+      }
+      const a = pads.get(ids[i]),
+        b = pads.get(ids[i + 1]),
+        c = pads.get(ids[i + 2])
+      if (!a || !b || !c) continue
+      expect(Math.sign(b.z)).toBe(Math.sign(a.z))
+      expect(Math.sign(c.z)).toBe(Math.sign(a.z))
+      area[Number(a.z > 0)] +=
+        Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2
+    }
+    console.info(detail, 'projected pad area in mm²', area, { triangles, cuts })
+    expect(triangles).toBeGreaterThan(1200)
+    expect(cuts).toBe(0)
+    expect(Math.min(...area)).toBeGreaterThan(45)
+    player.dispose()
+  },
+)
+
 it('keeps the grip surface from sinking into the handle between vertices', () => {
   const player = createAthlete(0)
   const hand = player.skeleton.bones.indexOf(player.bones.rightHand)
@@ -213,3 +278,52 @@ it('keeps the grip surface from sinking into the handle between vertices', () =>
   expect(worst).toBeGreaterThan(-0.75)
   player.dispose()
 })
+
+// Release poses sampled at 240 Hz. Preserve the local forearm and hand
+// rotations independently of any later changes to the serve trajectories.
+const returns = [
+  [
+    'centre 436',
+    [-0.7371352, -0.043655, -0.2260859, 0.6353039],
+    [0.3615025, -0.0648511, 0.38722, 0.8456778],
+  ],
+  [
+    'centre 659',
+    [0.1977688, -0.0716807, 0.1591723, 0.9645795],
+    [0.0143761, -0.0060606, -0.1388264, 0.9901938],
+  ],
+  [
+    'wide 564',
+    [0.2663389, -0.197487, 0.0703868, 0.9408019],
+    [-0.2108185, -0.0806069, -0.6545823, 0.7215124],
+  ],
+  [
+    'deep 720',
+    [-0.6471267, -0.0967579, -0.1937479, 0.7309765],
+    [0.2037694, 0.0265019, 0.4215749, 0.8832046],
+  ],
+] as const
+
+it.each(['match', 'compact'] as const)(
+  'clears the handle and rubber between %s wrist and cuff rings',
+  (detail) => {
+    const player = createAthlete(0, detail)
+    const { rightHand: hand, rightLowerArm: elbow } = player.bones
+    const clearanceFailure = wristClearance(player)
+    const flex = wristFlexion(player.bones)
+    hand.position.set(-0.05056286, -0.33531162, 0.04524046)
+    for (const [pose, lower, grip] of returns) {
+      elbow.quaternion.fromArray(lower).normalize()
+      hand.quaternion.fromArray(grip).normalize()
+      flex()
+      player.root.updateMatrixWorld(true)
+      expect(clearanceFailure(), pose).toBeUndefined()
+    }
+    // Keep the grip bone aligned and deliberately drive the wrist into
+    // the shaft. A joint-only check would still pass in this pose.
+    elbow.getObjectByName('rightWrist')!.position.copy(hand.position)
+    player.root.updateMatrixWorld(true)
+    expect(clearanceFailure()).toContain('handle')
+    player.dispose()
+  },
+)

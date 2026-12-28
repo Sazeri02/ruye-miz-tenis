@@ -18,6 +18,43 @@ Blocks, loops, chops and sidespin come from the relative motion at contact.
 Profiles are provisional game inputs. No exact impact coefficients, spin or
 timing were inferred from video. The grip is enabled by default.
 
+## Match rubber and spin transfer
+
+Both faces default to `matchInverted`. It keeps the original low-speed
+restitution (0.81), friction (1.15) and full grip. The 4 m/s onset keeps
+soft contacts on the original response. The 40 m/s loss scale and 0.12
+ceiling on elastic shear return are provisional tuning choices. The
+[counter-loop annotation](../reference/calibration.md) leaves the angle
+conventions and spin axes unresolved. It cannot identify these parameters.
+
+For closing speed `u` along the contact normal and absolute projection
+`p` of that normal on the blade axis, use `c = max(0, u*p - onset)`.
+Normal restitution is `e = e0 / sqrt(1 + (c/lossSpeed)²)`. Brushing faster
+along the face does not directly increase this loss. At the rounded edge,
+blend face and wood responses with face weight `p²`.
+
+On a prescribed flat face, stopping contact slip takes tangential impulse
+`S = mass * |slip| / 2.5` for the thin shell. During compression the friction
+budget is `B = friction * mass * u`. When slip stops early, the match rubber
+requests an additional fraction `0.12 * (c/u) * (1 - S/B)` of the stopping
+impulse. The extra fraction is zero when `S >= B`. Slip can still stop during
+rebound. Gross sliding uses the final Coulomb limit `B * (1 + e)`.
+With recoil enabled the contact solve also accounts for the change in
+normal load caused by off-centre braking. The same impulse changes velocity
+and spin in both paths. A passive block can retain incoming rotation even
+when the ball reverses direction, giving backspin in its new travel frame.
+
+For comparisons, select `inverted` explicitly. Profiles with zero
+`compressionOnset` retain fixed tangential return and apply any configured
+`lossSpeed` to the whole closing speed. A zero loss scale disables speed loss.
+
+Run `bash native/paddle/tests/run.sh` for the diagonal slip sweep, rim checks
+and [paired loop, push and block flights](../../native/paddle/tests/strokes.cpp).
+These synthetic flights compare the same incoming ball and paddle motion
+at both ends. Run `bash native/paddle/tests/engine_counter.sh` for integrated
+impulse and spin checks. To test repeated contacts under pressure, run
+`bash native/paddle/tests/engine_pressure.sh --wide --require-live`.
+
 ## Evidence
 
 Run `bash native/paddle/tests/run.sh` from the repository. With em++ available,

@@ -14,6 +14,7 @@ import type { StudioContext, StudioModule } from '../contracts'
 import { Parts } from './batches'
 import { makeCourt } from './court'
 import { makeTable } from './table'
+import { applyTableCoating } from './inlay'
 
 export function createModule(
   { scene, canvas }: StudioContext,
@@ -31,6 +32,7 @@ export function createModule(
   )
   const { head, arms: signals } = makeProduction(parts)
   const root = parts.build()
+  applyTableCoating(scene, root.getObjectByName('table-fields'))
   filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)
   const signal = bindSignal(root, signals)
   const blink = bindBlink(root.getObjectByName('face-head') as InstancedMesh)

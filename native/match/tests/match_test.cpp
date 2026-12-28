@@ -1,4 +1,5 @@
 #include "match/service_review.hpp"
+#include "match/return_review.hpp"
 #include "match/report.hpp"
 #include "match/practice.hpp"
 #include "match/review.hpp"
@@ -254,6 +255,14 @@ void integration() {
     corrupt = events;
     corrupt.count = 2;
     CHECK(!rulingMatches(last, snapshot, corrupt));
+    for (int i = 0; i < events.count; ++i) {
+        corrupt = events;
+        corrupt.items[i].position.x += .01;
+        CHECK(!rulingMatches(last, snapshot, corrupt));
+        corrupt = events;
+        corrupt.items[i].speed = NAN;
+        CHECK(!rulingMatches(last, snapshot, corrupt));
+    }
 }
 
 void expedite() {
@@ -357,6 +366,28 @@ void tossTracking() {
     TossTracker broken({}, 3, ball, release);
     ball.position.y = NAN;
     CHECK(!broken.sample(4, ball, true, true) && !broken.read(facts));
+
+    // Contact halfway through the interval that contains the apex.
+    // Treating this as a full tick promotes the 159.999 mm toss.
+    for (double rise : {.159999, .160}) {
+        const auto speed = std::sqrt(2 * 9.81 * rise);
+        tt::BallState sample{{0, 1, 1.45}, {0, speed, 0}};
+        TossTracker tracker({}, 0, sample, release);
+        for (Tick i = 1; i <= 44; ++i) {
+            const double interval = i == 44 ? tt::Dt / 2 : tt::Dt;
+            const double t = (i - 1) * tt::Dt + interval;
+            sample.position.y = 1 + speed * t - .5 * 9.81 * t * t;
+            sample.velocity.y = speed - 9.81 * t;
+            CHECK(tracker.sample(i, sample, true, true, interval));
+        }
+        CHECK(tracker.read(facts) && facts.falling);
+        CHECK(facts.riseMm == (rise < .160 ? 159 : 160));
+    }
+    ball = {{0, 1, 1.45}, {0, 2, 0}};
+    for (double duration : {-tt::Dt, tt::Dt * 2, double(NAN)}) {
+        TossTracker invalid({}, 0, ball, release);
+        CHECK(!invalid.sample(1, ball, true, true, duration) && !invalid.read(facts));
+    }
 }
 
 void contactBatch() {
@@ -1023,7 +1054,7 @@ void reviewContactOrder() {
     f.point(right);
     const auto played = f.rules.lastRally();
     CHECK(completed(played));
-    for (int i = 0; i < 9; ++i) {
+    for (int i = 0; i < 10; ++i) {
         auto broken = played;
         switch (i) {
         case 0: broken.receiverBounce.reset(); break;
@@ -1035,6 +1066,7 @@ void reviewContactOrder() {
         case 6: ++broken.nets; break;
         case 7: broken.lastStrike.reset(); break;
         case 8: broken.serviceStrike.reset(); break;
+        case 9: broken.lastStrike = broken.firstReturnBounce; break;
         }
         CHECK(!completed(broken));
     }
@@ -1144,6 +1176,13 @@ void measuredPlacements() {
     }
     auto rim = placementAt({0.771, 0.775, -1.37});
     CHECK(rim && rim->rightMm == 763 && rim->depthMm == 1370);
+    for (double x : {-1., 1.}) for (double z : {-1., 1.}) {
+        // A centre 12 mm past the sideline, 12 mm beyond the baseline
+        // and 10 mm high can meet the corner. Moving 2 mm out cannot.
+        CHECK(placementAt({x * .7745, .770, z * 1.382}));
+        CHECK(!placementAt({x * .7765, .770, z * 1.382}));
+    }
+    CHECK(!placementAt({0, .781, .7}));
     CHECK(!placementAt({0.8, 0.78, 0.2}) && !placementAt({0, 0.76, -1.1}));
     CHECK(!placementAt({NAN, 0.78, -0.2}));
     Fixture f({3, left, left, Mode::RallyPractice});
@@ -1448,6 +1487,25 @@ void serviceEvidenceChecks() {
         return true;
     };
     CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, stale));
+    for (auto kind : {tt::Kind::serve, tt::Kind::paddle, tt::Kind::net, tt::Kind::table, tt::Kind::floor}) {
+        auto extra = [&](Tick tick, tt::Snapshot& state, tt::Events& events) {
+            frames(tick, state, events);
+            if (tick == r.begin) events.items[events.count++] = {state.tick, kind, 1, {}, 2};
+            return true;
+        };
+        CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, extra));
+    }
+    for (bool before : {false, true}) {
+        auto mixed = [&](Tick tick, tt::Snapshot& state, tt::Events& events) {
+            frames(tick, state, events);
+            if (tick == *r.serviceStrike) {
+                events.items[events.count++] = {state.tick, tt::Kind::net, 1, {}, 2};
+                if (before) std::swap(events.items[0], events.items[1]);
+            }
+            return true;
+        };
+        CHECK(bool(serviceEvidence(r, 0, r.end, View::FixedCourt, mixed)) == !before);
+    }
     for (Tick corrupt : {r.begin, *r.serviceStrike}) {
         auto mismatch = [&](Tick tick, tt::Snapshot& state, tt::Events& events) {
             frames(tick, state, events);
@@ -1455,6 +1513,49 @@ void serviceEvidenceChecks() {
             return true;
         };
         CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, mismatch));
+    }
+}
+
+// Equal ticks do not establish event order. A net can be touched after
+// the service lands, during the return, or after the ball is already dead.
+void netEvidence() {
+    using K = tt::Kind;
+    for (auto server : {left, right}) for (bool liveNet : {false, true}) {
+        Match rules({3, server});
+        const auto receiver = other(server);
+        const double sign = server == left ? 1 : -1;
+        tt::Snapshot state{};
+        state.tick = 100;
+        tt::Events events{};
+        auto add = [&](K kind, Player side, double z) {
+            events.items[events.count++] = {state.tick, kind, int(side), {0, .78, z}, 2};
+        };
+        add(K::serve, server, sign * 1.54);
+        add(K::paddle, server, sign * 1.54);
+        add(K::table, server, sign * .5);
+        add(K::table, receiver, -sign * .5);
+        if (!liveNet) add(K::net, receiver, 0);
+        add(K::paddle, receiver, -sign * .4);
+        if (liveNet) add(K::net, receiver, 0);
+        add(K::table, receiver, -sign * .2);
+        add(K::net, receiver, 0);
+        const auto result = consumeContacts(rules, state, events, &legal);
+        CHECK(result.ok() && result.last.reason == Reason::BadReturn && result.last.winner == server);
+        const auto& r = rules.lastRally();
+        CHECK(r.nets == 1 && r.firstReturnNet == liveNet);
+        auto read = [&](Tick tick, tt::Snapshot& s, tt::Events& e) {
+            s = state;
+            e = events;
+            return tick == state.tick;
+        };
+        const auto evidence = failedReturnEvidence(r, 100, 100, read);
+        CHECK(evidence && evidence->liveNet == liveNet && evidence->ownHalf && evidence->netAfterBounce);
+        CHECK(evidence->bounceToStrike == 0 && evidence->strikeToDecision == 0);
+        std::swap(events.items[4], events.items[5]);
+        CHECK(!failedReturnEvidence(r, 100, 100, read));
+        std::swap(events.items[4], events.items[5]);
+        events.items[6].position.z *= -1;
+        CHECK(!failedReturnEvidence(r, 100, 100, read));
     }
 }
 
@@ -1527,6 +1628,91 @@ void deuceReviews() {
     CHECK(stats.extendedGames.total() == 1 && stats.extendedGames.b == 1);
     CHECK(stats.matchPoints.saved.a == 100 && stats.matchPoints.converted.b == 1);
     CHECK(stats.lets == 100 && pressure(f.rules.score(), 1).gamePoint == Player::None);
+}
+
+// Same score, very different rulings. Track real opportunities through
+// replayed services, service faults and a live net cord in the rally.
+void deuceNetReviews() {
+    for (auto opener : {left, right}) {
+        const auto receiver = other(opener);
+        Fixture f({1, opener});
+        Report<> report(f.rules);
+        RecentRallies<4> archive;
+        auto record = [&]() {
+            CHECK(report.record(f.rules));
+            const auto& r = f.rules.lastRally();
+            CHECK(archive.record(r));
+            const auto call = archivedCue(r);
+            CHECK(call);
+            return *call;
+        };
+        auto reject = [&](Replay bad) {
+            CHECK(!archivedCue(bad) && !completed(bad) && !clip(bad, 0, bad.end));
+        };
+        for (int i = 0; i < 20; ++i) {
+            f.point(i % 2 ? receiver : opener);
+            record();
+        }
+        CHECK(f.server() == opener && f.rules.score().levelAtDeuce());
+        const auto chances = report.totals().matchPoints.chances.total(); // includes 10–9
+        CHECK(f.land(true).call == Call::Let);
+        const auto tie = record();
+        CHECK(tie.raiseHand && tie.levelAtDeuce && !valid(tie.signalServer));
+        auto bad = f.rules.lastRally();
+        bad.lastNet.reset();
+        bad.nets = 0;
+        reject(bad);
+        bad = f.rules.lastRally();
+        bad.reason = Reason::BadServe;
+        reject(bad);
+
+        auto net = [&]() {
+            CHECK(f.serve().accepted());
+            CHECK(f.send(A::TopBounce, f.server()).accepted());
+            CHECK(f.send(A::Net).accepted());
+            CHECK(f.send(A::Net).accepted());
+        };
+        net();
+        CHECK(f.send(A::Out).winner == receiver);
+        const auto advantage = record();
+        CHECK(advantage.matchPoint == receiver && advantage.signalServer == receiver);
+        CHECK(advantage.firstPoints == 11 && advantage.secondPoints == 10);
+        bad = f.rules.lastRally();
+        bad.reason = Reason::NetServe;
+        reject(bad);
+        bad = f.rules.lastRally();
+        bad.strokeToss.riseMm = 159;
+        reject(bad);
+        net();
+        CHECK(f.send(A::Obstruction, opener).call == Call::Let);
+        const auto retry = record();
+        CHECK(retry.raiseHand && retry.matchPoint == receiver && !valid(retry.signalServer));
+        CHECK(f.server() == receiver && report.totals().matchPoints.chances.total() == chances);
+        net();
+        CHECK(f.send(A::TopBounce, receiver).winner == opener);
+        CHECK(record().levelAtDeuce && f.server() == opener);
+        CHECK(report.totals().matchPoints.saved.get(opener) == 1);
+
+        CHECK(f.land().accepted());
+        CHECK(f.send(A::Strike, receiver).accepted());
+        CHECK(f.send(A::Net).call == Call::Continue);
+        CHECK(f.send(A::TopBounce, opener).call == Call::Continue);
+        CHECK(f.send(A::Out).winner == receiver);
+        CHECK(record().matchPoint == receiver);
+        bad = f.rules.lastRally();
+        bad.reason = Reason::BadServe;
+        reject(bad);
+        bad = f.rules.lastRally();
+        bad.receiverReturns = 0;
+        reject(bad);
+        CHECK(f.point(receiver).matchWon);
+        const auto final = record();
+        CHECK(final.first == receiver && final.firstPoints == 13 && final.secondPoints == 11);
+        const auto& stats = report.totals();
+        CHECK(stats.matchPoints.converted.get(receiver) == 1 && stats.deuceTies == 2);
+        CHECK(stats.serviceLets.total() == 2 && stats.serviceFaults.total() == 2);
+        CHECK(stats.extendedPoints.total() == 4 && stats.extendedGames.get(receiver) == 1);
+    }
 }
 
 void firstReturns() {
@@ -1648,6 +1834,8 @@ void corruptCall() {
 }
 
 int main() {
+    netEvidence();
+    deuceNetReviews();
     reviewServiceOrder();
     reviewFrameEvents();
     forkedClip();

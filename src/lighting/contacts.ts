@@ -1,12 +1,16 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial, SRGBColorSpace } from 'three'
-import { height, railX } from './ceiling'
+import {
+  BufferAttribute, BufferGeometry, type Color, DynamicDrawUsage, Group, MathUtils, Mesh,
+  type Object3D, ShaderMaterial, SRGBColorSpace,
+} from 'three'
+import { bankSpread, height, keyShare, railX } from './ceiling'
 import { bladeContacts } from './blades'
 import { soleContacts } from './soles'
+import { tablePads } from './tablePads'
 import { TABLE, type Snapshot, type Vec3 } from '../contracts'
 
 // Each receiver gets one quad. Restrict its geometry to the actual surface so
 // a grazing ball cannot leave a floating halo past the edge of the table.
-export function contactShadows(parent: Group) {
+export function contactShadows(parent: Group, scene: Object3D = parent, floor?: Color) {
   const feet = soleContacts()
   const blades = bladeContacts()
   const geometry = new BufferGeometry()
@@ -19,13 +23,21 @@ export function contactShadows(parent: Group) {
     indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
   }
   geometry.setIndex(indices)
+  const throwRatio = TABLE.height / (height - TABLE.height)
   const material = new ShaderMaterial({
     uniforms: {
       linearTarget: { value: false },
+      // Neutral's quadratic toe largely cancels the display transfer on
+      // dark mats. Estimate that range once from the mounted linear tint.
+      floorTransfer: { value: floor ? MathUtils.smoothstep(Math.max(floor.r, floor.g, floor.b), 0.07, 0.20) : 1 },
       halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
-      projection: { value: [height / (height - TABLE.height), railX * TABLE.height / (height - TABLE.height)] },
-      keyShare: { value: 0.65 },
+      projection: { value: [
+        1 + throwRatio, railX * throwRatio, bankSpread.x * throwRatio, bankSpread.z * throwRatio,
+      ] },
+      keyShare: { value: keyShare },
+      pads: { value: tablePads(scene) },
       soles: { value: feet.soles },
+      solePlanes: { value: feet.solePlanes },
       pivot: { value: feet.pivot },
       bodies: { value: [...feet.bodies, ...feet.calves] },
       calfAxes: { value: feet.calfAxes },
@@ -33,10 +45,13 @@ export function contactShadows(parent: Group) {
       axes: { value: [...blades.axes, ...feet.axes] },
     },
     transparent: true, depthWrite: false, toneMapped: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    // Half a pixel of depth slope covers MSAA samples without pulling a
+    // full row of floor shading over the boots at grazing camera angles.
+    polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1,
     vertexShader: `
       attribute vec3 profile;
       uniform vec4 soles[4];
+      uniform vec4 solePlanes[4];
       uniform vec4 pivot;
       uniform vec4 bodies[8];
       uniform vec4 calfAxes[4];
@@ -45,8 +60,11 @@ export function contactShadows(parent: Group) {
       uniform vec2 halfTable;
       varying vec3 vProfile;
       varying vec3 vSurface;
+      varying vec4 vRubber;
       void main() {
         vProfile = profile;
+        // Non-sole primitives lie outside the support of the rubber lobe.
+        vRubber = vec4(2., 0., 0., 0.);
         vec3 local = position;
         if (profile.z >= 13.) {
           int i = int(profile.z) - 13;
@@ -71,27 +89,45 @@ export function contactShadows(parent: Group) {
           float weight = length(sole.zw);
           vec2 forward = sole.zw / max(weight, 0.0001);
           vec2 right = vec2(forward.y, -forward.x);
-          float span = position.z * (1. - 0.39 * pivot[index]);
-          local.xz = sole.xy + (right * position.x + forward * span) * (1.45 - 0.45 * weight);
-          vProfile.z = weight * 0.58;
+          // Narrow the soft penumbra within the full quad so the raised
+          // end of the projected sole still has room to fade out.
+          vProfile.y /= 1. - .39 * pivot[index];
+          vec2 offset = position.xz * (1.45 - .45 * weight);
+          local.xz = sole.xy + right * offset.x + forward * offset.y;
+          vProfile.z = weight * 0.50;
+          // Projected right and forward are not perpendicular when the
+          // foot rolls and pitches together. Invert the two axes in the
+          // horizontal frame above, limiting the gain for end-on poses.
+          vec4 plane = solePlanes[index];
+          float run = sqrt(max(.16, 1. - plane.z * plane.z));
+          float area = sqrt(max(.16, 1. - dot(plane.yz, plane.yz)));
+          vec2 shoe;
+          shoe.x = offset.x * run / area;
+          shoe.y = (offset.y + shoe.x * plane.y * plane.z / run) / run + plane.w;
+          vRubber = vec4(shoe / vec2(.049, .123), plane.x, dot(shoe, plane.yz));
         }
         vSurface = local;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
       }`,
     fragmentShader: `
-      uniform vec2 projection;
+      uniform vec4 projection;
       uniform float keyShare;
+      uniform vec3 pads;
       uniform vec2 halfTable;
       uniform bool linearTarget;
+      uniform float floorTransfer;
       varying vec3 vProfile;
       varying vec3 vSurface;
+      varying vec4 vRubber;
       // Direct presentation blends after the sRGB transfer. A linear
       // intermediate requires greater attenuation before the final pass.
       float opacity(float alpha) {
         if (!linearTarget) return alpha;
         float t = 1. - alpha;
-        t *= t;
-        if (vSurface.y > .5) {
+        if (vSurface.y < .5) {
+          t = mix(t, t * t, floorTransfer);
+        } else {
+          t *= t;
           // The white edge paint reaches the shoulder of the tone curve.
           vec2 edge = halfTable - abs(vSurface.xz);
           float paint = 1. - smoothstep(.018, .022, min(edge.x, edge.y));
@@ -110,15 +146,39 @@ export function contactShadows(parent: Group) {
           // axes independently, preserving a broad ambient component.
           vec2 slab = halfTable * projection.x;
           vec2 dx = abs(vSurface.x + vec2(projection.y, -projection.y)) - slab.x;
-          vec2 across = 1. - smoothstep(vec2(-.17), vec2(.17), dx);
-          float along = 1. - smoothstep(-.56, .56, abs(vSurface.z) - slab.y);
+          vec2 across = 1. - smoothstep(vec2(-projection.z), vec2(projection.z), dx);
+          float along = 1. - smoothstep(-projection.w, projection.w, abs(vSurface.z) - slab.y);
           float banks = mix(across.y, across.x, keyShare) * along;
-          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * mix(edge, banks, .42)));
+          float shade = -vProfile.z * mix(edge, banks, .42);
+          // The grain texture darkens the diffuse floor. Block the
+          // remaining grazing reflection right at the rubber perimeter.
+          if (pads.z > 0.) {
+            float gap = length(abs(vSurface.xz) - pads.xy) - pads.z;
+            float seal = 1. - smoothstep(-.006, .036, gap);
+            shade += (1. - shade) * .44 * seal;
+          }
+          gl_FragColor = vec4(0., 0., 0., opacity(shade));
           return;
         }
         float r2 = dot(vProfile.xy, vProfile.xy);
         float fade = max(0., 1. - r2);
-        gl_FragColor = vec4(0., 0., 0., opacity(fade * fade * vProfile.z));
+        float alpha = fade * fade * vProfile.z;
+        float soleR2 = dot(vRubber.xy, vRubber.xy);
+        if (soleR2 < 1.65 * 1.65) {
+          // The bind mesh widens toward the forefoot. Relax the taper
+          // through the softer outer fringe to avoid a pointed heel.
+          float taper = .26 * clamp(vRubber.y, -1., 1.) * (1. - smoothstep(.9, 2.5, soleR2));
+          float r = length(vec2(vRubber.x / (1. + taper), vRubber.y));
+          // Stop extrapolating height at the perimeter. Otherwise the
+          // tilted plane would cross the floor even after the foot lifts.
+          float edge = 1. / max(1., r);
+          // The character mesh raises the toe by 9 mm at its tip.
+          float curl = .009 * pow(max(0., vRubber.y * edge), 7.);
+          float gap = max(0., vRubber.z + vRubber.w * edge + curl);
+          float core = (1. - smoothstep(.72, 1.65, r)) * exp(-55. * gap);
+          alpha += (1. - alpha) * .55 * core;
+        }
+        gl_FragColor = vec4(0., 0., 0., opacity(alpha));
       }`,
   })
   const shadows = new Mesh(geometry, material)
@@ -135,13 +195,13 @@ export function contactShadows(parent: Group) {
 
   function quad(index: number, x: number, z: number, rx: number, rz: number,
     opacity: number, table = false) {
-    const y = table ? TABLE.height : 0
+    const y = table ? TABLE.height + 0.0005 : 0
     const boundX = table ? TABLE.width / 2 : Infinity
     const boundZ = table ? TABLE.length / 2 : Infinity
     for (let i = 0; i < 4; i++) {
       const px = Math.min(boundX, Math.max(-boundX, x + (i > 1 ? rx : -rx)))
       const pz = Math.min(boundZ, Math.max(-boundZ, z + (i === 1 || i === 2 ? rz : -rz)))
-      positions.setXYZ(index + i, px, y + 0.0005, pz)
+      positions.setXYZ(index + i, px, y, pz)
       profile.setXYZ(index + i, (px - x) / rx, (pz - z) / rz, opacity)
     }
   }
@@ -193,7 +253,7 @@ export function contactShadows(parent: Group) {
       hasMap = mapped
       previous[0] = NaN
       // A real depth pass already accounts for the shadow of the key.
-      material.uniforms.keyShare.value = mapped ? 0.38 : 0.65
+      material.uniforms.keyShare.value = mapped ? 0.38 : keyShare
       geometry.setDrawRange(0, indices.length)
       quad(12, 0, 0, TABLE.width / 2 + 0.49, TABLE.length / 2 + 0.75, mapped ? -0.236 : -0.29)
       upload(profile)

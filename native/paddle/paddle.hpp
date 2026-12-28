@@ -10,17 +10,24 @@ struct Rubber {
     // Fraction [0,1] of the tangential compression impulse returned by
     // elastic rubber. Full grip with zero return sticks at separation.
     double tangentialReturn{};
-    // Optional speed (m/s) at which the normal rebound energy fraction
+    // Optional compression speed (m/s) at which normal rebound energy
     // halves. Zero leaves the normal coefficient constant.
     double lossSpeed{};
+    // Positive onset (m/s) uses only compression above this closing speed
+    // for additional losses and elastic shear. Zero preserves the fixed
+    // tangential return and applies lossSpeed to the whole approach.
+    double compressionOnset{};
 };
 inline constexpr Rubber inverted{0.81, 1.15, 1.0};
+inline constexpr Rubber matchInverted{
+    inverted.restitution, inverted.friction, inverted.grip, 0.12, 40., 4.
+};
 inline constexpr Rubber shortPips{0.84, 0.66, 0.78};
 inline constexpr Rubber antiSpin{0.68, 0.18, 0.38};
 
 struct Equipment {
     double halfWidth = 0.075, halfHeight = 0.079, halfDepth = 0.006;
-    Rubber front = inverted, back = inverted, rim{0.53,0.30,0.60};
+    Rubber front = matchInverted, back = matchInverted, rim{0.53,0.30,0.60};
     // Positive mass (kg) allows recoil of a uniform elliptic cylinder.
     // Zero prescribes a motion unaffected by the contact impulse.
     double effectiveMass{};

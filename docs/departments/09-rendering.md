@@ -20,6 +20,16 @@ For supersampling on a low-density display, try `?render=medium&renderDpr=1.5` o
 
 To apply an external performance budget, use `configure({ maxDpr, maxPixels })`. The attachment budget and hardware caps still apply. No automatic GPU tier guessing. For paused analysis, call `configure({ temporal: true })` and `present(stillId)` for each stationary frame. Change the ID when changing the scene. Use plain `present()` on the first live frame. Both glare and live smoothing can be disabled by setting their values to zero.
 
+### Broadcast focus and camera motion
+
+Use `?render=high` in a match. For a comparison, use `?render=high&renderLens=0` or `configure({ broadcastLens: false })`. The director supplies the subject distance in `camera.focus` and names each angle in `camera.userData.broadcastShot`. The presenter also needs the frame hook’s ball position. Low, medium and standalone calibration cameras keep their existing paths.
+
+The [reference ledger](../reference/observations.json) records a 31–32% broadside table width at 640 × 360. That projects a 40 mm ball to roughly three pixels at table depth. The virtual 28 mm entrance pupil, 1/320 s exposure (1/800 s for a contact insert) and 2.4-pixel travel limit are tuning choices. VFX still owns the ball’s shutter. The lens protects the projected sphere and its possible exposure fringes, including on a scaled drawing buffer.
+
+A single 3 × 3 filter combines defocus and camera travel in linear light. It uses the existing depth resolve and skips samples across depth edges. Camera motion comes from reprojecting the current surface through the last presented camera, so it cannot track individual limbs. Cuts, discontinuities, holds and reduced motion suppress the sweep. Each paused AA sample resolves focus against its own depth. A `no-depth` fallback disables both lens effects and contact shading until context restoration.
+
+Run `node tests/render/lens.mjs` for sideline, insert, pan, tilt, pause, reduced motion, resolution, tier and depth-fallback checks. Set `CAPTURE` to a private path prefix outside the checkout for paired Chromium renders.
+
 ### Live rendering and glare calibration
 
 On high quality, `smoothing` weights a spatial filter on the current frame. Near-white highlights retain extra contrast. During reduced-resolution presentation compensation assumes bilinear browser scaling. Set `smoothing: 0` to compare raw live edges. Locked eight-sample frames bypass that filter.
@@ -141,3 +151,49 @@ A separate broadside trial repeated seven settings in reverse order with eight w
 38. A local floating-point readback of the 641×361 integrated upper-body shot found 72 invalid scene texels. Of these, 67 saw a red-channel span over .04 between valid neighbours. The old mean crossed material boundaries. Choose the more consistent complete axis by squared RGB gradient. `node tests/render/precision.mjs` measured 88 → 0 and 24 → 1 code errors on opposite sides of a controlled signed edge, both live and paused. `PORTRAIT=1 node tests/render/passes.mjs` changed 66 composited pixels, mainly along the silhouette. Inspected both portrait and `node tests/render/match.mjs` live frames. Match retained 96 → 1 → 96 draws. Next cover pairs of adjacent damaged samples where only the across-edge axis remains complete.
 
 39. With two damaged samples along the same edge, the only intact opposing pair averaged across it. Compare the third valid sample with both members of that pair and use the closest two colours. This uses the same four neighbour reads. `node tests/render/precision.mjs` measured maximum paired error 131 → 1 red code at 641×361. Both live and paused retained isolated errors of 0 and 1 and zero leaked dark texels. `PORTRAIT=1 node tests/render/passes.mjs` changed eight pixels on the upper-body view with no extra draws. Inspected the close-up and `node tests/render/match.mjs` at 96 → 1 → 96 calls. TypeScript check and all 32 renderer tests passed. Next remeasure live software pacing with the merged venue and check the full release and recovery paths.
+
+## Live edge coverage
+
+The arena keeps its 205 cylindrical net strands. To avoid sampling a thin strand as a sequence of solid fragments, the vertex shader expands only the projected width. Fragment opacity integrates a quadratic B-spline between the two projected edges. Reciprocal clip depth accounts for a receding horizontal thread. The original vertices still supply lighting and depth.
+
+On the seven table panels, a tent filter measures the visible fraction of the 3 mm stripe and the 20 mm border before lighting. The outer edge clips the filter. Interior box faces are hidden because they can otherwise win depth samples at a join. The dimensions come from the arena table model.
+
+Live HDR reuses its four existing diagonal taps. It gives more weight to the pair with the smaller scene-linear colour difference, then reduces smoothing on highlights and scaled frames. This uses no previous live frame. Paused convergence and its eight-sample limit are unchanged.
+
+### Browser measurements
+
+Run `node tests/render/coverage.mjs` for both direct and HDR rendering. Set `CAPTURE` to a filename prefix to save native-resolution court crops. A 640×360 end view shifts by 1/12 pixel on each axis over 13 frames. For each fixed patch, the motion measure is the RMS of consecutive second differences of display luma, in 8-bit code values. This removes constant-rate luma changes but still includes nonlinear changes in coverage. The static measure is spatial standard deviation in the weave patch. The test also checks paint contrast, net opacity and immediate recovery of the vacated ball position.
+
+| End view, Chromium SwiftShader 4× MSAA | Medium before | Medium after | High before | High after |
+| --- | ---: | ---: | ---: | ---: |
+| Static weave deviation | 0.90 | 0.64 | 0.49 | 0.42 |
+| Moving weave | 1.70 | 0.90 | 0.76 | 0.34 |
+| Moving centre stripe | 6.71 | 2.54 | 4.27 | 2.29 |
+| Moving far border | 17.52 | 13.59 | 19.29 | 14.16 |
+
+The same command sweeps the broadside lens vertically over one pixel with the ball moving. In the left and right athlete patches, the live second-difference RMS changed from 7.10 to 6.95 and 9.07 to 8.78 respectively. The test compares both against an unsmoothed draw on the current build and requires at least 90% of its static contrast.
+
+| Original at `8f98c20` | Filtered |
+| --- | --- |
+| ![End-on medium view before filtering](09-aa/end-before.png) | ![End-on medium view after filtering](09-aa/end-after.png) |
+| ![High broadside view before filtering](09-aa/broadside-before.png) | ![High broadside view after filtering](09-aa/broadside-after.png) |
+| ![Production serve at tick 108 before filtering](09-aa/serve-before.png) | ![Production serve at tick 108 after filtering](09-aa/serve-after.png) |
+
+The broadside shot uses the width and vertical framing in [the reference ledger](../reference/observations.json). The camera offsets, filter widths and test tolerances are calibration choices. These images are unscaled browser crops. The first two pairs use the integrated render fixture. Its ball and camera follow controlled paths, with the second pair captured at live phase 6.
+
+The third pair comes from the release entry at `/?render=high` on a 960×540 viewport. A Playwright driver advanced the display clock in 50 ms increments and pressed Space after tick zero. The game simulated the serve. Both images show tick 108 with a 768×432 drawing buffer, cropped at CSS position (248, 224) to 256×152.
+
+Run `SCALED=1 node tests/render/motion.mjs` for both native and 80% rendering over twelve poses. Each build uses its own eight-sample still at the same pose as its reference. Values below are mean patch RMS in display luma, except for mean ball peak. These measure live reconstruction against a locked render. They do not quantify agreement with source footage or GPU frame time.
+
+| Broadside patch | Native before | Native after | Scaled before | Scaled after |
+| --- | ---: | ---: | ---: | ---: |
+| Court | 6.83 | 5.96 | 10.34 | 9.17 |
+| Left athlete | 4.75 | 4.56 | 6.64 | 6.55 |
+| Far border | 10.61 | 8.20 | 15.04 | 12.10 |
+| Centre stripe | 3.61 | 0.90 | 5.86 | 3.98 |
+| Ball | 5.11 | 4.23 | 11.34 | 11.00 |
+| Ball peak | 242.86 | 242.83 | 228.91 | 228.92 |
+
+In the end view, returning to the original lens and moving the ball away both gave zero maximum luma difference against the corresponding stationary pixels. Medium used 39 draws and high used 43 in both builds. The wider yarn footprint adds fragment work. A hardware GPU timing comparison is still needed.
+
+For a software cost check, `node tests/render/profile.mjs` ran in original, filtered, filtered, original order. Each build contributed 16 timed frames per setting after warm-up. Median render plus blocking readback rose from 496 to 514 ms at 640×360, from 528 to 545 ms with contact shading and from 397 to 439 ms with contacts at 512×288. All three cases retained 80 draws and 117,194 triangles. The SwiftShader runs overlapped in timing range and had no GPU timer. These values should not be used to predict match frame rates on hardware.
