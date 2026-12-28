@@ -47,6 +47,9 @@ inline constexpr unsigned Features = 0
     ;
 
 #ifdef TT_ENGINE_MATCH
+inline constexpr int swingTicks = 33;
+inline constexpr int returnBufferTicks = Hz / 60;
+
 // A setup target for scripted service. Court geometry is unchanged.
 inline Vec3 service_stance(int side, Vec3 position, const InputCommand& serve) noexcept {
     const double sign = side ? -1 : 1;
@@ -76,6 +79,12 @@ struct Components {
         Vec3 target{};
         InputCommand command{};
     } stroke[2]{};
+    // Only the local return selection survives recovery. Footwork stays live.
+    struct BufferedReturn {
+        std::uint32_t tick;
+        double aimX, aimZ, power, spin;
+    };
+    std::optional<BufferedReturn> pendingReturn{};
     match::Match rules{};
     std::optional<match::TossTracker> toss{};
     std::uint32_t releaseTick{};

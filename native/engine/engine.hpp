@@ -8,7 +8,7 @@
 
 namespace tt::engine {
 
-inline constexpr std::uint32_t StateVersion = 4;
+inline constexpr std::uint32_t StateVersion = 5;
 using FrameClock = Clock<Hz, 16>;
 
 InputCommand sanitize(InputCommand input) noexcept;

@@ -4,7 +4,7 @@ import init from '../../dist/wasm/studio.mjs'
 
 const game = await init()
 assert.equal(game._tt_hz(), 240)
-assert.equal(game._tt_engine_state_version(), 4)
+assert.equal(game._tt_engine_state_version(), 5)
 const features = game._tt_engine_features()
 // Optional imports are discovered at compile time. An incremental build
 // may retain the old adapter set when a formerly absent header appears.

@@ -164,8 +164,6 @@ void service_pose(const Components& c, Snapshot& s) {
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }
 
-constexpr int swingTicks = 33;
-
 // Lateral component of the commanded blade quaternion. Aim and intercept
 // both use world X. Keep the committed intercept even if the player moves
 // or the ball changes course. Blend distances and gains are gameplay tuning.

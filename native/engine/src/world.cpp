@@ -1,4 +1,5 @@
 #include "engine/engine.hpp"
+#include "engine/return_input.hpp"
 #include <cmath>
 
 #ifdef __EMSCRIPTEN__
@@ -30,6 +31,9 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
     }
     auto candidate = components;
     candidate.command[0] = sanitize(input);
+#ifdef TT_ENGINE_MATCH
+    resolve_return_input(next, candidate);
+#endif
 #ifdef TT_ENGINE_CPU
     candidate.command[1] = sanitize(candidate.cpu.step(next));
 #endif
@@ -83,6 +87,9 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
     Events emitted{};
 #ifdef TT_ENGINE_MATCH
     if (!rally(state, next, candidate, emitted)) return false;
+    // The current pose may have struck the ball or ended the point.
+    if (candidate.pendingReturn && !awaiting_local_return(next, candidate))
+        candidate.pendingReturn.reset();
 #else
     if (next.phase == Phase::rally && !contacts(state, next, emitted)) return false;
 #endif

@@ -1,5 +1,6 @@
 #include "engine/engine.hpp"
 #include "engine/replay.hpp"
+#include "engine/return_input.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -190,8 +191,16 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
         return false;
     for (const auto& stroke : c.stroke) {
         if ((stroke.age && s.phase != Phase::rally) ||
-            stroke.age < 0 || stroke.age > 33 || !std::isfinite(stroke.rise) || !finite(stroke.target) ||
+            stroke.age < 0 || stroke.age > swingTicks || !std::isfinite(stroke.rise) || !finite(stroke.target) ||
             !valid_input(stroke.command)) return false;
+    }
+    if (c.pendingReturn) {
+        const auto& shot = *c.pendingReturn;
+        // Already waited + remaining recovery + the commit tick must fit
+        // the window. Widen the addition for untrusted near-limit saves.
+        if (!awaiting_local_return(s, c) || shot.tick <= c.releaseTick || shot.tick > s.tick ||
+            std::uint64_t{s.tick} - shot.tick + recovery_ticks(c) >= returnBufferTicks ||
+            !valid_input({0, 0, shot.aimX, shot.aimZ, shot.power, shot.spin})) return false;
     }
 #endif
     return true;

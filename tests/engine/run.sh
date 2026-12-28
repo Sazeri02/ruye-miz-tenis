@@ -13,7 +13,7 @@ suite() {
     "$compiler" "${flags[@]}" -c "$src" -o "$obj"
     objects+=("$obj")
   done
-  for test in clock history simulation contacts rally return_aim series replay grip service cut low clearance short slice analog trapped pressure; do
+  for test in clock history simulation contacts rally return_aim return_buffer series replay grip service cut low clearance short slice analog trapped pressure; do
     inputs=("tests/engine/$test.cpp")
     if [[ $test != clock && $test != history ]]; then
       inputs+=("${objects[@]}")
