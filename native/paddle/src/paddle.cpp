@@ -21,7 +21,8 @@ bool finite(Vec a) {
 bool finite(const Rubber& r) {
     return std::isfinite(r.restitution) && std::isfinite(r.friction) &&
            std::isfinite(r.grip) && std::isfinite(r.tangentialReturn) &&
-           std::isfinite(r.lossSpeed) && r.lossSpeed>=0;
+           std::isfinite(r.lossSpeed) && r.lossSpeed>=0 &&
+           std::isfinite(r.compressionOnset) && r.compressionOnset>=0;
 }
 bool finite(const BallState& b) {
     return finite(b.position) && finite(b.velocity) && finite(b.spin);
@@ -340,6 +341,34 @@ struct Sweep {
     }
 };
 
+// Only the part of compression left after arresting slip can load the
+// rubber in shear. A sliding brush still gets its ordinary Coulomb impulse.
+struct Traction {
+    double grip, elastic;
+    double gain(double stopDemand, double compressionLimit) const {
+        if (elastic==0 || compressionLimit<=0) return grip;
+        return grip+elastic*std::clamp(1-stopDemand/compressionLimit,0.,1.);
+    }
+};
+
+struct Response {
+    double restitution;
+    Traction traction;
+};
+
+Response compress(Rubber r, double closing, double projection) {
+    const double grip = std::clamp(r.grip,0.,1.);
+    const double elastic = std::clamp(r.tangentialReturn,0.,1.);
+    const bool loaded = r.compressionOnset>0;
+    // At a corner only the component of compression along the blade axis
+    // loads the sponge. Slip along the face cannot change normal rebound.
+    const double speed = loaded ? std::max(0.,closing*projection-r.compressionOnset) : closing;
+    const double e = std::clamp(r.restitution,0.,1.) /
+                     (r.lossSpeed>0 ? detail::norm2(1.,speed/r.lossSpeed) : 1.);
+    if (!loaded) return {e,{grip*(1+elastic),0}};
+    return {e,{grip,closing>0 ? grip*elastic*(speed/closing) : 0}};
+}
+
 // In the optional free-blade model K maps a unit impulse to the change
 // of relative contact velocity. K is symmetric positive definite. Its
 // three columns include translational and rotational terms of both bodies.
@@ -351,7 +380,7 @@ struct Recoil {
 };
 
 Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double vn,
-                 double restitution, double friction, double grip) {
+                 double restitution, double friction, Traction traction) {
     const auto& b = path.blade;
     const double m = b.effectiveMass;
     const double a = b.halfWidth, h = b.halfHeight, d = b.halfDepth;
@@ -373,10 +402,10 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double 
     // With no traction the entire impulse is fixed by the normal
     // constraint. The tangential solve cannot affect the result.
     const double normalBounce = normalLoad*(1+restitution);
-    if (friction==0 || grip==0) {
+    if (friction==0 || traction.grip==0) {
         const Vec remaining = rel+response(compression);
         return {bounce,bounce*(-1/m),spin(bounce)*(-1),{},normalBounce,
-                grip>0 && norm(cross(n,remaining))>1e-12};
+                traction.grip>0 && norm(cross(n,remaining))>1e-12};
     }
     const Vec x = response({1,0,0}), y = response({0,1,0}), z = response({0,0,1});
     const double det = dot(x,cross(y,z));
@@ -386,14 +415,19 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double 
     // difference adds tangential braking without altering normal restitution.
     // The correction is K-orthogonal to the normal impulse and minimizes
     // tangential energy at scale 1. Scales in [0,2] remain passive.
-    const Vec brake = (stop-compression)*grip;
+    const Vec brake = stop-compression;
     const double normalBrake = dot(n,brake);
-    const double demand = norm(brake-n*normalBrake)-friction*normalBrake;
+    const Vec tangent = brake-n*normalBrake;
+    // Include the change in normal load from the off-centre impulse
+    // both at maximum compression and in the final Coulomb bound.
+    const double demand = norm(tangent)-friction*normalBrake;
+    const double gain = traction.gain(demand,friction*normalLoad);
     const double cap = friction*dot(n,bounce);
-    const double scale = demand>cap ? cap/demand : 1;
+    const bool limited = gain*demand>cap;
+    const double scale = limited ? cap/demand : gain;
     const Vec j = bounce+brake*scale;
-    return {j,j*(-1/m),spin(j)*(-1),(brake-n*normalBrake)*scale,
-            normalBounce+normalBrake*scale,demand>cap};
+    return {j,j*(-1/m),spin(j)*(-1),tangent*scale,
+            normalBounce+normalBrake*scale,limited};
 }
 
 inline Contact resolve(const Sweep& path, Sample hit) {
@@ -424,26 +458,21 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const auto blend = [weight](double rim, double face) {
         return rim*(1-weight)+face*weight;
     };
-    const auto transfer = [](Rubber r) {
-        return std::clamp(r.grip,0.0,1.0)*(1+std::clamp(r.tangentialReturn,0.0,1.0));
-    };
-    const auto restitution = [vn](Rubber r) {
-        // The extra normal loss fraction is v²/(v² + lossSpeed²).
-        // This is a phenomenological option, not a hard-wired rubber fit.
-        return std::clamp(r.restitution,0.0,1.0) /
-               (r.lossSpeed>0 ? detail::norm2(1.0,vn/r.lossSpeed) : 1.0);
-    };
-    const double e = blend(restitution(blade.rim),restitution(rubber));
+    const auto rim = compress(blade.rim,-vn,1);
+    const auto face = compress(rubber,-vn,std::abs(projection));
+    const double e = blend(rim.restitution,face.restitution);
     const double mu = std::max(0.0,blend(blade.rim.friction,rubber.friction));
-    const double grip = blend(transfer(blade.rim),transfer(rubber));
+    const Traction traction{blend(rim.traction.grip,face.traction.grip),
+                            blend(rim.traction.elastic,face.traction.elastic)};
     Recoil response{};
     if (blade.effectiveMass>0) {
-        response = freeBlade(path,hit,arm,centerRel+rolling,vn,e,mu,grip);
+        response = freeBlade(path,hit,arm,centerRel+rolling,vn,e,mu,traction);
     } else {
         // For a prescribed surface and thin shell I = 2mr²/3 the
         // tangential inverse mass is 2.5/m.
         const double jn = -(1+e)*mass*vn;
-        const double demand = grip*mass*slipSpeed/2.5;
+        const double stop = mass*slipSpeed/2.5;
+        const double demand = stop*traction.gain(stop,-mu*mass*vn);
         const double jt = std::min(mu*jn,demand);
         response.normalImpulse = jn;
         response.limited = demand>mu*jn;
