@@ -5,7 +5,7 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Intent | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
 | Move | WASD | left stick | drag Move |
-| Place | arrows | right stick or d-pad | drag a shot or tap Place in press mode |
+| Place | arrows | right stick or d-pad | drag a shot or tap or drag Place in press mode |
 | Drive / Loop / Push | J / K / L | south / west / east | labelled keys |
 | Block / Smash / Serve | U / I / Space | LB / north / RB | labelled keys |
 | Spin trim | Q / E | LT / RT | Back, Base, Top |
@@ -14,15 +14,34 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms in a rally and is superseded by a newer release. The toss deadline defaults to 250 ms. The integrated game configures 400 ms, plus up to 600 ms of measured event dispatch delay only while waiting to serve. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
-The touch panel dims unavailable strokes and removes them from tab order. A focused active shot accepts Enter or Space. After the toss its focus clears so movement keys work immediately. Rotating the screen or changing the button layout during a drag cancels the gesture. Start a fresh drag in the new layout. Selected spin and tap-mode placement survive the layout change.
+Hold a keyboard shot to see the release key and backswing bar. Release earlier for a shorter backswing or press R to cancel. A full bar means the hold has reached its limit. Contact still depends on the rally. **Input expired** means the command missed the sampling deadline and no swing was sent. Make a fresh press to try again. Tap mode skips the hold prompt.
 
-In the game URL, `?controlMode=tap` sends a stroke on press at a fixed base effort and holds a released direction or spin selection for one second for sequential input. A separate trigger pull stores its peak, while a held trigger uses live pressure. Releasing an already used modifier leaves the next stroke neutral. Use `?controlHand=left` to put the shot buttons on the left or combine them with `?controlMode=tap&controlHand=left`. Tap the Place pad before a touch shot. When Place has keyboard focus, use arrows to adjust the target and Home to centre it. Charge, timing and collision outcomes remain separate. Each shot still requires a fresh button action. No setting is stored. Explicit host options take precedence.
+The touch panel dims unavailable strokes and removes them from tab order. A focused active shot accepts Enter or Space. After the toss its focus clears so movement keys work immediately. Rotating or resizing the viewport during a drag cancels the gesture. Start a fresh drag in the new layout. Selected spin and the last completed tap-mode placement survive the layout change.
+
+Move gently within the inner half of the pad for precise footwork. The outer tick marks give full travel in any direction. A second finger can select spin on contact while you keep moving. When holding a shot, the dot shows the touch aim after the response curve and margin. The bar along the lower edge fills over the configured hold time. With reduced motion it appears only at full hold. Lift to commit. The bar does not predict the resulting speed or contact.
+
+In the game URL, `?controlMode=tap` sends a stroke on press at a fixed base effort and holds a released direction or spin selection for one second for sequential input. A separate trigger pull stores its peak, while a held trigger uses live pressure. Releasing an already used modifier leaves the next stroke neutral. Use `?controlHand=left` to put the shot buttons on the left or combine them with `?controlMode=tap&controlHand=left`. Tap Place or drag to refine the target. A shot uses the target at the instant you press it. Lifting from Place retains the last target. When Place has keyboard focus, use arrows to adjust the target and Home to centre it. Charge, timing and collision outcomes remain separate. Each shot still requires a fresh button action. No setting is stored. Explicit host options take precedence.
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
 Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
 During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
-With more than one controller, a deliberate fresh stick deflection or button press can claim gameplay when the current controller is idle. Set `padIndex` to pin a slot. The UI module separately controls menu navigation.
+
+## Gamepad calibration and recovery
+
+Try `/?padMoveDeadZone=0.20&padAimDeadZone=0.10&padTriggerDeadZone=0.06` if the left stick drifts but the right one is accurate. Raise only the affected control until it rests at zero. These settings last for the current URL. Explicit host settings for the same fields take precedence.
+
+| URL parameter | Host tuning | Range | Default |
+| --- | --- | --- | --- |
+| `padMoveDeadZone` | `padMoveDeadZone` | 0–0.6 | shared `deadZone` (0.14) |
+| `padAimDeadZone` | `padAimDeadZone` | 0–0.6 | shared `deadZone` (0.14) |
+| `padTriggerDeadZone` | `triggerDeadZone` | 0–0.5 | 0.05 |
+
+Stick thresholds use radius, including on remapped axes. The remaining travel still reaches full speed and all four corners. In hold mode, a quick return to neutral within the configured grace (up to 50 ms) can span several reports. The shot keeps the prepared aim and spin. A direction change, renewed pressure or settled adjustment takes precedence. Movement always follows the live stick.
+
+A neutral spare can take over with a deliberate input when the current pad is idle or disappears. The handoff threshold is 0.35 stick radius or 0.4 rescaled trigger pressure, with a lower 0.25 threshold to rearm. A larger configured stick dead zone takes precedence. These are control choices, separate from the [simulated service measurements](../reference/analog.md). Set `padIndex` to pin a slot. Menu navigation is managed separately by the UI.
+
+After interruption, release held controls or centre the affected stick to reuse it. Other controls remain available. A screen-reader status reports availability and held inputs. A supported controller gives one short pulse on the player's paddle contact after a gamepad shot. Use `?controlHaptics=off` or host option `haptics: false` to disable it. Reduced motion also suppresses pulses.
 
 ## Diagnosing late input
 
@@ -36,7 +55,11 @@ Use `readInputTiming(canvas)` from `src/controls` inside the app to read the mos
 
 ## Verification
 
+After `npm run release`, run `node tests/controls/keyboard.mjs`. It starts a local production preview, checks the keyboard cue through touch attachment and cancellation, then follows a serve, an aimed Drive, an expired Loop and a fresh Block into the real WASM step. The rally probes use controlled event timestamps to test ordering and deadlines. Use the separate latency probe above for unscheduled input.
+
 Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
+
+After `npm run release`, run `node tests/controls/padRecovery.mjs` for a two-controller exercise in the actual exhibition. It checks diagonal movement, slot reuse, blocked access, status messages and pulse timing against native paddle events. Set `CAPTURE` to a path prefix outside the repository for Chromium screenshots. Both the controller and motor are virtual.
 
 On a complete engine build, run `npm run release`, start `npm run preview -- --port 4199`, then run `python tests/controls/entry.py`. Set `CONTROLS_PORT` for another port. Enable any of these checks with a value of 1.
 
@@ -47,6 +70,7 @@ On a complete engine build, run `npm run release`, start `npm run preview -- --p
 | DROP_FRAMES | Skip 100 ms after keyboard release and 450 ms after the gamepad edge with CONTROLS_PAD enabled |
 | CONTROLS_MIXED | A keyboard command wins over an older controller reading |
 | CONTROLS_TAP | Left-hand placement and one-time consumption of a modifier |
+| CONTROLS_TOUCH | Move with a secondary spin contact, drag Place and serve through WASM at 480×270 |
 | CONTROLS_SPIN | Compare held and tapped signed spin at native service contact |
 | CONTROLS_RALLY | Activate all six buttons before frames and compare command values on the next tick |
 

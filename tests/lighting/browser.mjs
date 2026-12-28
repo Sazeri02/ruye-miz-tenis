@@ -98,13 +98,34 @@ try {
   const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
   const means = []
   for (const width of [640, 960, 1440]) {
-    const cards = (await sample(width, 'meter')).map(luma)
+    const rgb = await sample(width, 'meter')
+    assert(rgb.every(card => Math.max(...card) - Math.min(...card) <= 4), 'colour cast on neutral paint')
+    const cards = rgb.map(luma)
     assert.equal(cards.length, 12)
     assert(Math.min(...cards) > 115 && Math.max(...cards) < 160)
     assert(Math.max(...cards) - Math.min(...cards) < 10)
     means.push(cards.reduce((a, b) => a + b, 0) / cards.length)
   }
   assert(Math.max(...means) - Math.min(...means) < 5)
+
+  // An even tabletop can hide a steep gradient across a player's
+  // face. Match the two ends separately at each lateral position.
+  for (const surface of ['cool', 'teal']) {
+    const profiles = []
+    for (const width of [640, 960, 1440]) {
+      const rgb = await sample(width, 'vertical&court=' + surface)
+      assert.equal(rgb.length, 6)
+      const y = rgb.map(luma)
+      assert(Math.min(...y) > 77 && Math.max(...y) < 98, 'service lane exposure')
+      assert(Math.max(...y) - Math.min(...y) < 14, 'lateral falloff')
+      for (let i = 0; i < y.length; i += 2) assert(Math.abs(y[i] - y[i + 1]) < 2, 'unbalanced ends')
+      profiles.push(y)
+    }
+    for (let i = 0; i < 6; i++) {
+      const y = profiles.map(row => row[i])
+      assert(Math.max(...y) - Math.min(...y) < 6, 'service lane changed across quality tiers')
+    }
+  }
 
   const green = []
   for (const mm of [-1, 1, 12, 36]) {

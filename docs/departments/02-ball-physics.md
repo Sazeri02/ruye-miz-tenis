@@ -15,6 +15,28 @@ For prediction or replay use `tt::ball::advance(ball, model, seconds)` on a
 copy. Its result includes sub-tick offsets, surface normals and incoming and
 outgoing velocities. No random, global or mutable clock state is involved.
 
+## Net response
+
+The collision surface remains a finite rectangle. Across the 15 mm binding
+in [the arena model](../../src/arena/table.ts), a cubic smoothstep blends
+mesh and cord properties. The model assumes normal restitution of 0.12 on
+the mesh and 0.36 on the cord at low speed. Cord restitution falls by up to
+0.09 as normal speed rises from 2.38 to 9.38 m/s, using the solver's bounded
+quadratic compression curve. Tangential speed alone does not trigger this
+loss. The [reference annotations](../reference/calibration.md) supply test
+speeds only. The blend and loss are assumptions about a tensioned net.
+
+A path tangent to the rim without inward penetration emits no contact.
+For a simultaneous table and mesh approach, resolve the table first and
+check whether the ball is still travelling into the mesh, even at the end
+of a split tick. Both tape and mesh publish `Kind::net`. The match module
+interprets the ordered contacts and owns all decisions about service lets.
+
+Run `npm test -- native/ball/tests/net.test.mjs` with a C++17 compiler.
+With the Emscripten SDK active it also compares the native and Wasm service
+traces. The tests use synthetic inputs and cover spin, sustained sliding,
+grazing, near-simultaneous impacts and mirrored scoring decisions.
+
 ## Cycle 1 · trajectory, contacts and calibration
 
 The blank baseline had no solver. Implemented RK4 at up to 1/480 s per

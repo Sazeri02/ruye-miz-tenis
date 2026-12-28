@@ -3,7 +3,7 @@ import {
   type Object3D, type Scene, type Texture,
 } from 'three'
 import { TABLE } from '../contracts'
-import { height, sampleHeight } from './ceiling'
+import { height, sampleHeight, railX, tilt } from './ceiling'
 
 // The actor roots are siblings of the arena. Avoid a recursive search
 // through the whole venue (or allocating a callback) on every draw.
@@ -114,9 +114,14 @@ function projected(floor: boolean) {
     vec3 origin = cameraPosition - vViewPosition * mat3(viewMatrix);
     float alpha = roughness * roughness;
     ${floor ? floorResponse : tableResponse}
-    vec3 hit = reflectVec * (${height.toFixed(2)} - origin.y)
-             + (origin - vec3(0., ${sampleHeight}, 0.)) * reflectVec.y;
-    reflectVec = normalize(hit);
+    float bankSlope = ${Math.tan(tilt).toFixed(8)};
+    float bankSide = origin.x * reflectVec.y + (${height.toFixed(2)} - origin.y) * reflectVec.x < 0. ? -1. : 1.;
+    float denominator = reflectVec.y + bankSlope * bankSide * reflectVec.x;
+    float numerator = ${height.toFixed(2)} + bankSlope * ${railX} - origin.y - bankSlope * bankSide * origin.x;
+    if (denominator > 1.e-5 && numerator > 0.) {
+      vec3 hit = reflectVec * numerator + (origin - vec3(0., ${sampleHeight}, 0.)) * denominator;
+      reflectVec = normalize(hit);
+    }
   }
 `).replace(result, `
     // Estimate the return from the off-white upper, tape or ball underside.

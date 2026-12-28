@@ -3,7 +3,8 @@ import { BufferAttribute, BufferGeometry, SkinnedMesh, Vector3, type Mesh } from
 import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
-import { sleeves, type Arms } from './sleeve'
+import { sleeves } from './sleeve'
+import type { LimbLoads } from './motion'
 import { projectionData } from './projection'
 import { posedNormals } from './posed'
 
@@ -118,27 +119,37 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   // region. Skinning already compresses this panel in a deep stance.
   // Use the hip weight to taper both sculpted relief and extra motion.
   const support = new Float32Array(count).fill(1)
+  const sleeve = kind !== 'shorts' ? sleeves(wearer, particle, rest) : undefined
+  let panel = sleeve?.panel
   if (kind === 'shorts' && wearer instanceof SkinnedMesh) {
-    const hip = wearer.skeleton.bones.findIndex(b => b.name === 'hips')
+    const bones = wearer.skeleton.bones
+    const hip = bones.findIndex(b => b.name === 'hips')
+    const left = bones.findIndex(b => b.name === 'leftUpperLeg')
+    const right = bones.findIndex(b => b.name === 'rightUpperLeg')
+    panel = new Int8Array(count)
     const { skinIndex, skinWeight } = geometry.attributes
     let hasLegPanel = false
-    if (hip >= 0) for (let v = 0; v < particle.length; v++) {
+    for (let v = 0; v < particle.length; v++) {
+      const j = particle[v]
       let w = 0
       for (let c = 0; c < 4; c++) {
-        if (skinIndex.getComponent(v,c) === hip) w += skinWeight.getComponent(v,c)
+        const id = skinIndex.getComponent(v,c)
+        const influence = skinWeight.getComponent(v,c)
+        if (id === hip) w += influence
+        if (influence > 0.5 && (id === left || id === right)) panel[j] = id === left ? 1 : -1
       }
       if (w < 0.1) hasLegPanel = true
-      const j = particle[v]
       support[j] = Math.min(support[j], 1 - smooth(w / 0.55))
     }
     // Rigidly parented shorts still need a free lower edge.
     if (!hasLegPanel) support.fill(1)
   }
-  const sleeve = kind !== 'shorts' ? sleeves(wearer, particle, rest) : undefined
-  const panel = sleeve?.panel
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)
   const shear = new Float32Array(count)
+  // Sleeves and shorts use a signed response on one cut. The jersey
+  // torso tightens on a different diagonal when the player turns back.
+  const reverseShear = kind === 'jersey' ? new Float32Array(count) : shear
   const contour = rest.slice()
   const fit = rest.slice()
   const x = rest.slice()
@@ -173,14 +184,28 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       const phi = Math.atan2(normals[i+2], normals[i])
       const winding = 12*u + 0.8*Math.sin(2*phi)
       shear[j] = taper * 0.0026 * (Math.sin(winding+3*phi) - Math.sin(winding-3*phi))
+      reverseShear[j] = shear[j]
+    } else if (kind === 'shorts' && panel?.[j]) {
+      // A front crease climbs from the outer thigh towards the crotch.
+      // Mirror the cut across the legs, fading before the sewn hem and
+      // where the pelvis already compresses the top through skinning.
+      const taper = support[j] * relief[j] * smooth((0.92-t)*10)
+      const outward = normals[i]*panel[j]
+      const line = 15*(t-0.69) - 2.8*outward + 0.6*(1-normals[i+2])
+      crease[j] = taper * 0.0045 * (0.5 + 0.5*Math.cos(line))**2
+      shear[j] = taper * 0.002 * Math.sin(line)*normals[i]
     } else if (kind === 'jersey' && t > 0.35 && t < 0.92) {
       const taper = relief[j] * smooth((t-0.35)*6) * smooth((0.92-t)*9)
-      // Store diagonal fold shapes once. Opposing lines tighten or relax
-      // according to the direction of torso twist in the current pose.
-      const slash = Math.sin(16*t + 6*side + 1.1*Math.sin(theta*2))
-      const backslash = Math.sin(19*t - 7*side + Math.cos(3*theta))
-      crease[j] = taper * 0.007 * (0.5 + 0.5*slash)
-      shear[j] = taper * 0.007 * (slash - backslash)
+      // The torso pulls along one bias at a time. Two opposite windings
+      // around the entire body keep the slope continuous across the flanks.
+      const phi = Math.PI/2 - theta
+      const diagonal = 3*phi + 0.7*Math.sin(2*phi - 3*t)
+      const line = 18*t + 0.7*Math.sin(3*phi + t)
+      const left = Math.sin(line+diagonal), right = Math.sin(line-diagonal)
+      const slack = taper * 0.009 * (0.8 + 0.2*Math.cos(2*phi + 5*t))
+      shear[j] = slack * left * (0.75 + 0.25*left)
+      reverseShear[j] = -slack * right * (0.75 + 0.25*right)
+      crease[j] = taper * 0.007 * (0.5 + 0.5*Math.sin(16*t + 6*side + 1.1*Math.sin(theta*2)))
     }
     const offset = spec.crease * support[j] * relief[j] * smooth((t-0.08)*4) *
       (0.67*bias + (waist + underarm)*ridge + 0.21*Math.sin(13*theta - 4*t))
@@ -207,19 +232,23 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
   const shading = geometry.getAttribute('normal')
   let visible = x
-  function publish(bend?: Vector3, arms?: Arms) {
+  function publish(bend?: Vector3, limbs?: LimbLoads) {
     let surface = x
-    if (bend && (bend.lengthSq() > 1e-8 || (arms && (arms.left.lengthSq() > 1e-8 || arms.right.lengthSq() > 1e-8)))) {
+    const movingLimb = limbs && (limbs.left.lengthSq() > 1e-8 || limbs.right.lengthSq() > 1e-8)
+    if (bend && (bend.lengthSq() > 1e-8 || movingLimb)) {
+      // Transfer pinned rows, piping and other inactive regions in bulk.
+      contour.set(x)
       surface = contour
       for (let j = 0; j < count; j++) {
+        if (!crease[j] && !shear[j] && !reverseShear[j]) continue
         const i = j*3
         const nx = normals[i], ny = normals[i+1], nz = normals[i+2]
         const dx = x[i]-fit[i], dy = x[i+1]-fit[i+1], dz = x[i+2]-fit[i+2]
         const radial = dx*nx + dy*ny + dz*nz
         const side = panel?.[j]
-        const load = side && arms ? (side > 0 ? arms.left : arms.right) : bend
+        const load = side && limbs ? (side > 0 ? limbs.left : limbs.right) : bend
         const compression = Math.max(0, nx*load.x + nz*load.z)
-        const fold = 2*compression*crease[j] + load.y*shear[j]
+        const fold = 2*compression*crease[j] + load.y*(load.y < 0 ? reverseShear[j] : shear[j])
         const maxNormal = Math.sqrt(Math.max(0,
           spec.travel**2 - (dx*dx + dy*dy + dz*dz) + radial*radial))
         const depth = Math.max(-clearance[j]-radial, -maxNormal-radial,
@@ -266,29 +295,39 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     shading.needsUpdate = true
   }
   let previousStep = STEP
-  function reset(bend?: Vector3, arms?: Arms) {
+  function reset(bend?: Vector3, limbs?: LimbLoads) {
     previousStep = STEP
     previous.set(fit)
     x.set(fit)
-    publish(bend, arms)
+    publish(bend, limbs)
   }
   reset()
 
   function step(accelerations: Float32Array, passes: number, dt: number) {
     // Verlet stores displacement. Convert it back to speed across LOD changes.
     const decay = Math.exp(-spec.damping * dt) * dt / previousStep
+    // Suppress small rebounds as the fabric settles against its backing.
+    // Fade this extra drag to zero beyond twice the fit clearance so the
+    // free panel keeps its momentum through a hard plant.
+    const drag = 1 - Math.exp(-16*dt)
+    const settleRadius2 = (2*spec.clearance)**2
     previousStep = dt
     const maxDrift = 0.78 * dt
     for (let j = 0; j < count; j++) {
       const i = j*3
       const w = weight[j]
       if (w === 0) continue
+      const excursion2 = (fit[i]-x[i])**2 + (fit[i+1]-x[i+1])**2 + (fit[i+2]-x[i+2])**2
+      const retention = decay * (1 - drag*Math.max(0, 1-excursion2/settleRadius2))
+      // Limit the pulse as one vector. Per-axis clipping would steer the
+      // hem toward a diagonal and admit a larger kick on a mixed-axis cut.
+      const magnitude2 = accelerations[i]**2 + accelerations[i+1]**2 + accelerations[i+2]**2
+      const gain = magnitude2 > 48**2 ? w * 48 / Math.sqrt(magnitude2) : w
       for (let a = 0; a < 3; a++) {
         const k = i + a
-        const acceleration = accelerations[k]
         const current = x[k]
-        const force = spec.stiffness * (fit[k] - current) - w * Math.max(-48, Math.min(48, acceleration))
-        x[k] = current + (current - previous[k]) * decay + dt * dt * force
+        const force = spec.stiffness * (fit[k] - current) - gain * accelerations[k]
+        x[k] = current + (current - previous[k]) * retention + dt * dt * force
         previous[k] = current
       }
     }

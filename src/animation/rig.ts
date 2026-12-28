@@ -26,6 +26,7 @@ function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
 
 const yAxis = new Vector3(0, 1, 0)
 const xAxis = new Vector3(1, 0, 0)
+const zAxis = new Vector3(0, 0, 1)
 const identity = new Quaternion()
 // Long axis of the open hand after the character's bind correction.
 const palmAxis = new Vector3(0, -Math.cos(1.1), -Math.sin(1.1))
@@ -300,12 +301,12 @@ export class PlayerRig {
     const centre = Math.max(0, Math.min(1, (0.29 - Math.abs(lane)) / 0.23))
     const deep = Math.max(0, Math.min(1, (0.46 - depthGap) / 0.38))
     const waist = Math.max(0, Math.min(1, (0.94 - player.paddle.y) / 0.18))
+    // A missed low forehand can leave the blade behind the racket hip.
+    // Let the loaded shoulder follow it so the forearm can fold behind
+    // the face instead of cutting across the rubber during recovery.
+    const drawBack = Math.min(chase, deep)
     const sit = action.stroke === 'chop' ? 1 : action.stroke === 'serve' ? 0 : waist * waist * (3 - 2 * waist)
     const tuck = sit * centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep)
-    // As the blade crosses onto the free side, keep the pelvis
-    // centred instead of shifting it into the path of the blade.
-    const freeSide = Math.max(0, Math.min(1, (lane - 0.05) / 0.16))
-    const hipRoom = tuck * (1 - freeSide * freeSide * (3 - 2 * freeSide))
     // A standing forehand can also finish against the shirt. Keep
     // knee compression but shorten the step when the grip is inside.
     const tight = Math.max(0, Math.min(1, (0.49 - depthGap) / 0.27))
@@ -325,25 +326,34 @@ export class PlayerRig {
     const delta = cross - this.#crossLoad
     this.#crossLoad += seek ? delta : Math.max(-rate * dt, Math.min(rate * dt, delta))
     const support = this.#crossLoad
+    // Share a close forehand's turn with the slower hip load. The elbow
+    // still responds to the blade directly through the full cross term.
+    const clearance = cross + 0.65 * reachFactor * (support - cross)
+    const sitBack = Math.min(tuck, clearance)
+    // Keep the pelvis centred when the blade crosses to the free side.
+    const freeSide = Math.max(0, Math.min(1, (lane - 0.05) / 0.16))
+    const hipRoom = sitBack * (1 - freeSide * freeSide * (3 - 2 * freeSide))
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = step * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
-      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax +
+      0.3 * chase + 0.09 * support + 0.18 * drawBack
     this.hips.position.set(
       action.shift + 0.035 * drive - 0.12 * hipRoom,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * tuck,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * sitBack,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
-    const turn = -action.yaw * (1 - 1.22 * room)
+    const turn = -action.yaw * (1 - 1.22 * room) - 0.65 * drawBack
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, turn * 0.42 + 0.48 * cross, -0.185 * drive - 0.37 * chase, 'YXZ')
-    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2 + 0.25 * cross, 0, 'YXZ')
+    const roll = -0.185 * drive - 0.37 * chase - 0.24 * drawBack
+    this.spine.rotation.set(lean, turn * 0.42 + 0.48 * clearance, roll, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2 + 0.25 * clearance, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
@@ -549,7 +559,10 @@ export class PlayerRig {
       const sole = this.#rotation
         .setFromAxisAngle(yAxis, foot.yaw)
         .multiply(this.#tilt.setFromAxisAngle(xAxis, foot.pitch))
-      this.#pole.set(sign * 0.27, 0, -1)
+        .multiply(this.#tilt.setFromAxisAngle(zAxis, foot.roll))
+      // Let the knee follow the opening toe, retaining the ready
+      // stance's 0.27 bend direction at the neutral 0.14 rad toe-out.
+      this.#pole.set(sign * 0.2 - 0.5 * foot.yaw, 0, -1)
       this.#apply(
         sign < 0 ? this.leftLeg : this.rightLeg,
         this.hips.position,

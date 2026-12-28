@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { PNG } = require('pngjs');
-const { checkFrames } = require('./frame.cjs');
+const { frameCheck } = require('./frame.cjs');
 
 function localURL(target) {
   const url = new URL(target);
@@ -17,8 +17,7 @@ async function launch() {
   });
 }
 
-async function checkPage(browser, target, viewport, interact) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+function watchFailures(page) {
   const failures = [];
   page.on('pageerror', e => failures.push(e.message));
   page.on('console', msg => {
@@ -33,6 +32,12 @@ async function checkPage(browser, target, viewport, interact) {
   page.on('requestfailed', request => {
     failures.push(request.failure()?.errorText + ' ' + new URL(request.url()).pathname);
   });
+  return failures;
+}
+
+async function checkPage(browser, target, viewport, interact) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const failures = watchFailures(page);
   try {
     await page.addInitScript(() => {
       const contexts = new WeakMap();
@@ -62,7 +67,7 @@ async function checkPage(browser, target, viewport, interact) {
       'playfield is missing or too small');
     assert.ok(bounds.left >= -1 && bounds.top >= -1 && bounds.right <= viewport.width + 1
       && bounds.bottom <= viewport.height + 1, 'playfield clipped');
-    const frames = [];
+    const frames = frameCheck();
     for (let n = 0; n < 4; n++) {
       await page.evaluate(() => new Promise(resolve => {
         const start = performance.now();
@@ -73,12 +78,12 @@ async function checkPage(browser, target, viewport, interact) {
         requestAnimationFrame(step);
       }));
       const shot = await page.screenshot({ clip: bounds, scale: 'css', timeout: 10000 });
-      frames.push(PNG.sync.read(shot));
+      frames.add(PNG.sync.read(shot));
     }
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('canvas')].some(window.__qaLiveGL)),
       'lost WebGL context');
     assert.deepEqual(failures, [], 'runtime errors: ' + failures.join(', '));
-    return { viewport, ...checkFrames(frames) };
+    return { viewport, ...frames.result() };
   } catch (error) {
     if (failures.length) console.error('Runtime diagnostics', failures);
     throw error;
@@ -87,4 +92,4 @@ async function checkPage(browser, target, viewport, interact) {
   }
 }
 
-module.exports = { checkPage, localURL, launch };
+module.exports = { checkPage, localURL, launch, watchFailures };
