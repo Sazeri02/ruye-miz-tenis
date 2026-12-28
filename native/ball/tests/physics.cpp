@@ -1,6 +1,7 @@
 #include "ball/ball.hpp"
 #include "ball/trajectory.hpp"
 #include "backhand.hpp"
+#include "rebound.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -803,8 +804,10 @@ State rally() {
 int main() {
     flightTests();
     drop();
+    rebound::uniformDrop();
     contacts();
     slip();
+    rebound::spinTransfer();
     plasticBall();
     transaction();
     highSpeedTiming();
@@ -819,6 +822,10 @@ int main() {
     spunEscape();
     rimPhases();
     risingEntry();
+    rebound::upperEdge();
+    rebound::tangencies();
+    rebound::spinRecapture();
+    rebound::cornerEntry();
     curvedNetEntry();
     slidingDistance();
     slidingMesh();
@@ -828,6 +835,7 @@ int main() {
     changingSlip();
     recapture();
     curvedSupport();
+    rebound::rimPressure();
     seamPressure();
     settle();
     const auto a = rally(), b = rally();

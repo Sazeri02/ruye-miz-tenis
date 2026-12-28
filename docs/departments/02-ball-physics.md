@@ -1427,3 +1427,38 @@ node build/ball-trap.cjs
 ```
 
 Next recheck the same reports on the next assembled revision, especially any change in the blade approach or event admission.
+
+## Table rebound and edge contacts
+
+[ITTF 2.1.2–2.1.3](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=39)
+excludes the vertical sides and specifies a uniform rebound of about 23 cm
+from 30 cm. The existing quadratic-drag fit meets that target at 20 locations,
+including the corners. The 240 Hz sampled peak is 0.22998093 m. Solving for
+zero vertical velocity between samples gives 0.230000001 m, including the
+solver’s 1 nm separation after impact. This precision describes a numerical
+check. The [reference ledger](../reference/observations.json) leaves the
+spin axes unspecified, so the oblique spin cases are controlled simulations.
+The material coefficients and the four plastic-ball calibration cases stay
+unchanged.
+
+The solver checks the height at first touch, including rising returns that
+start below the top. It searches the outward portion of the corner sphere
+before a later approach to the straight rim can mask an earlier clip.
+An exact tangent has no closing impulse. A contact already inside the rim
+after crossing from below does not create a new bounce at a tick boundary.
+The model still excludes physical rebounds from a vertical apron.
+
+During sustained contact, spin can press a ball travelling along an edge
+against the rim. The projection now accounts for this load separately from
+motion around the rim, then restores the energy balance before applying
+friction. Near the edge, shorter support intervals resolve separation and
+return under sidespin. In 300 drag-free, frictionless cases the peak speed
+difference against 256 subdivisions fell from 0.01134 to 5.54 × 10⁻⁸ m/s
+or less. The three additional lift cases exercise separation from the
+face, the boundary and the curved rim under combined spin.
+
+Run `npm test -- tests/ball` with a C++17 compiler for two native runs of
+the physics suite. The standalone native and Emscripten commands in
+Cycle 1 run the same assertions, including the 405 impulse checks,
+2,880 upper-edge and side classifications, 288 tangency probes and 72
+corner crossings in `native/ball/tests/rebound.hpp`.
