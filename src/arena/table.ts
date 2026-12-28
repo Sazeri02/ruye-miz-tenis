@@ -3,6 +3,7 @@ import { inlaidPaint } from './inlay'
 import { nameplate } from './marks'
 import { TABLE as SPEC } from '../contracts'
 import type { Parts } from './batches'
+import { bolt, makeUndercarriage } from './undercarriage'
 
 // ITTF Statutes 2026 §§2.1–2.2. Post offset is measured to the outside edge.
 export const TABLE = Object.freeze({
@@ -140,78 +141,46 @@ function makeNet(p: Parts) {
   }
 }
 
-// The transoms lap the long apron rails. Feet land on the same contact
-// shadows for either frame, on four independently adjustable stems.
-function makeSupport(p: Parts, venue: Venue, s: number) {
-  p.box('lacquer', black, [0, 0.082, s * 0.745], [1.19, 0.088, 0.134], undefined, 'table-frame', true)
-  p.box('lacquer', silver, [0, 0.635, s * 0.85], [1.39, 0.074, 0.092], undefined, 'table-frame', true)
-  for (const r of [-1, 1]) {
-    p.solid('round', 'alloy', silver, [r * 0.522, 0.033, s * 0.745], [0.039, 0.04, 0.039])
-    p.solid('round', 'vinyl', black, [r * 0.522, 0.011, s * 0.745], [0.092, 0.022, 0.092])
+// The end rails butt into the sides. Keep the badge faces at their original
+// depths and close all four joins with protective corner shoes.
+function makeApron(p: Parts, accent: number) {
+  const sideFace = W - 0.0475,
+    endFace = L - 0.0495
+  function rail(halfLength: number) {
+    p.solid(
+      'rail',
+      'apron',
+      0x192435,
+      [0, H, 0],
+      [2 * halfLength, 1, 1],
+      undefined,
+      'apron-block-shadow',
+      true,
+    )
+    p.box('lacquer', accent, [0, H - 0.0825, -0.0015], [2 * (halfLength - 0.003), 0.005, 0.002])
   }
-  if (venue.name === 'graphite') {
-    // Paired scissor legs, offset across the axle so the blades can pass.
-    const mid = 0.376
-    const rotation: [number, number, number] = [0, 0, Math.PI / 2]
-    p.solid('round', 'alloy', silver, [s * 0.51, mid, 0], [0.125, 0.256, 0.125], rotation)
-    p.solid('round', 'lacquer', venue.accent, [s * 0.642, mid, 0], [0.092, 0.012, 0.092], rotation)
-    for (const r of [-1, 1]) {
-      const x = s * (0.506 + r * 0.054)
-      p.span(
-        'lacquer',
-        r === 1 ? 0x32383f : 0x222831,
-        [x, 0.12, r * 0.76],
-        [x, 0.632, -r * 0.76],
-        0.102,
-        0.112,
-        'block',
-        true,
-        'table-frame',
-      )
-      const outer = x + s * 0.052
-      p.span(
-        'lacquer',
-        venue.accent,
-        [outer, 0.154, r * 0.659],
-        [outer, 0.598, -r * 0.659],
-        0.004,
-        0.014,
-      )
+  for (const side of [-1, 1]) {
+    p.at(side * sideFace, 0, (side * Math.PI) / 2)
+    rail(endFace)
+    for (const end of [-1, 1]) {
+      nameplate(p, 'RUYE MIZ', end * 0.818, H - 0.055, 0.0005, 0.032)
+      const x = end * (endFace - 0.016)
       p.box(
-        'lacquer',
-        black,
-        [x, 0.616, -r * 0.792],
-        [0.112, 0.103, 0.161],
+        'powder',
+        0x3b4757,
+        [x, H - 0.061, -0.016],
+        [0.04, 0.065, 0.04],
         undefined,
         'table-frame',
         true,
       )
+      bolt(p, [x, H - 0.059, 0.004], [Math.PI / 2, 0, 0], 0.01, 0.0065)
     }
-    return
+    p.at(0, side * endFace, side === 1 ? 0 : Math.PI)
+    rail(sideFace - 0.033)
+    nameplate(p, 'RUYE MIZ', 0, H - 0.055, 0.0005, 0.032)
   }
-  // Paired V supports, inset anodized blades and levelling feet.
-  for (const r of [-1, 1]) {
-    p.span(
-      'lacquer',
-      0x253143,
-      [r * 0.19, 0.105, s * 0.745],
-      [r * 0.539, 0.669, s * 0.85],
-      0.137,
-      0.116,
-      'block',
-      true,
-      'table-frame',
-    )
-    p.span('lacquer', jade, [r * 0.19, 0.122, s * 0.806], [r * 0.486, 0.596, s * 0.899], 0.018, 0.006)
-    p.solid(
-      'round',
-      'alloy',
-      silver,
-      [r * 0.49, 0.61, s * 0.91],
-      [0.029, 0.015, 0.029],
-      [Math.PI / 2, 0, 0],
-    )
-  }
+  p.at(0, 0)
 }
 
 export function makeTable(p: Parts, venue: Venue) {
@@ -219,7 +188,26 @@ export function makeTable(p: Parts, venue: Venue) {
   const { border, centre, length, width } = TABLE
   // Keep the deck first. All powder-coated members share a single instance
   // buffer for colour and depth. The apron alone needs polygon offset.
-  p.box('lacquer', venue.edge, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-frame', true)
+  p.box(
+    'powder',
+    venue.edge,
+    [0, H - 0.015, 0],
+    [width, 0.026, length],
+    undefined,
+    'table-frame',
+    true,
+  )
+  // The backing laminate sits inside the apron. Keep the venue colour on
+  // the exposed edge band, including the lip outside the rails.
+  p.box(
+    'powder',
+    0x28303d,
+    [0, H - 0.029, 0],
+    [width - 0.15, 0.002, length - 0.15],
+    undefined,
+    'table-frame',
+    true,
+  )
   // Adjacent inlays finish at exactly the physics height. No coplanar decals.
   p.registerPaint(inlaidPaint(paint, white, TABLE))
   const field = W - border - centre / 2
@@ -248,28 +236,6 @@ export function makeTable(p: Parts, venue: Venue) {
       undefined,
       'table-lines',
     )
-    p.box(
-      'apron',
-      black,
-      [s * (W - 0.064), H - 0.06, 0],
-      [0.033, 0.064, length - 0.1],
-      undefined,
-      '',
-      true,
-    )
-    p.box(
-      'apron',
-      black,
-      [0, H - 0.06, s * (L - 0.066)],
-      [width - 0.16, 0.064, 0.033],
-      undefined,
-      '',
-      true,
-    )
-    p.box('lacquer', jade, [s * (W - 0.046), H - 0.083, 0], [0.003, 0.004, length - 0.105])
-    p.box('lacquer', jade, [0, H - 0.083, s * (L - 0.048)], [width - 0.16, 0.004, 0.003])
-
-    makeSupport(p, venue, s)
   }
   p.box(
     'paint',
@@ -279,14 +245,7 @@ export function makeTable(p: Parts, venue: Venue) {
     undefined,
     'table-lines',
   )
-  if (venue.name === 'blue')
-    p.box('lacquer', black, [0, 0.198, 0], [0.47, 0.16, 1.48], undefined, 'table-frame', true)
-  for (const side of [-1, 1]) {
-    p.at(side * (W - 0.0475), 0, (side * Math.PI) / 2)
-    for (const end of [-1, 1]) nameplate(p, 'RUYE MIZ', end * 0.818, H - 0.055, 0.0005, 0.032)
-    p.at(0, side * (L - 0.0495), side === 1 ? 0 : Math.PI)
-    nameplate(p, 'RUYE MIZ', 0, H - 0.055, 0.0005, 0.032)
-  }
-  p.at(0, 0)
+  makeUndercarriage(p, venue)
+  makeApron(p, jade)
   makeNet(p)
 }

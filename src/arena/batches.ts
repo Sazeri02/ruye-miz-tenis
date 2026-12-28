@@ -4,6 +4,7 @@ import { digit, handSkin } from './digit'
 import { galleryHead, galleryLegs, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
+import { apronRail, powderCoat, rubberPad, socketHead } from './hardware'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
 import { glazing, grabRail, terraceSection } from './terrace'
@@ -44,6 +45,8 @@ export type Finish =
   | 'apron'
   | 'lacquer'
   | 'alloy'
+  | 'fitting'
+  | 'powder'
   | 'glass'
   | 'diode'
   | 'vinyl'
@@ -63,6 +66,10 @@ type Shape =
   | 'seat'
   | 'tape'
   | 'screw'
+  | 'rail'
+  | 'pad'
+  | 'stud'
+  | 'socket'
   | 'portrait'
   | 'gallery'
   | 'forearm'
@@ -99,6 +106,18 @@ function makeGeometry(shape: Shape): BufferGeometry {
       return bucketSeat()
     case 'tape':
       return binding()
+    case 'rail':
+      return apronRail()
+    case 'pad':
+      return rubberPad()
+    case 'stud': {
+      // The flats of each locknut run from the pad into the sill.
+      const stud = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true).toNonIndexed()
+      stud.computeVertexNormals()
+      return stud
+    }
+    case 'socket':
+      return socketHead()
     case 'screw':
       return screwThread()
     case 'portrait':
@@ -146,6 +165,7 @@ function makeSurface(finish: Finish) {
   if (finish === 'binding') return tapeCloth()
   if (finish === 'wardrobe') return spectatorCloth()
   if (finish === 'yarn') return netYarn()
+  if (finish === 'powder') return powderCoat()
   if (finish === 'paint') throw new Error('Register inlaid paint before building panels')
   if (finish === 'floor') return sportsFloor()
   if (finish === 'display') {
@@ -158,14 +178,15 @@ function makeSurface(finish: Finish) {
     // MSAA samples in front of the playing field. Bias just these rails by
     // half the depth change across a pixel. Geometry and shadows stay fixed.
     apron: {
-      roughness: 0.56,
-      metalness: 0.12,
+      roughness: 0.48,
+      metalness: 0.21,
       polygonOffset: true,
       polygonOffsetFactor: 0.5,
       polygonOffsetUnits: 1,
     },
     seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
+    fitting: { vertexColors: true, roughness: 0.32, metalness: 0.59 },
     alloy: { roughness: 0.35, metalness: 0.62 },
     glass: { roughness: 0.14, transparent: true, opacity: 0.145, depthWrite: false },
     diode: { roughness: 0.54, emissive: 0x254056, emissiveIntensity: 0.65 },
