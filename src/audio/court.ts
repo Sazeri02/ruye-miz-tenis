@@ -314,9 +314,13 @@ export class Court {
   }
 }
 
+const MAX_FRAME_TICKS = 16 // host catch-up limit in src/app/loop.ts
+
 // Bound drift between simulation and audio clocks after slow frames or a pause.
 export class EventClock {
   private anchor = -Infinity
+  private queuedAt = -Infinity
+  private queuedTick = -1
   private previousFrame = -1
   private interval = 0
   private predicted = -Infinity
@@ -325,27 +329,45 @@ export class EventClock {
   // rendering speeds up, bleed off excess latency without an audible jump.
   frame(tick: number, now: number) {
     const step = (tick - this.previousFrame) / HZ
-    if (this.previousFrame >= 0 && step > 0 && step <= 16 / HZ) {
+    if (this.previousFrame >= 0 && step > 0 && step <= MAX_FRAME_TICKS / HZ) {
       this.interval = Math.max(step, this.interval * Math.exp(-step / 0.16))
       // Seed the first event from the observed frame cadence. Otherwise
       // whichever frame contains the first hit sets the phase for a rally.
       this.predicted = now - tick / HZ + Math.min(0.045, this.interval + 0.004)
       const excess = this.anchor + tick / HZ - now - this.interval - 0.007
       if (excess > 0) this.anchor -= Math.min(excess, step * 0.04)
-    } else if (step < 0 || step > 16 / HZ) {
+    } else if (step < 0 || step > MAX_FRAME_TICKS / HZ) {
       this.interval = 0
       this.predicted = -Infinity
       this.anchor = -Infinity
+      this.queuedAt = -Infinity
+      this.queuedTick = -1
     }
     this.previousFrame = tick
   }
 
   at(tick: number, now: number) {
+    if (tick === this.queuedTick && this.queuedAt >= now) return this.queuedAt
     const t = tick / HZ
-    if (this.anchor + t < now || this.anchor + t > now + 0.055) {
+    const pending = tick > this.queuedTick && this.queuedAt > now
+    const deadline = now + 0.055
+    const normalLead = 0.047
+    if (this.anchor + t < now || (!pending && this.anchor + t > deadline)) {
       const lead = this.predicted + t - now
-      this.anchor = lead >= 0.002 && lead <= 0.047 ? this.predicted : now + 0.007 - t
+      this.anchor = lead >= 0.002 && lead <= normalLead ? this.predicted : now + 0.007 - t
     }
-    return t + this.anchor
+    // Re-anchoring a late batch can put a new contact ahead of a queued
+    // one. Split the last 8 ms between a stale read (128 frames at 32 kHz)
+    // and distinct starts for up to 16 ticks in a single host frame.
+    const slot = 0.004 / MAX_FRAME_TICKS
+    const limit = now + normalLead + clamp(tick - this.previousFrame, 0, MAX_FRAME_TICKS) * slot
+    let start = Math.min(t + this.anchor, limit)
+    if (pending) {
+      const gap = clamp(deadline - this.queuedAt, 0, slot)
+      start = Math.max(start, this.queuedAt + gap)
+    }
+    this.queuedTick = tick
+    this.queuedAt = start
+    return start
   }
 }

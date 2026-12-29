@@ -33,6 +33,7 @@ try {
     // an actual service impact, even if they produce a louder peak.
     let roomStarted = Infinity
     let fullRoom = Infinity
+    let bufferedUntil = 0
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = start.apply(this, args)
@@ -40,10 +41,14 @@ try {
         roomStarted = Math.min(roomStarted, this.context.currentTime)
         if (this.buffer.duration > 3) fullRoom = this.context.currentTime
       } else if (this.buffer) {
+        const when = args[0] ?? 0
+        const end = Math.max(when, this.context.currentTime) + this.buffer.duration / this.playbackRate.value
+        bufferedUntil = Math.max(bufferedUntil, end)
         window.cues.push({
+          when,
           ms: Math.round(1000 * this.buffer.duration),
           tick: Number(document.querySelector('canvas[data-tick]')?.dataset.tick),
-          leadMs: Math.round(1000 * ((args[0] ?? 0) - this.context.currentTime))
+          leadMs: Math.round(1000 * (when - this.context.currentTime))
         })
       }
       return result
@@ -121,6 +126,7 @@ try {
       const result = connect.apply(this, args)
       const ctx = this.context
       if (args[0] !== ctx.destination) return result
+      window.measureThrough = () => Math.max(ctx.currentTime, bufferedUntil)
       const stats = { roomAge: 0, peak: 0, left: 0, right: 0, frames: 0, missed: 0 }
       window.meters.push(stats)
       const url = URL.createObjectURL(new Blob([meterCode], { type: 'text/javascript' }))
@@ -210,11 +216,19 @@ try {
     const racket = cues.findIndex(c => c.ms === 110 && c.tick >= start)
     const board = cues.findIndex(c => c.ms === 160 && c.tick >= start)
     assert(racket >= 0 && board > racket, 'Expected a racket strike followed by a bounce')
+    assert(cues[racket].when < cues[board].when, 'Bounce scheduled before the strike')
     assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
     assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
   }
+  // The worklet reports in 4096-sample batches. Wait for a report covering
+  // this snapshot and all one-shots already queued, including their tails.
+  const through = await page.evaluate(() => window.measureThrough())
+  assert(Number.isFinite(through), 'Invalid buffered audio end time')
+  await page.waitForFunction(end => window.meters[0].time >= end, through)
   const final = await page.evaluate(() => window.meters[0])
+  console.log({ through, final })
   assert.equal(final.gapInRoom, false, 'Discontinuity during venue playback ' + JSON.stringify(final))
+  assert(final.peak < 0.94, 'Clipped audio in the buffered tail')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()
